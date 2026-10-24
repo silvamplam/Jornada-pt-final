@@ -8,49 +8,66 @@ jobs:
   obter-fotografias:
     runs-on: ubuntu-latest
     steps:
-      - name: Obter fotografias reais e validar formatos
+      - name: Recolher e validar fotografias originais
         shell: bash
         run: |
           python3 - <<'PY'
+          import urllib.request, urllib.parse, os, re, json
           from html.parser import HTMLParser
-          from urllib.parse import urljoin
-          import urllib.request, os, imghdr
           SOURCES=[
-            ("Omonia_Benfica","https://organizer-assets.vsports.pt/media/game_cover/DOC.20261022.47990830.13323375_copy.webp","VSPORTS - imagem do jogo","https://vsports.pt/vsports/jogo/europa-league/omonia-nicosia-benfica/34080"),
-            ("Ferencvaros_Torreense","https://organizer-assets.vsports.pt/media/game_cover/DOC.20261022.47990099.13322882_copy.webp","VSPORTS - imagem do jogo","https://vsports.pt/vsports/jogo/europa-league/ferencvaros-torreense/34074"),
-            ("SC_Braga_Gent","https://rr.pt/bola-branca/noticia/futebol-nacional/2026/10/22/nova-era-no-braga-comeca-com-vitoria-merecida-frente-ao-gent/490355/","Renascenca - fotografia Hugo Delgado/Lusa","https://rr.pt/bola-branca/noticia/futebol-nacional/2026/10/22/nova-era-no-braga-comeca-com-vitoria-merecida-frente-ao-gent/490355/"),
-            ("Vitoria_SC_Maritimo","https://www.abola.pt/noticias/jakupovic-vestiu-a-armadura-para-naufragar-insulares-cronica-2026102322155067633","A Bola - fotografia Estela Silva/Lusa","https://www.abola.pt/noticias/jakupovic-vestiu-a-armadura-para-naufragar-insulares-cronica-2026102322155067633")
+            ("Omonia_Benfica","https://www.slbenfica.pt/pt-pt/agora/noticias/2026/10/22/futebol-cronica-omonia-benfica-3-jornada-fase-de-liga-liga-europa","Cátia Luís / SL Benfica", "page"),
+            ("Ferencvaros_Torreense","https://www.abola.pt/noticias/gomez-foi-atras-deles-e-descobriu-pozo-do-torreense-em-budapeste-cronica-2026102220041978549","A Bola (consultar crédito na origem)", "page"),
+            ("SC_Braga_Gent","https://www.abola.pt/noticias/estreia-de-franclim-carvalho-no-sc-braga-teve-sotaque-espanhol-cronica-2026102221344231617","A Bola (consultar crédito na origem)", "page"),
+            ("Vitoria_SC_Maritimo","https://img.iol.pt/image/id/6adbd015d34e9a786e75d980/1280","Maisfutebol (foto indicada pelo utilizador)", "image")
           ]
           class Meta(HTMLParser):
             def __init__(self):super().__init__();self.tags=[]
             def handle_starttag(self,tag,attrs):
               a=dict(attrs)
-              if tag=="meta" and (a.get("property") in ("og:image","og:image:url") or a.get("name")=="twitter:image"):self.tags.append(a.get("content",""))
-          def download(url):
-            req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36","Accept":"image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8,*/*;q=0.5"})
-            with urllib.request.urlopen(req,timeout=30) as response:
-              return response.read(9*1024*1024),response.headers.get("Content-Type","")
+              if tag=="meta" and (a.get("property") in ("og:image","og:image:url") or a.get("name") in ("twitter:image","twitter:image:src")):
+                if a.get("content"):self.tags.append(a["content"])
+          def req(url):
+            headers={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36","Accept":"image/avif,image/webp,image/apng,image/*,*/*;q=0.8","Referer":"https://www.google.com/"}
+            with urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=35) as response:
+              return response.read(12*1024*1024),response.headers.get("Content-Type",""),response.url
+          def classify(data):
+            if data.startswith(b"\xff\xd8\xff"):return "jpg"
+            if data.startswith(b"\x89PNG\r\n\x1a\n"):return "png"
+            if data[:4]==b"RIFF" and data[8:12]==b"WEBP":return "webp"
+            return None
           os.makedirs("fotografias",exist_ok=True)
-          credits=["Fotografias reais de encontros de outubro de 2026. Direitos reservados aos autores e detentores.\nA disponibilidade na Internet nao comprova licenca de republicacao.\n"]
-          for name,source,credit,page in SOURCES:
-            if source.endswith(".webp"):imageurl=source
-            else:
-              data,ct=download(source)
-              if "html" not in ct:raise RuntimeError(f"Resposta HTML inesperada {name}: {ct}")
-              parser=Meta();parser.feed(data.decode("utf-8",errors="replace"))
-              if not parser.tags:raise RuntimeError(f"Sem imagem principal para {name}")
-              imageurl=urljoin(source,parser.tags[0])
-            img,ct=download(imageurl)
-            kind=imghdr.what(None,img)
-            if kind not in ("jpeg","png","webp") or len(img)<10000:raise RuntimeError(f"Imagem invalida {name} {ct} {len(img)} {kind} {imageurl}")
-            ext={"jpeg":"jpg","png":"png","webp":"webp"}[kind]
-            path=f"fotografias/{name}.{ext}"
-            with open(path,"wb") as f:f.write(img)
-            credits.append(f"{name} | {credit}\n{imageurl}\nPagina: {page}\n")
-            print(name,kind,len(img),imageurl)
-          with open("fotografias/ORIGEM_E_CREDITOS.txt","w",encoding="utf-8") as f:f.write("\n".join(credits))
+          manifest=[]
+          for name,url,credit,kind in SOURCES:
+            try:
+              if kind=="page":
+                html,ct,page=req(url)
+                if b"<html" not in html[:2000].lower():raise ValueError("Nao foi recebida pagina HTML")
+                m=Meta();m.feed(html.decode("utf8",errors="replace"))
+                if not m.tags:raise ValueError("Pagina sem metadados og:image")
+                candidates=[urllib.parse.urljoin(url,u) for u in dict.fromkeys(m.tags)]
+              else:candidates=[url]
+              err=[]
+              for imgurl in candidates:
+                try:
+                  data,content_type,actual_url=req(imgurl)
+                  fmt=classify(data)
+                  if fmt is None or len(data)<18000:raise ValueError(f"conteudo invalido ({content_type}, {len(data)} bytes)")
+                  fn=f"fotografias/{name}.{fmt}"
+                  with open(fn,"wb") as fp:fp.write(data)
+                  manifest.append({"jogo":name,"ficheiro":fn,"url":actual_url,"credito":credit,"bytes":len(data),"estado":"ok"})
+                  print("OK",name,fmt,len(data),actual_url)
+                  break
+                except Exception as e:err.append(f"{imgurl}: {str(e)}")
+              else:raise ValueError("; ".join(err))
+            except Exception as e:
+              manifest.append({"jogo":name,"estado":"erro","url":url,"erro":str(e)})
+              print("ERRO",name,repr(e))
+          with open("fotografias/FONTES_E_CREDITOS.txt","w") as fp:
+            fp.write("Fotografias de jogos de 22-23 outubro 2026. Direitos reservados aos autores/agencias; disponibilidade nao garante licença de republicacao.\n\n")
+            for m in manifest:fp.write(json.dumps(m,ensure_ascii=False)+"\n")
+          print("RESUMO", json.dumps(manifest,ensure_ascii=False))
           PY
-      - name: Disponibilizar ZIP das fotografias
+      - name: Criar arquivo transferivel
         uses: actions/upload-artifact@v4
         with:
           name: Fotografias_4_Cronicas_Jornada
