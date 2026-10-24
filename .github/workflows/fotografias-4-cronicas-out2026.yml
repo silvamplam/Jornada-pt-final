@@ -1,0 +1,59 @@
+name: Fotografias reais das quatro cronicas
+on:
+  push:
+    branches: [imagens-quatro-cronicas-20261024]
+permissions:
+  contents: read
+jobs:
+  obter-fotografias:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter fotografias reais e validar formatos
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from urllib.parse import urljoin
+          import urllib.request, os, imghdr
+          SOURCES=[
+            ("Omonia_Benfica","https://organizer-assets.vsports.pt/media/game_cover/DOC.20261022.47990830.13323375_copy.webp","VSPORTS - imagem do jogo","https://vsports.pt/vsports/jogo/europa-league/omonia-nicosia-benfica/34080"),
+            ("Ferencvaros_Torreense","https://organizer-assets.vsports.pt/media/game_cover/DOC.20261022.47990099.13322882_copy.webp","VSPORTS - imagem do jogo","https://vsports.pt/vsports/jogo/europa-league/ferencvaros-torreense/34074"),
+            ("SC_Braga_Gent","https://rr.pt/bola-branca/noticia/futebol-nacional/2026/10/22/nova-era-no-braga-comeca-com-vitoria-merecida-frente-ao-gent/490355/","Renascenca - fotografia Hugo Delgado/Lusa","https://rr.pt/bola-branca/noticia/futebol-nacional/2026/10/22/nova-era-no-braga-comeca-com-vitoria-merecida-frente-ao-gent/490355/"),
+            ("Vitoria_SC_Maritimo","https://www.abola.pt/noticias/jakupovic-vestiu-a-armadura-para-naufragar-insulares-cronica-2026102322155067633","A Bola - fotografia Estela Silva/Lusa","https://www.abola.pt/noticias/jakupovic-vestiu-a-armadura-para-naufragar-insulares-cronica-2026102322155067633")
+          ]
+          class Meta(HTMLParser):
+            def __init__(self):super().__init__();self.tags=[]
+            def handle_starttag(self,tag,attrs):
+              a=dict(attrs)
+              if tag=="meta" and (a.get("property") in ("og:image","og:image:url") or a.get("name")=="twitter:image"):self.tags.append(a.get("content",""))
+          def download(url):
+            req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36","Accept":"image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8,*/*;q=0.5"})
+            with urllib.request.urlopen(req,timeout=30) as response:
+              return response.read(9*1024*1024),response.headers.get("Content-Type","")
+          os.makedirs("fotografias",exist_ok=True)
+          credits=["Fotografias reais de encontros de outubro de 2026. Direitos reservados aos autores e detentores.\nA disponibilidade na Internet nao comprova licenca de republicacao.\n"]
+          for name,source,credit,page in SOURCES:
+            if source.endswith(".webp"):imageurl=source
+            else:
+              data,ct=download(source)
+              if "html" not in ct:raise RuntimeError(f"Resposta HTML inesperada {name}: {ct}")
+              parser=Meta();parser.feed(data.decode("utf-8",errors="replace"))
+              if not parser.tags:raise RuntimeError(f"Sem imagem principal para {name}")
+              imageurl=urljoin(source,parser.tags[0])
+            img,ct=download(imageurl)
+            kind=imghdr.what(None,img)
+            if kind not in ("jpeg","png","webp") or len(img)<10000:raise RuntimeError(f"Imagem invalida {name} {ct} {len(img)} {kind} {imageurl}")
+            ext={"jpeg":"jpg","png":"png","webp":"webp"}[kind]
+            path=f"fotografias/{name}.{ext}"
+            with open(path,"wb") as f:f.write(img)
+            credits.append(f"{name} | {credit}\n{imageurl}\nPagina: {page}\n")
+            print(name,kind,len(img),imageurl)
+          with open("fotografias/ORIGEM_E_CREDITOS.txt","w",encoding="utf-8") as f:f.write("\n".join(credits))
+          PY
+      - name: Disponibilizar ZIP das fotografias
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fotografias_4_Cronicas_Jornada
+          path: fotografias/
+          if-no-files-found: error
+          retention-days: 7
