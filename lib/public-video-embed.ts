@@ -51,6 +51,12 @@ export function vsportsEmbedUrl(value?: string | null) {
 
   try {
     const parsed = new URL(cleanValue.startsWith("//") ? `https:${cleanValue}` : cleanValue);
+    // The Liga catalogue emits legacy slug embeds on the dedicated domain,
+    // where that route returns 404. The identical public VSPORTS route serves
+    // the official player. Keep signed /embd/<id>/m/... URLs unchanged.
+    if (parsed.hostname === "ligaportugal.vsports.pt" && parsed.pathname.startsWith("/liga/embd/")) {
+      parsed.hostname = "vsports.pt";
+    }
     const hostname = parsed.hostname.toLowerCase().replace(/^www\./, "");
     const allowedPath = hostname === "vsports.pt"
       ? /^\/(?:vsports|liga)\/embd\//u.test(parsed.pathname)

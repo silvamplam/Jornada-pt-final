@@ -213,3 +213,17 @@ test("página de vídeo independente pode fornecer o iframe oficial sem URL VOD"
   assert.equal(items[0].sourceUrl,url);
   assert.equal(items[0].vsportsEmbedUrl,"https://ligaportugal.vsports.pt/embd/999999/m/123/liga/test");
 });
+
+test("J12: o iframe real 133921 do catálogo Liga resolve no domínio público VSPORTS", () => {
+  const title = "Liga Portugal Betclic (12ªJ): Resumo Moreirense FC 0-2 Santa Clara";
+  const slug = "liga-portugal-betclic-12-j-resumo-moreirense-fc-0-2-santa-clara-133921";
+  const source = "https://ligaportugal.vsports.pt/liga/embd/" + slug + "?autostart=false";
+  const expected = "https://vsports.pt/liga/embd/" + slug + "?autostart=false";
+  const html = '<a class="video-btn" data-title="' + title + '" data-share="https://ligaportugal.vsports.pt/liga/vod/' + slug + '" data-embed="&lt;iframe id=&quot;vsports-embd-133921&quot; src=&quot;' + source + '&quot;&gt;&lt;/iframe&gt;"></a>';
+  const item = parseVsportsMatchdayDiscoveries(html)[0];
+  assert.equal(item.sourceItemId, "133921");
+  assert.equal(item.playableMediaUrl, expected);
+  assert.equal(vsportsEmbedUrl(source), expected);
+  assert.equal(vsportsEmbedUrl("https://evil.example/liga/embd/" + slug), null);
+  assert.equal(vsportsEmbedUrl("http://ligaportugal.vsports.pt/liga/embd/" + slug), null);
+});
