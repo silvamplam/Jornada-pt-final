@@ -61,10 +61,10 @@ function normalizedSeason(value: string) {
 
 export function currentLigaPortugalCompetitionUrl(homeHtml: string) {
   const $ = load(homeHtml);
-  const href = $('a[href*="/vsports/competicao/i-liga/"]')
+  const href = $('a[href*="/vsports/competicao/i-liga/"],a[href*="/liga/competicao/i-liga/"]')
     .map((_index, element) => $(element).attr("href") ?? "")
     .get()
-    .find((value) => /\/vsports\/competicao\/i-liga\/\d+\/?$/u.test(value));
+    .find((value) => /\/(?:vsports|liga)\/competicao\/i-liga\/\d+\/?$/u.test(value));
   return absoluteVsportsUrl(href);
 }
 
@@ -93,10 +93,10 @@ export function ligaPortugalMatchdayUrl(seasonHtml: string, matchdayNumber: numb
 export function vsportsMatchUrls(html: string) {
   const $ = load(html);
   const urls = [
-    ...$('a[href*="/vsports/jogo/"]')
+    ...$('a[href*="/vsports/jogo/"],a[href*="/liga/jogo/"]')
       .map((_index, element) => absoluteVsportsUrl($(element).attr("href")))
       .get(),
-    ...$('[data-match*="/vsports/jogo/"]')
+    ...$('[data-match*="/vsports/jogo/"],[data-match*="/liga/jogo/"]')
       .map((_index, element) => absoluteVsportsUrl($(element).attr("data-match")))
       .get(),
   ].filter((value): value is string => Boolean(value));
@@ -220,15 +220,18 @@ export function parseLigaPortugalMatchVideoDiscoveries(
   const discoveries: VsportsVideoSummaryDiscovery[] = [];
   for (const raw of data) {
     const candidate = asNuxtRecord(raw);
-    if (!candidate || !("vsportsId" in candidate) || !("title" in candidate) || !("url" in candidate)) continue;
+    if (!candidate || !("vsportsId" in candidate) || !("title" in candidate)) continue;
 
     const sourceItemId = nuxtString(data, candidate.vsportsId)?.trim() ?? "";
     const title = nuxtString(data, candidate.title)?.trim() ?? "";
-    const sourceUrl = absoluteVsportsUrl(nuxtString(data, candidate.url));
-    if (!/^\d+$/u.test(sourceItemId) || !title || !sourceUrl) continue;
+    if (!/^\d+$/u.test(sourceItemId) || !title) continue;
 
     const iframeText = nuxtString(data, candidate.iframeText) ?? undefined;
     const officialEmbed = officialEmbedFromItem(iframeText, sourceItemId);
+    // Standalone Liga video pages can expose the official iframe without a VOD link.
+    const sourceUrl = absoluteVsportsUrl(nuxtString(data, candidate.url))
+      ?? (officialEmbed && /^https:\/\/(?:www\.)?ligaportugal\.pt\/video\//u.test(sourcePageUrl) ? sourcePageUrl : null);
+    if (!sourceUrl) continue;
     const thumbnailUrl = absoluteHttpUrl(
       nuxtString(data, candidate.background)
       ?? nuxtString(data, candidate.thumbnailLandscape)
@@ -331,4 +334,17 @@ export function ligaPortugalSummaryPageUrls(html: string, matchPageUrl: string) 
     } catch { return null; }
   }).get().filter((url): url is string => typeof url === "string");
   return Array.from(new Set(urls)).slice(0, 4);
+}
+
+/** The VSPORTS index for Liga Portugal has a distinct editorial catalogue. Only
+ * rewrite the known index/match paths, never a VOD or an embed identifier. */
+export function ligaVsportsCatalogueUrl(value: string) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.hostname !== "vsports.pt"
+      || url.username || url.password
+      || !/^\/(?:vsports|liga)\/(?:competicao\/i-liga\/\d+(?:\/jornadas(?:\/\d+)?)?\/?|jogo\/i-liga\/[^/]+\/\d+\/?)$/u.test(url.pathname)) return null;
+    url.pathname = url.pathname.replace(/^\/vsports\//u, "/liga/");
+    return url.toString();
+  } catch { return null; }
 }
