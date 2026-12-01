@@ -193,3 +193,77 @@ test("operador genérico não substitui um canal numerado mais preciso", () => {
   assert.equal(isGenericAgendaTvChannel("Sport TV 1"), false);
   assert.equal(isGenericAgendaTvChannel("BTV"), false);
 });
+
+
+function sportingMaritimoFixtureHtml(instants: readonly string[], visibleDate = "sex. 04 dez") {
+  const data = instants.map((instant) => ({
+    matchDate: instant,
+    fixtureDate: instant,
+    homeTeam: { name: "Sporting CP" },
+    awayTeam: { name: "Marítimo M." },
+  }));
+  return '<html><head><title>Liga Portugal - Sporting CP - Marítimo M.</title></head>'
+    + '<body><main><div class="container-date">' + visibleDate + '</div>'
+    + '<div class="match-item-row-score">20h15</div><img alt="SportTV"></main>'
+    + '<script id="__NUXT_DATA__" type="application/json">' + JSON.stringify(data) + '</script></body></html>';
+}
+
+const sportingMaritimoInput = {
+  sourceUrl: "https://www.ligaportugal.pt/match/20262027/ligaportugalbetclic/13/9",
+  seasonStartsOn: "2026-07-01",
+};
+
+test("J13: distingue Sporting–Marítimo da Liga de um encontro anterior da Taça", () => {
+  const row = parseLigaPortugalMatchHtml(sportingMaritimoFixtureHtml([
+    "2026-10-27T20:15:00Z", "2026-12-04T20:15:00Z",
+  ]), sportingMaritimoInput);
+  assert.deepEqual(row, {
+    home: "Sporting CP", away: "Marítimo M.",
+    date: "2026-12-04", time: "20:15", channel: "SportTV",
+    sourceUrl: sportingMaritimoInput.sourceUrl,
+  });
+});
+
+test("não inventa um horário se houver dois instantes diferentes no dia da ficha", () => {
+  assert.equal(parseLigaPortugalMatchHtml(sportingMaritimoFixtureHtml([
+    "2026-10-27T20:15:00Z", "2026-12-04T20:15:00Z", "2026-12-04T21:15:00Z",
+  ]), sportingMaritimoInput), null);
+});
+
+test("não seleciona outro encontro se nenhum instante coincidir com a data da ficha", () => {
+  assert.equal(parseLigaPortugalMatchHtml(sportingMaritimoFixtureHtml([
+    "2026-10-27T20:15:00Z", "2027-01-03T20:15:00Z",
+  ]), sportingMaritimoInput), null);
+});
+
+test("desambiguação conserva a conversão UTC no horário de verão", () => {
+  const row = parseLigaPortugalMatchHtml(sportingMaritimoFixtureHtml([
+    "2026-08-15T17:00:00Z", "2026-09-04T19:15:00Z",
+  ], "sex. 04 set"), sportingMaritimoInput);
+  assert.equal(row?.time, "20:15");
+});
+
+
+test("J13: ficha oficial de inverno com horário publicado mas sem instante interno", () => {
+  const row = parseLigaPortugalMatchHtml(sportingMaritimoFixtureHtml([]), sportingMaritimoInput);
+  assert.equal(row?.date, "2026-12-04");
+  assert.equal(row?.time, "20:15");
+  assert.equal(row?.channel, "SportTV");
+});
+
+test("não interpreta como hora portuguesa um relógio de verão sem UTC explícito", () => {
+  assert.equal(parseLigaPortugalMatchHtml(
+    sportingMaritimoFixtureHtml([], "sex. 04 set"), sportingMaritimoInput,
+  ), null);
+});
+
+test("não aceita um marcador de hora provisória nem uma ficha de outra competição", () => {
+  assert.equal(parseLigaPortugalMatchHtml(
+    sportingMaritimoFixtureHtml([]).replace("20h15", "-- --"), sportingMaritimoInput,
+  ), null);
+  assert.equal(parseLigaPortugalMatchHtml(
+    sportingMaritimoFixtureHtml([]), {
+      ...sportingMaritimoInput, sourceUrl: "https://www.ligaportugal.pt/match/20262027/allianzcup/13/9",
+    },
+  ), null);
+});

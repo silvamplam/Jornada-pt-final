@@ -194,21 +194,22 @@ function ligaPortugalFixtureInstant(
   html: string,
   home: string,
   away: string,
+  fixtureDate: string | null,
 ) {
   const $ = load(html);
   const payload = $("#__NUXT_DATA__").first().html();
 
-  if (!payload) return null;
+  if (!payload) return { status: "missing" } as const;
 
   let data: unknown;
 
   try {
     data = JSON.parse(payload);
   } catch {
-    return null;
+    return { status: "missing" } as const;
   }
 
-  if (!Array.isArray(data)) return null;
+  if (!Array.isArray(data)) return { status: "missing" } as const;
 
   const expectedHome = canonicalAgendaTeamKey(home);
   const expectedAway = canonicalAgendaTeamKey(away);
@@ -248,9 +249,19 @@ function ligaPortugalFixtureInstant(
     }
   }
 
-  return instants.size === 1
-    ? Array.from(instants)[0]
-    : null;
+  // The payload also contains previous matches (including cup fixtures).
+  // Equal teams alone do not identify the fixture when several instants exist.
+  const candidates = Array.from(instants);
+  if (candidates.length === 0) return { status: "missing" } as const;
+  if (candidates.length === 1) return { status: "ok", instant: candidates[0] } as const;
+  if (!fixtureDate) return { status: "conflict" } as const;
+
+  const onFixtureDate = candidates.filter((instant) =>
+    portugalLocalFromUtcInstant(instant).date === fixtureDate,
+  );
+  return onFixtureDate.length === 1
+    ? { status: "ok", instant: onFixtureDate[0] } as const
+    : { status: "conflict" } as const;
 }
 
 function looksLikeTvChannel(value: string) {
@@ -309,15 +320,54 @@ export function parseLigaPortugalMatchHtml(
 
   if (!titleMatch) return null;
 
+  // Use only the date of the official fixture header, never the provisional
+  // database date, and never its displayed clock to override a UTC instant.
+  const fixtureDate = parsePortugueseNamedDate(
+    $(".container-date").first().text(),
+    input.seasonStartsOn,
+  )?.date ?? null;
   const fixtureInstant = ligaPortugalFixtureInstant(
     html,
     titleMatch[1],
     titleMatch[2],
+    fixtureDate,
   );
 
-  if (!fixtureInstant) return null;
+  if (fixtureInstant.status === "conflict") return null;
 
-  const local = portugalLocalFromUtcInstant(fixtureInstant);
+  let local: Readonly<{ date: string; time: string }>;
+  if (fixtureInstant.status === "ok") {
+    local = portugalLocalFromUtcInstant(fixtureInstant.instant);
+  } else {
+    // Official fixture headers are a secondary source only. The site has
+    // displayed UTC in its clock during summer, so accept a clock without
+    // timezone metadata only where UTC and Lisbon coincide. Never bypass
+    // conflicting explicit instants, an unscoped page or a placeholder.
+    let url: URL;
+    try {
+      url = new URL(input.sourceUrl);
+    } catch {
+      return null;
+    }
+    if (
+      url.protocol !== "https:"
+      || !["www.ligaportugal.pt", "ligaportugal.pt"].includes(url.hostname)
+      || !/^\/match\/\d{8}\/ligaportugalbetclic\/[1-9]\d*\/[1-9]\d*\/?$/.test(url.pathname)
+      || !fixtureDate
+    ) return null;
+
+    const dates = uniqueTexts($(".container-date").map((_i, el) => $(el).text()).get());
+    const clocks = uniqueTexts($(".match-item-row-score").map((_i, el) => $(el).text()).get());
+    if (dates.length !== 1 || clocks.length !== 1) return null;
+    const clock = /^([01]?\d|2[0-3])(?:h|:)([0-5]\d)$/i.exec(clocks[0]);
+    if (!clock) return null;
+    const time = String(Number(clock[1])).padStart(2, "0") + ":" + clock[2];
+    const instant = fixtureDate + "T" + time + ":00Z";
+    if (!Number.isFinite(Date.parse(instant))) return null;
+    const converted = portugalLocalFromUtcInstant(instant);
+    if (converted.date !== fixtureDate || converted.time !== time) return null;
+    local = converted;
+  }
 
   const bodyChannelCandidates = uniqueTexts([
     ...$("body img[alt]")

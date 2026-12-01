@@ -156,6 +156,16 @@ async function readLigaPortugalMatchday(input: Readonly<{
 
     try {
       const page = await fetchHtml(requestedUrl);
+      // Do not accept a redirect to another competition, round or fixture.
+      const actual = new URL(page.url);
+      const requested = new URL(requestedUrl);
+      if (
+        actual.protocol !== "https:"
+        || !["ligaportugal.pt", "www.ligaportugal.pt"].includes(actual.hostname)
+        || actual.pathname.replace(/\/$/, "") !== requested.pathname
+      ) {
+        throw new Error("source-wrong-fixture-context");
+      }
       const parsed = parseLigaPortugalMatchHtml(page.html, {
         sourceUrl: page.url,
         seasonStartsOn: input.seasonStartsOn,
