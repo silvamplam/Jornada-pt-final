@@ -1,9 +1,11 @@
 import "server-only";
 
 import { ligaPortugalMatchUrl } from "@/lib/matchday-agenda-tv-sources";
+import { classifyVideoSummaryTitle } from "@/lib/match-video-summary-matcher";
 import {
   currentLigaPortugalCompetitionUrl,
   ligaPortugalMatchdayUrl,
+  ligaPortugalSummaryPageUrls,
   ligaPortugalSeasonUrl,
   parseLigaPortugalMatchTeams,
   parseLigaPortugalMatchVideoDiscoveries,
@@ -99,7 +101,7 @@ type MissingMatchPage = Readonly<{
 async function discoverMissingMatchPages(
   matchdayHtml: string,
   indexedItems: VsportsVideoSummaryDiscovery[],
-  input: Readonly<{ seasonLabel: string; matchdayNumber: number }>,
+  input: Readonly<{ seasonLabel: string; matchdayNumber: number; skipOfficialFallback?: boolean }>,
   dependencies: LoaderDependencies,
 ) {
   const allMatchUrls = vsportsMatchUrls(matchdayHtml);
@@ -124,6 +126,7 @@ async function discoverMissingMatchPages(
     result.status === "fulfilled" && result.value ? [result.value] : []
   ));
   const fallbackItems = resolvedPages.flatMap((page) => page.items);
+  if (input.skipOfficialFallback) return fallbackItems;
   const unresolved = resolvedPages.map((page) => ({
     teams: page.teams,
     vsportsMatchId: page.vsportsMatchId,
@@ -170,6 +173,7 @@ export function createVsportsMatchdayDiscoveryLoader(
     competitionSlug: string;
     seasonLabel: string;
     matchdayNumber: number;
+    skipOfficialFallback?: boolean;
   }): Promise<VsportsMatchdayDiscoveryResult> {
     if (input.competitionSlug !== "liga-portugal") {
       return { supported: false, matchdayUrl: null, items: [], reason: "competition-not-supported" };
@@ -200,7 +204,7 @@ export function createVsportsMatchdayDiscoveryLoader(
     const fallbackItems = await discoverMissingMatchPages(
       matchdayHtml,
       indexedItems,
-      { seasonLabel: input.seasonLabel, matchdayNumber: input.matchdayNumber },
+      { seasonLabel: input.seasonLabel, matchdayNumber: input.matchdayNumber, skipOfficialFallback: input.skipOfficialFallback },
       dependencies,
     );
     return {
@@ -213,3 +217,34 @@ export function createVsportsMatchdayDiscoveryLoader(
 }
 
 export const discoverVsportsMatchday = createVsportsMatchdayDiscoveryLoader();
+
+/**
+ * Independent official fixture discovery. A missing VSPORTS index entry, match URL,
+ * HTML title, or different provider match identifier must not suppress this source.
+ * Each official fixture is scoped by competition, season and matchday.
+ */
+export async function discoverLigaPortugalMatchdaySummaries(
+  input: { seasonLabel: string; matchdayNumber: number; matchCount: number },
+  fetchPage: (url: string) => Promise<string> = fetchLigaPortugalHtml,
+): Promise<VsportsVideoSummaryDiscovery[]> {
+  const count = Math.min(Math.max(input.matchCount, MIN_LIGA_PORTUGAL_MATCHES), MAX_LIGA_PORTUGAL_MATCHES);
+  const results = await Promise.allSettled(Array.from({ length: count }, async (_unused, index) => {
+    const url = ligaPortugalMatchUrl({
+      seasonLabel: input.seasonLabel,
+      matchdayNumber: input.matchdayNumber,
+      matchIndex: index + 1,
+    });
+    const html = await fetchPage(url);
+    const items = parseLigaPortugalMatchVideoDiscoveries(html, url);
+    // If the match page does not itself expose a playable full summary, follow its
+    // official video links. Never synthesize an embed URL or a provider identifier.
+    const links = items.some((item) => item.vsportsEmbedUrl && classifyVideoSummaryTitle(item.title) === "full")
+      ? [] : ligaPortugalSummaryPageUrls(html, url);
+    const linked = await Promise.allSettled(links.map(async (link) =>
+      parseLigaPortugalMatchVideoDiscoveries(await fetchPage(link), link)));
+    return [...items, ...linked.flatMap((result) => result.status === "fulfilled" ? result.value : [])];
+  }));
+  const items = results.flatMap((result) => result.status === "fulfilled" ? result.value : []);
+  return uniqueDiscoveries(items.filter((item) =>
+    item.vsportsEmbedUrl && classifyVideoSummaryTitle(item.title) !== "not-summary"));
+}
