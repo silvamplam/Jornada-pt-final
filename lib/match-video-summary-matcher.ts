@@ -209,3 +209,46 @@ export function formatVideoDuration(seconds?: number | null) {
     ? `${hours}:${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`
     : `${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
 }
+
+/** Only unambiguous, playable candidates can be associated by an explicit batch action. */
+export type AutomaticVideoSummaryCandidate = {
+  id: string;
+  match_id: string | null;
+  title: string;
+  status: "candidate" | "used" | "rejected";
+  match_confidence: number | null;
+  summary_kind: "full" | "flash";
+  provider: "youtube" | "vsports";
+  is_embeddable: boolean | null;
+};
+
+export function chooseAutomaticVideoSummaryCandidate<T extends AutomaticVideoSummaryCandidate>(
+  candidates: readonly T[],
+  matchId: string,
+  targets: VideoSummaryMatchTarget[],
+): T | null {
+  const target = targets.find((item) => item.matchId === matchId);
+  if (!target || !Number.isInteger(target.homeScore) || !Number.isInteger(target.awayScore)) return null;
+  const eligible = candidates.filter((candidate) => {
+    if (candidate.status !== "candidate" || candidate.match_id !== matchId
+      || candidate.match_confidence !== 100 || candidate.is_embeddable !== true) return false;
+    const decision = matchVideoSummaryTitle(candidate.title, targets);
+    if (decision.matchId !== matchId || decision.reason !== "teams-and-score"
+      || decision.summaryKind !== candidate.summary_kind) return false;
+    // The title must place the home and away teams on the correct sides of the final score.
+    // In particular, a reversed draw must not match another fixture.
+    const title = candidate.title.slice(candidate.title.search(/\bresumo\b/iu));
+    return Array.from(` ${title} `.matchAll(SCORE_RE)).some((score) => {
+      if (Number(score[1]) !== target.homeScore || Number(score[2]) !== target.awayScore) return false;
+      const source = ` ${title} `;
+      const start = score.index ?? 0;
+      return Boolean(findVariant(normalizeVideoSummaryText(source.slice(0, start)), target.homeVariants)
+        && findVariant(normalizeVideoSummaryText(source.slice(start + score[0].length)), target.awayVariants));
+    });
+  });
+  return eligible.sort((left, right) =>
+    videoSummaryKindPriority(right.summary_kind) - videoSummaryKindPriority(left.summary_kind)
+    || Number(right.provider === "youtube") - Number(left.provider === "youtube")
+    || left.id.localeCompare(right.id)
+  )[0] ?? null;
+}
