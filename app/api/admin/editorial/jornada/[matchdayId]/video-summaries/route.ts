@@ -54,7 +54,7 @@ export async function POST(request: Request, { params }: RouteContext) {
 
     const body = await request.json().catch(() => ({})) as ActionBody;
     if (body.action === "sync") {
-      return NextResponse.json({ ok: true, state: await syncMatchVideoSummaries(matchdayId) });
+      return NextResponse.json({ ok: true, state: await syncMatchVideoSummaries(matchdayId, { autoAssociate: true }) });
     }
 
     if ((body.action === "confirm" || body.action === "reject") && body.candidateId && isUuid(body.candidateId)) {
