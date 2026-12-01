@@ -6,13 +6,14 @@ import {
   writeSupabaseAdminReturning,
   type SupabaseMatchdayRoundupItem,
 } from "@/lib/supabase";
-import { youtubeVideoId } from "@/lib/public-video-embed";
+import { vsportsEmbedUrl, youtubeVideoId } from "@/lib/public-video-embed";
 import {
   confirmedCandidateMediaPatch,
   publishedVideoSummaryProvider,
 } from "@/lib/match-video-summary-provider";
 import {
   classifyVideoSummaryTitle,
+  chooseAutomaticVideoSummaryCandidate,
   cleanRoundupTitleFromYouTube,
   formatVideoDuration,
   matchVideoSummaryTitle,
@@ -42,7 +43,7 @@ import {
   type YouTubeVideoResource,
 } from "@/lib/youtube-data-api.server";
 import { missingVsportsMatchIds } from "@/lib/vsports-video-summary-discovery";
-import { discoverVsportsMatchday } from "@/lib/vsports-video-summary-discovery.server";
+import { discoverLigaPortugalMatchdaySummaries, discoverVsportsMatchday } from "@/lib/vsports-video-summary-discovery.server";
 
 type MatchdayRow = {
   id: string;
@@ -877,7 +878,35 @@ async function promoteCandidate(
   await markCandidateUsed(candidate.id);
 }
 
-export async function syncMatchVideoSummaries(matchdayId: string) {
+function automaticCandidateForMatch(
+  base: Awaited<ReturnType<typeof loadBase>>,
+  matchId: string,
+  targets: VideoSummaryMatchTarget[],
+) {
+  const match = base.matches.find((item) => item.id === matchId);
+  if (!match || match.status !== "finished"
+    || base.roundups.some((roundup) => inferredRoundupMatchId(roundup, targets) === matchId)) return null;
+  const window = publicationWindow(base.matches);
+  const eligible = base.candidates.filter((candidate) => {
+    const url = candidate.playable_media_url;
+    if (!url || !publishedInWindow(candidate.video_published_at, window)) return false;
+    // Do not move a video already in use for any other match.
+    if (base.roundups.some((roundup) => roundup.source_candidate_id === candidate.id
+      || roundup.video_url === url
+      || (candidate.provider === "youtube" && (roundup.youtube_video_id === candidate.provider_video_id
+        || youtubeVideoId(roundup.video_url) === candidate.provider_video_id)))) return false;
+    if (candidate.provider === "vsports") return Boolean(vsportsEmbedUrl(url));
+    return youtubeVideoId(url) === candidate.provider_video_id
+      && Boolean(candidate.channel_id) && Boolean(candidate.video_published_at)
+      && (candidate.availability_status === "public" || candidate.availability_status === "unlisted");
+  });
+  return chooseAutomaticVideoSummaryCandidate(eligible, matchId, targets);
+}
+
+export async function syncMatchVideoSummaries(
+  matchdayId: string,
+  options: { autoAssociate?: boolean } = {},
+) {
   try {
     const base = await loadBase(matchdayId);
     const { targets, teamById } = buildMatchTargets(base.matches, base.teams, base.aliases);
@@ -897,6 +926,10 @@ export async function syncMatchVideoSummaries(matchdayId: string) {
       (match) => match.status === "finished" && !associatedMatchIds.has(match.id),
     );
     const window = publicationWindow(base.matches);
+    if (options.autoAssociate && missingFinishedMatches.length === 0) {
+      const state = buildStateFromBase(base);
+      return { ...state, message: `${state.associatedCount} resumos associados · ${state.waitingCount} jogos por terminar.` };
+    }
 
     type YouTubeCandidateInput = {
       videoId: string;
@@ -925,6 +958,7 @@ export async function syncMatchVideoSummaries(matchdayId: string) {
         competitionSlug: base.competition.slug,
         seasonLabel: base.season.label,
         matchdayNumber: base.matchday.number,
+        skipOfficialFallback: options.autoAssociate === true,
       });
       vsportsMatchdayUrl = discovery.matchdayUrl;
       const drafts = discovery.items.map<DiscoveryDraft>((item) => {
@@ -1105,11 +1139,75 @@ export async function syncMatchVideoSummaries(matchdayId: string) {
       })));
     }
 
+    let associationBase = await loadBase(matchdayId);
+    let automaticCount = 0;
+    let automaticFailures = 0;
+    if (options.autoAssociate) {
+      const missingFull = new Set(associationBase.matches.filter((match) =>
+        match.status === "finished"
+        && !associationBase.roundups.some((roundup) => inferredRoundupMatchId(roundup, targets) === match.id)
+        && automaticCandidateForMatch(associationBase, match.id, targets)?.summary_kind !== "full"
+      ).map((match) => match.id));
+
+      if (base.competition.slug === "liga-portugal" && missingFull.size > 0) {
+        const officialItems = await discoverLigaPortugalMatchdaySummaries({
+          seasonLabel: base.season.label,
+          matchdayNumber: base.matchday.number,
+          matchCount: base.matches.length,
+        });
+        const officialInputs = officialItems.flatMap((item) => {
+          const evaluation = evaluateDiscovery({
+            title: item.title,
+            publishedAt: item.publishedAt,
+            playableMediaUrl: item.vsportsEmbedUrl,
+            targets,
+            window,
+            associatedMatchIds: new Set<string>(),
+          });
+          return item.vsportsEmbedUrl && evaluation.matchId && missingFull.has(evaluation.matchId)
+            && (evaluation.reason === "full" || evaluation.reason === "flash")
+            ? [{ sourceItemId: item.sourceItemId, sourceUrl: item.sourceUrl,
+                playableMediaUrl: item.vsportsEmbedUrl, title: item.title,
+                thumbnailUrl: item.thumbnailUrl, publishedAt: item.publishedAt,
+                summaryKind: evaluation.reason, matchId: evaluation.matchId,
+                confidence: evaluation.confidence }]
+            : [];
+        });
+        // Keep the source audit and the existing candidate identity/confirmation path.
+        await persistDiscoveries(matchdayId, officialInputs.map((item) => ({
+          matchId: item.matchId, sourceProvider: "vsports" as const, sourceItemId: item.sourceItemId,
+          sourceUrl: item.sourceUrl, playableMediaUrl: item.playableMediaUrl, title: item.title,
+          summaryKind: item.summaryKind, reason: item.summaryKind, confidence: item.confidence,
+        })));
+        const existing = await existingCandidatesByProviderId("vsports", officialInputs.map((item) => item.sourceItemId));
+        for (const input of officialInputs) {
+          await saveVsportsCandidate(associationBase, input, existing.get(input.sourceItemId));
+        }
+        associationBase = await loadBase(matchdayId);
+      }
+
+      // A single deliberate click is authorization to associate missing, certain games.
+      // No automatic replacement of existing editorial choices and no cron promotion.
+      for (const match of associationBase.matches) {
+        const candidate = automaticCandidateForMatch(associationBase, match.id, targets);
+        if (!candidate) continue;
+        try {
+          await promoteCandidate(associationBase, candidate);
+          automaticCount += 1;
+        } catch (error) {
+          console.error("video-summary-auto-association", match.id, error instanceof Error ? error.message : "unknown-error");
+          automaticFailures += 1;
+          associationBase = await loadBase(matchdayId);
+        }
+      }
+    }
     const state = buildStateFromBase(await loadBase(matchdayId));
     return {
       ...state,
       sourceChannels,
-      message: `${state.associatedCount} resumos associados · ${state.candidateCount} com decisão pendente · ${state.missingCount} por encontrar.`,
+      message: `${state.associatedCount} resumos associados · ${state.candidateCount} com decisão pendente · ${state.missingCount} por encontrar.`
+        + (options.autoAssociate ? ` ${automaticCount} associados neste clique.` : "")
+        + (automaticFailures ? ` ${automaticFailures} tentativas com erro técnico; os restantes resultados foram preservados.` : ""),
     };
   } catch (error) {
     youtubeError(error);
