@@ -204,15 +204,19 @@ export function createVsportsMatchdayDiscoveryLoader(
       return { supported: true, matchdayUrl: null, items: [], reason: "matchday-not-found" };
     }
 
-    const matchdayHtml = await dependencies.fetchHtml(matchdayUrl);
+    const preferredUrl = input.skipOfficialFallback ? ligaVsportsCatalogueUrl(matchdayUrl) : null;
+    // The Liga catalogue also carries games whose television highlights are absent
+    // from the generic VSPORTS catalogue (e.g. V+ TVI and BTV).
+    const primaryHtml = preferredUrl && preferredUrl !== matchdayUrl
+      ? await dependencies.fetchHtml(preferredUrl).catch(() => "") : "";
+    const matchdayHtml = primaryHtml || await dependencies.fetchHtml(matchdayUrl);
     const indexedItems = parseVsportsMatchdayDiscoveries(matchdayHtml);
     if (input.skipOfficialFallback) {
       // The public and Liga catalogues can contain different videos for the same fixture.
       // Compare both catalogues; visit their individual match pages when a full playable
       // summary is absent. Never generate a VOD/embed URL from a guessed video identifier.
-      const ligaUrl = ligaVsportsCatalogueUrl(matchdayUrl);
-      const alternateHtml = ligaUrl && ligaUrl !== matchdayUrl
-        ? await dependencies.fetchHtml(ligaUrl).catch(() => "") : "";
+      const alternateHtml = primaryHtml
+        ? await dependencies.fetchHtml(matchdayUrl).catch(() => "") : "";
       const catalogueItems = uniqueDiscoveries([...indexedItems, ...parseVsportsMatchdayDiscoveries(alternateHtml)]);
       const covered = new Set(catalogueItems.filter((item) =>
         item.playableMediaUrl && classifyVideoSummaryTitle(item.title) === "full")

@@ -168,9 +168,9 @@ test("source e media VSPORTS permanecem distintos e o player usa allowlist", () 
   assert.match(sync, /source_url: input\.sourceUrl/u);
   assert.match(sync, /playable_media_url: input\.playableMediaUrl/u);
   assert.match(parser, /officialEmbedFromItem\(anchor\.attr\("data-embed"\), sourceItemId\)/u);
-  assert.match(parser, /embedItemId === sourceItemId[\s\S]*iframeItemId === sourceItemId[\s\S]*scriptItemId === sourceItemId/u);
+  assert.match(parser, /embedItemId !== sourceItemId[\s\S]*iframeItemId !== sourceItemId[\s\S]*scriptItemId !== sourceItemId/u);
   assert.doesNotMatch(parser, /youtubeLinkFromCard/u);
-  assert.match(embed, /hostname !== "vsports\.pt"/u);
+  assert.match(embed, /hostname === "vsports\.pt"/u);
   assert.match(embed, /vsports\|liga/u);
   assert.match(switcher, /const officialVsportsEmbed = vsportsEmbedUrl\(value\)/u);
 });

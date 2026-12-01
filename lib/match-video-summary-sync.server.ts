@@ -1058,6 +1058,27 @@ export async function syncMatchVideoSummaries(
       })));
     }
 
+    // The operator's one-click action does not need a second search when the official
+    // catalogue already supplies the full summaries for every outstanding fixture.
+    if (options.autoAssociate) {
+      const directBase = await loadBase(matchdayId);
+      const direct = missingFinishedMatches.map((match) =>
+        automaticCandidateForMatch(directBase, match.id, targets));
+      if (direct.every((candidate) => candidate?.summary_kind === "full")) {
+        let associated = 0;
+        for (const candidate of direct) {
+          if (!candidate) continue;
+          await promoteCandidate(directBase, candidate);
+          associated += 1;
+        }
+        const state = buildStateFromBase(await loadBase(matchdayId));
+        return {
+          ...state,
+          message: `${state.associatedCount} resumos associados · ${state.candidateCount} com decisão pendente · ${state.missingCount} por encontrar. ${associated} associados neste clique.`,
+        };
+      }
+    }
+
     const sourceChannels: string[] = [];
     try {
       const sources = await trustedSourceChannels(base);
