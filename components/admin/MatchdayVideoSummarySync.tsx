@@ -188,7 +188,7 @@ export default function MatchdayVideoSummarySync({
     const key = candidateId ? `${action}:${candidateId}` : action;
     if (busyKey) return;
     setBusyKey(key);
-    setMessage(action === "sync" ? "A procurar os resumos nas fontes autorizadas…" : "A atualizar o candidato…");
+    setMessage(action === "sync" ? "A procurar e associar os resumos nas fontes autorizadas…" : "A atualizar o candidato…");
     setError("");
     try {
       const response = await fetch(endpoint, {
@@ -234,7 +234,7 @@ export default function MatchdayVideoSummarySync({
           onClick={() => runAction("sync")}
           type="button"
         >
-          {busyKey === "sync" ? "A procurar…" : "Procurar resumos da jornada"}
+          {busyKey === "sync" ? "A procurar e associar…" : "Procurar e associar resumos"}
         </button>
       </div>
 
@@ -258,7 +258,7 @@ export default function MatchdayVideoSummarySync({
                     onClick={() => runAction("sync")}
                     type="button"
                   >
-                    Procurar novamente
+                    Procurar e associar novamente
                   </button>
                 ) : null}
               </div>
