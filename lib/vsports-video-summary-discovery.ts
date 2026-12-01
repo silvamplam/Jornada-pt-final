@@ -311,3 +311,24 @@ export function parseVsportsMatchdayDiscoveries(html: string) {
     discoveries.map((item) => [`${item.sourceItemId}:${item.youtubeVideoId ?? "vsports"}`, item] as const),
   ).values());
 }
+
+/** Follow only official, fixture-specific summary links exposed by the Liga match page. */
+export function ligaPortugalSummaryPageUrls(html: string, matchPageUrl: string) {
+  const teams = parseLigaPortugalMatchTeams(html);
+  if (!teams) return [];
+  const home = canonicalTeamLabel(teams.home);
+  const away = canonicalTeamLabel(teams.away);
+  const $ = load(html);
+  const urls = $("a[href]").map((_index, element) => {
+    try {
+      const url = new URL($(element).attr("href") ?? "", matchPageUrl);
+      if (url.protocol !== "https:" || url.username || url.password
+        || !["www.ligaportugal.pt", "ligaportugal.pt"].includes(url.hostname)
+        || !url.pathname.startsWith("/video/")) return null;
+      const description = ` ${canonicalTeamLabel(decodeURIComponent(url.pathname) + " " + $(element).text())} `;
+      return description.includes(" resumo ") && description.includes(` ${home} `)
+        && description.includes(` ${away} `) ? url.toString() : null;
+    } catch { return null; }
+  }).get().filter((url): url is string => typeof url === "string");
+  return Array.from(new Set(urls)).slice(0, 4);
+}
