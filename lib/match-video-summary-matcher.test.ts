@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   classifyVideoSummaryTitle,
+  chooseAutomaticVideoSummaryCandidate,
   cleanRoundupTitleFromYouTube,
   formatVideoDuration,
   isMainVideoSummaryTitle,
@@ -155,5 +156,33 @@ test("fixture da Jornada 7 cobre os quatro jogos terminados", () => {
     assert.equal(decision.matchId, matchId, title);
     assert.equal(decision.summaryKind, "flash", title);
     assert.equal(decision.confidence, 100, title);
+  }
+});
+
+test("J12: associa os nove resultados certos e prefere completo a flash", () => {
+  const fixtures = [
+    ["mar-nac", "Marítimo", "Nacional", 1, 2],
+    ["mor-san", "Moreirense", "Santa Clara", 0, 2],
+    ["aro-rio", "Arouca", "Rio Ave", 0, 0],
+    ["ac-alv", "Académico", "Alverca", 1, 2],
+    ["vit-est", "Vitória SC", "Estrela Amadora", 1, 1],
+    ["gil-estoril", "Gil Vicente", "Estoril", 4, 1],
+    ["por-spo", "FC Porto", "Sporting", 2, 0],
+    ["ben-fam", "Benfica", "Famalicão", 4, 0],
+    ["cas-bra", "Casa Pia", "Braga", 1, 1],
+  ] as const;
+  const targets = fixtures.map(([matchId, home, away, homeScore, awayScore]) => ({
+    matchId, homeVariants: [home], awayVariants: [away], homeScore, awayScore,
+  }));
+  for (const [id, home, away, hs, as] of fixtures) {
+    const full = { id, match_id: id, title: `Liga Portugal Betclic (12ªJ): Resumo ${home} ${hs}-${as} ${away}`,
+      status: "candidate" as const, match_confidence: 100, summary_kind: "full" as const,
+      provider: "vsports" as const, is_embeddable: true };
+    const flash = { ...full, id: id + "-flash", title: full.title.replace("Resumo ", "Resumo Flash "), summary_kind: "flash" as const };
+    assert.equal(chooseAutomaticVideoSummaryCandidate([flash, full], id, targets)?.id, id);
+    assert.equal(chooseAutomaticVideoSummaryCandidate([{ ...full, status: "rejected" }], id, targets), null);
+    assert.equal(chooseAutomaticVideoSummaryCandidate([{ ...full, is_embeddable: false }], id, targets), null);
+    assert.equal(chooseAutomaticVideoSummaryCandidate([{ ...full, title: `Resumo ${away} ${hs}-${as} ${home}` }], id, targets), null);
+    assert.equal(chooseAutomaticVideoSummaryCandidate([{ ...full, title: `Resumo ${home} 99-99 ${away}` }], id, targets), null);
   }
 });

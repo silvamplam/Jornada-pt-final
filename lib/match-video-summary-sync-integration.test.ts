@@ -83,7 +83,7 @@ test("fontes configuradas e históricas são combinadas antes do discovery YouTu
   assert.match(sync, /\.\.\.targetIds/u);
 });
 
-test("sync nunca promove e confirmação explícita continua como única fronteira de publicação", () => {
+test("apenas o clique explícito autoriza a associação em lote; cron mantém discovery sem promoção", () => {
   const sync = source("lib/match-video-summary-sync.server.ts");
   const automatic = sync.slice(
     sync.indexOf("export async function syncMatchVideoSummaries"),
@@ -93,10 +93,12 @@ test("sync nunca promove e confirmação explícita continua como única frontei
     sync.indexOf("export async function confirmMatchVideoSummaryCandidate"),
     sync.indexOf("export async function rejectMatchVideoSummaryCandidate"),
   );
-  assert.doesNotMatch(automatic, /promoteCandidate\(/u);
-  assert.doesNotMatch(automatic, /matchday_roundup_items/u);
+  assert.match(automatic, /if \(options\.autoAssociate\) \{[\s\S]*await promoteCandidate\(associationBase, candidate\)/u);
+  assert.match(automatic, /automaticCandidateForMatch\(associationBase, match\.id, targets\)/u);
   assert.match(confirmation, /await promoteCandidate\(base, candidate\)/u);
-  assert.equal(sync.match(/promoteCandidate\(base, candidate\)/gu)?.length, 1);
+  const cron = sync.slice(sync.indexOf("export async function syncRelevantMatchVideoSummaries"), sync.indexOf("export async function confirmMatchVideoSummaryCandidate"));
+  assert.match(cron, /await syncMatchVideoSummaries\(matchdayId\)/u);
+  assert.doesNotMatch(cron, /autoAssociate/u);
   assert.match(sync.slice(sync.indexOf("async function promoteCandidate"), sync.indexOf("export async function syncMatchVideoSummaries")), /status: "published"/u);
 });
 
@@ -142,7 +144,7 @@ test("VSPORTS com data-embed oficial mantém atualização manual e o cron fica 
   assert.match(sync, /14 \* 24 \* 60 \* 60 \* 1000/u);
   assert.match(sync, /\.slice\(0, 8\)/u);
   assert.match(manualRoute, /body\.action === "sync"/u);
-  assert.match(manualRoute, /syncMatchVideoSummaries\(matchdayId\)/u);
+  assert.match(manualRoute, /syncMatchVideoSummaries\(matchdayId, \{ autoAssociate: true \}\)/u);
   assert.match(cron, /syncRelevantMatchVideoSummaries/u);
   assert.match(cron, /payload\?\.token/u);
   assert.match(cron, /rpc\/match_video_summary_consume_automation_token_v1/u);
@@ -169,7 +171,7 @@ test("source e media VSPORTS permanecem distintos e o player usa allowlist", () 
   assert.match(parser, /embedItemId === sourceItemId[\s\S]*iframeItemId === sourceItemId[\s\S]*scriptItemId === sourceItemId/u);
   assert.doesNotMatch(parser, /youtubeLinkFromCard/u);
   assert.match(embed, /hostname !== "vsports\.pt"/u);
-  assert.match(embed, /!parsed\.pathname\.startsWith\("\/vsports\/embd\/"\)/u);
+  assert.match(embed, /vsports\|liga/u);
   assert.match(switcher, /const officialVsportsEmbed = vsportsEmbedUrl\(value\)/u);
 });
 
@@ -186,8 +188,9 @@ test("VSPORTS publicado continua em discovery até YouTube full sem autopromoç�
   assert.match(types, /row\.associatedProvider === "vsports"/u);
   assert.match(types, /candidate\.provider === "youtube" && candidate\.summaryKind === "full"/u);
   assert.match(sync, /associatedMatchIds: youtubeAssociatedMatchIds/u);
-  assert.doesNotMatch(automatic, /promoteCandidate\(/u);
-  assert.doesNotMatch(automatic, /matchday_roundup_items/u);
+  assert.match(automatic, /if \(options\.autoAssociate\)/u);
+  const chooser = sync.slice(sync.indexOf("function automaticCandidateForMatch"), sync.indexOf("export async function syncMatchVideoSummaries"));
+  assert.match(chooser, /base\.roundups\.some\(\(roundup\) => inferredRoundupMatchId\(roundup, targets\) === matchId\)/u);
 });
 
 test("confirmação explícita suporta VSPORTS→YouTube e YouTube→VSPORTS no mesmo item", () => {

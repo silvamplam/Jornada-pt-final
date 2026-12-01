@@ -589,12 +589,19 @@ function evaluateDiscovery(input: {
 async function persistDiscoveries(matchdayId: string, drafts: DiscoveryDraft[]) {
   if (drafts.length === 0) return [];
   const now = new Date().toISOString();
+  // Postgres rejects one upsert that touches the same conflict key twice.
+  const uniqueDrafts = new Map<string, DiscoveryDraft>();
+  for (const draft of drafts) {
+    const key = `${draft.sourceProvider}:${draft.sourceItemId}`;
+    const previous = uniqueDrafts.get(key);
+    if (!previous || (!previous.playableMediaUrl && draft.playableMediaUrl)) uniqueDrafts.set(key, draft);
+  }
   return writeSupabaseAdminReturning<VideoSummaryDiscoveryRow>(
     "match_video_summary_discoveries?on_conflict=matchday_id,source_provider,source_item_id",
     {
       method: "POST",
       headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-      body: JSON.stringify(drafts.map((draft) => ({
+      body: JSON.stringify(Array.from(uniqueDrafts.values()).map((draft) => ({
         matchday_id: matchdayId,
         match_id: draft.matchId,
         source_provider: draft.sourceProvider,
@@ -1125,7 +1132,9 @@ export async function syncMatchVideoSummaries(
         );
       }
     } catch (error) {
-      if (!(error instanceof YouTubeDataApiError) && !(error instanceof MatchVideoSummarySyncError)) throw error;
+      if (!options.autoAssociate && !(error instanceof YouTubeDataApiError) && !(error instanceof MatchVideoSummarySyncError)) throw error;
+      // A failure in a secondary source must not prevent association from another source.
+      if (options.autoAssociate) console.error("video-summary-youtube-discovery", error instanceof Error ? error.message : "unknown-error");
       await persistDiscoveries(base.matchday.id, missingFinishedMatches.map((match) => ({
         matchId: match.id,
         sourceProvider: "youtube",
@@ -1180,7 +1189,7 @@ export async function syncMatchVideoSummaries(
           summaryKind: item.summaryKind, reason: item.summaryKind, confidence: item.confidence,
         })));
         const existing = await existingCandidatesByProviderId("vsports", officialInputs.map((item) => item.sourceItemId));
-        for (const input of officialInputs) {
+        for (const input of new Map(officialInputs.map((item) => [item.sourceItemId, item])).values()) {
           await saveVsportsCandidate(associationBase, input, existing.get(input.sourceItemId));
         }
         associationBase = await loadBase(matchdayId);

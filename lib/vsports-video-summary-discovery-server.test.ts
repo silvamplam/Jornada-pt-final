@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createVsportsMatchdayDiscoveryLoader } from "./vsports-video-summary-discovery.server";
+import { createVsportsMatchdayDiscoveryLoader, discoverLigaPortugalMatchdaySummaries } from "./vsports-video-summary-discovery.server";
 
 const home = '<a href="/vsports/competicao/i-liga/31/">Liga Portugal Betclic</a>';
 const competition = `
@@ -60,4 +60,36 @@ test("quando o índice VSPORTS omite um jogo, procura a página oficial correspo
   assert.equal(summary.vsportsEmbedUrl, "https://ligaportugal.vsports.pt/embd/131274/m/30422/liga/hash?autostart=true");
   assert.equal(requestedLigaPages.at(-1), "https://www.ligaportugal.pt/match/20262027/ligaportugalbetclic/8/7");
   assert.equal(requestedLigaPages.length, 7);
+});
+
+test("catálogo alternativo completa o jogo omitido no índice habitual", async () => {
+  const paths: string[] = [];
+  const normal = "https://vsports.pt/vsports/competicao/i-liga/31/jornadas/4111";
+  const alternate = normal.replace("/vsports/","/liga/");
+  const card = '<div class="card"><a class="video-btn" data-title="Resumo Moreirense FC 0-2 Santa Clara" data-share="/liga/vod/resumo-999999" data-embed="&lt;iframe src=&quot;https://vsports.pt/liga/embd/resumo-999999&quot;&gt;&lt;/iframe&gt;"></a></div>';
+  const loader = createVsportsMatchdayDiscoveryLoader({
+    async fetchHtml(url) {
+      paths.push(url);
+      if (url === "https://vsports.pt/") return home;
+      if (url.includes("/31/") && !url.includes("/4111")) return competition;
+      if (url === normal) return "";
+      if (url === alternate) return card;
+      throw new Error("unexpected");
+    },
+    async fetchLigaPortugalHtml() { throw new Error("not required"); },
+  });
+  const result = await loader({ competitionSlug: "liga-portugal", seasonLabel: "2026/27", matchdayNumber: 8, skipOfficialFallback: true });
+  assert.ok(paths.includes(alternate));
+  assert.equal(result.items.length,1);
+  assert.equal(result.items[0].vsportsEmbedUrl,"https://vsports.pt/liga/embd/resumo-999999");
+});
+test("consulta a Liga independentemente de o jogo existir na VSPORTS", async () => {
+  const requested: string[] = [];
+  const result = await discoverLigaPortugalMatchdaySummaries({ seasonLabel: "2026/27", matchdayNumber: 8, matchCount: 9 }, async (url) => {
+    requested.push(url);
+    return officialMatch(Number(url.split("/").at(-1)));
+  });
+  assert.equal(requested.length,9);
+  assert.equal(result.find(item => item.sourceItemId === "131274")?.vsportsEmbedUrl,
+    "https://ligaportugal.vsports.pt/embd/131274/m/30422/liga/hash?autostart=true");
 });

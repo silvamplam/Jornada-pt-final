@@ -53,7 +53,7 @@ export function vsportsEmbedUrl(value?: string | null) {
     const parsed = new URL(cleanValue.startsWith("//") ? `https:${cleanValue}` : cleanValue);
     const hostname = parsed.hostname.toLowerCase().replace(/^www\./, "");
     const allowedPath = hostname === "vsports.pt"
-      ? parsed.pathname.startsWith("/vsports/embd/")
+      ? /^\/(?:vsports|liga)\/embd\//u.test(parsed.pathname)
       : hostname === "ligaportugal.vsports.pt"
         ? parsed.pathname.startsWith("/embd/") || parsed.pathname.startsWith("/vsports/embd/")
         : false;

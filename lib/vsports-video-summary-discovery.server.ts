@@ -6,6 +6,7 @@ import {
   currentLigaPortugalCompetitionUrl,
   ligaPortugalMatchdayUrl,
   ligaPortugalSummaryPageUrls,
+  ligaVsportsCatalogueUrl,
   ligaPortugalSeasonUrl,
   parseLigaPortugalMatchTeams,
   parseLigaPortugalMatchVideoDiscoveries,
@@ -68,9 +69,13 @@ async function fetchLigaPortugalHtml(url: string) {
 }
 
 function uniqueDiscoveries(items: VsportsVideoSummaryDiscovery[]) {
-  return Array.from(new Map(
-    items.map((item) => [`${item.sourceItemId}:${item.sourceUrl}`, item] as const),
-  ).values());
+  const unique = new Map<string, VsportsVideoSummaryDiscovery>();
+  for (const item of items) {
+    const key = item.youtubeVideoId ? `youtube:${item.youtubeVideoId}` : `vsports:${item.sourceItemId}`;
+    const previous = unique.get(key);
+    if (!previous || (!previous.playableMediaUrl && item.playableMediaUrl)) unique.set(key, item);
+  }
+  return Array.from(unique.values());
 }
 
 function vsportsMatchId(url: string) {
@@ -201,6 +206,31 @@ export function createVsportsMatchdayDiscoveryLoader(
 
     const matchdayHtml = await dependencies.fetchHtml(matchdayUrl);
     const indexedItems = parseVsportsMatchdayDiscoveries(matchdayHtml);
+    if (input.skipOfficialFallback) {
+      // The public and Liga catalogues can contain different videos for the same fixture.
+      // Compare both catalogues; visit their individual match pages when a full playable
+      // summary is absent. Never generate a VOD/embed URL from a guessed video identifier.
+      const ligaUrl = ligaVsportsCatalogueUrl(matchdayUrl);
+      const alternateHtml = ligaUrl && ligaUrl !== matchdayUrl
+        ? await dependencies.fetchHtml(ligaUrl).catch(() => "") : "";
+      const catalogueItems = uniqueDiscoveries([...indexedItems, ...parseVsportsMatchdayDiscoveries(alternateHtml)]);
+      const covered = new Set(catalogueItems.filter((item) =>
+        item.playableMediaUrl && classifyVideoSummaryTitle(item.title) === "full")
+        .flatMap((item) => item.matchUrl ? [vsportsMatchId(item.matchUrl)] : []).filter(Boolean));
+      const matchUrls = Array.from(new Set([
+        ...vsportsMatchUrls(matchdayHtml), ...vsportsMatchUrls(alternateHtml),
+      ].flatMap((url) => [url, ligaVsportsCatalogueUrl(url)].filter((value): value is string => Boolean(value)))))
+        .filter((url) => !covered.has(vsportsMatchId(url)));
+      const pages = await Promise.allSettled(matchUrls.map(async (url) =>
+        parseVsportsMatchdayDiscoveries(await dependencies.fetchHtml(url))));
+      return {
+        supported: true,
+        matchdayUrl,
+        items: uniqueDiscoveries([...catalogueItems, ...pages.flatMap((page) =>
+          page.status === "fulfilled" ? page.value : [])]),
+        reason: "ok",
+      };
+    }
     const fallbackItems = await discoverMissingMatchPages(
       matchdayHtml,
       indexedItems,

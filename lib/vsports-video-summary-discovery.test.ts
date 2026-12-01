@@ -5,6 +5,8 @@ import { vsportsEmbedUrl } from "./public-video-embed";
 import {
   currentLigaPortugalCompetitionUrl,
   ligaPortugalMatchdayUrl,
+  ligaVsportsCatalogueUrl,
+  parseLigaPortugalMatchVideoDiscoveries,
   ligaPortugalSeasonUrl,
   missingVsportsMatchIds,
   parseVsportsMatchdayDiscoveries,
@@ -191,4 +193,23 @@ test("marca not-found por jogo mesmo quando a página contém outros resumos", (
     ),
     ["gil-maritimo"],
   );
+});
+
+test("catálogo Liga usa a mesma identidade de jornada sem inventar endereços de vídeo", () => {
+  assert.equal(ligaVsportsCatalogueUrl("https://vsports.pt/vsports/competicao/i-liga/31/jornadas/4115"),
+    "https://vsports.pt/liga/competicao/i-liga/31/jornadas/4115");
+  assert.equal(ligaVsportsCatalogueUrl("https://vsports.pt/vsports/vod/resumo-123"), null);
+  assert.equal(ligaVsportsCatalogueUrl("https://example.com/vsports/competicao/i-liga/31/"), null);
+  assert.equal(vsportsEmbedUrl("https://vsports.pt/liga/embd/resumo-123"), "https://vsports.pt/liga/embd/resumo-123");
+});
+test("página de vídeo independente pode fornecer o iframe oficial sem URL VOD", () => {
+  const url = "https://www.ligaportugal.pt/video/71017/liga-portugal-betclic-(12aj):-resumo-moreirense-fc-0-2-santa-clara";
+  // Synthetic response structure, not the live video's unverified ID or embed URL.
+  const iframe = "<iframe id='vsports-embd-999999' src='https://ligaportugal.vsports.pt/embd/999999/m/123/liga/test'></iframe>";
+  const payload = JSON.stringify([{ vsportsId: 1, title: 2, iframeText: 3 }, "999999",
+    "Liga Portugal Betclic (12ªJ): Resumo Moreirense FC 0-2 Santa Clara", iframe]).replace(/</gu,"\\u003C");
+  const items = parseLigaPortugalMatchVideoDiscoveries(`<script id="__NUXT_DATA__" type="application/json">${payload}</script>`,url);
+  assert.equal(items.length,1);
+  assert.equal(items[0].sourceUrl,url);
+  assert.equal(items[0].vsportsEmbedUrl,"https://ligaportugal.vsports.pt/embd/999999/m/123/liga/test");
 });
