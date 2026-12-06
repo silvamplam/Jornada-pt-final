@@ -191,14 +191,12 @@ function nuxtTeamName(
 }
 
 function ligaPortugalFixtureInstant(
-  html: string,
+  payload: string | null,
+  sourceUrl: string,
   home: string,
   away: string,
   fixtureDate: string | null,
 ) {
-  const $ = load(html);
-  const payload = $("#__NUXT_DATA__").first().html();
-
   if (!payload) return { status: "missing" } as const;
 
   let data: unknown;
@@ -213,6 +211,39 @@ function ligaPortugalFixtureInstant(
 
   const expectedHome = canonicalAgendaTeamKey(home);
   const expectedAway = canonicalAgendaTeamKey(away);
+  const rootRef = data[0];
+  if (Array.isArray(rootRef) && rootRef[0] === "Reactive") {
+    const record = (ref: unknown) => asNuxtRecord(resolveNuxtValue(data, ref));
+    const root = record(rootRef[1]);
+    const pageData = record(root?.data);
+    const match = record(record(pageData?.asyncDataMatch)?.matchDetail);
+    // The other Nuxt objects include past meetings and the dates for the whole round.
+    if (!match) return { status: "missing" } as const;
+    const route = URL.parse(sourceUrl);
+    const path = route?.pathname.replace(/\/$/, "");
+    const parts = path?.match(/^\/match\/\d{8}\/(ligaportugalbetclic)\/(\d+)\/(\d+)$/);
+    const competition = record(match.competition);
+    const round = record(match.round);
+    if (
+      !parts || route?.protocol !== "https:"
+      || !["www.ligaportugal.pt", "ligaportugal.pt"].includes(route.hostname)
+      || nuxtString(data, root?.path)?.replace(/\/$/, "") !== path
+      || nuxtString(data, competition?.id) !== parts[1]
+      || String(resolveNuxtValue(data, round?.id)) !== parts[2]
+      || String(resolveNuxtValue(data, match.id)) !== parts[3]
+      || canonicalAgendaTeamKey(nuxtTeamName(data, match.homeTeam) ?? "") !== expectedHome
+      || canonicalAgendaTeamKey(nuxtTeamName(data, match.awayTeam) ?? "") !== expectedAway
+      || resolveNuxtValue(data, match.fixtureDateIsDefined) !== true
+    ) return { status: "conflict" } as const;
+
+    const instant = nuxtString(data, match.date);
+    if (!instant || !EXPLICIT_ISO_INSTANT.test(instant) || !Number.isFinite(Date.parse(instant))) {
+      return { status: "missing" } as const;
+    }
+    const channel = nuxtString(data, record(match.transmission)?.title)?.trim();
+    return { status: "ok", instant, channel } as const;
+  }
+
   const instants = new Set<string>();
 
   for (const value of data) {
@@ -253,7 +284,6 @@ function ligaPortugalFixtureInstant(
   // Equal teams alone do not identify the fixture when several instants exist.
   const candidates = Array.from(instants);
   if (candidates.length === 0) return { status: "missing" } as const;
-  if (candidates.length === 1) return { status: "ok", instant: candidates[0] } as const;
   if (!fixtureDate) return { status: "conflict" } as const;
 
   const onFixtureDate = candidates.filter((instant) =>
@@ -327,7 +357,8 @@ export function parseLigaPortugalMatchHtml(
     input.seasonStartsOn,
   )?.date ?? null;
   const fixtureInstant = ligaPortugalFixtureInstant(
-    html,
+    $("#__NUXT_DATA__").first().html(),
+    input.sourceUrl,
     titleMatch[1],
     titleMatch[2],
     fixtureDate,
@@ -369,18 +400,13 @@ export function parseLigaPortugalMatchHtml(
     local = converted;
   }
 
-  const bodyChannelCandidates = uniqueTexts([
-    ...$("body img[alt]")
-      .map((_index, element) => $(element).attr("alt") ?? "")
-      .get(),
-    ...$("body [title]")
-      .map((_index, element) => $(element).attr("title") ?? "")
-      .get(),
-  ]);
-
-  const channel =
-    bodyChannelCandidates.find(looksLikeTvChannel)
-    ?? "";
+  // Broadcaster logos outside the fixture header include sponsors and other games.
+  const headerChannels = uniqueTexts($(".match_header .game-channel img[alt]")
+    .map((_index, element) => $(element).attr("alt") ?? "")
+    .get());
+  const channel = fixtureInstant.status === "ok" && "channel" in fixtureInstant && fixtureInstant.channel
+    ? fixtureInstant.channel
+    : headerChannels.join(" / ");
 
   return {
     home: cleanText(titleMatch[1]),
@@ -422,7 +448,11 @@ export function parseOndeBolaAgendaHtml(
 
     if (cells.length < 3) continue;
 
-    const cellTexts = cells.map((cell) => cleanText($(cell).text()));
+    const cellTexts = cells.map((cell) => {
+      const copy = $(cell).clone();
+      copy.find("br").replaceWith(" ");
+      return cleanText(copy.text());
+    });
     const rowText = cleanText(cellTexts.join(" "));
 
     if (!ondeBolaMatchdayContext(rowText, input.matchdayNumber)) {

@@ -80,7 +80,8 @@ test("Liga Portugal tem precedência para agenda e canal exato pode vir de fonte
     route,
     /resolveScheduleEvidence\(\[\s*ligaEvidence,\s*ondebolaEvidence,\s*zerozeroEvidence,/u,
   );
-  assert.match(route, /isGenericAgendaTvChannel/u);
+  assert.match(route, /resolveAgendaChannel/u);
+  assert.match(route, /readVsportsFixtureChannels/u);
   assert.match(route, /channelsByKey/u);
 });
 
@@ -145,14 +146,9 @@ test("indisponibilidade total externa permanece fail-safe", () => {
 });
 
 test("TV incompleta consulta fallback e nao pode ser declarada unchanged", () => {
-  assert.match(
-    sync,
-    /scheduleStatus\(match\) !== "ok"[\s\S]*match\.broadcast_channel_id === null/u,
-  );
-  assert.match(
-    route,
-    /zerozero && !isGenericAgendaTvChannel\(zerozero\.channel\)/u,
-  );
+  assert.match(sync, /schedule !== "ok" \|\| needsChannel/u);
+  assert.match(route, /needsChannel: !name \|\| isGenericAgendaTvChannel\(name\)/u);
+  assert.match(route, /channelAtScheduledTime\(zerozeroEvidence, schedule\)/u);
   assert.match(
     sync,
     /input\.match\.broadcast_channel_id === null[\s\S]*"channel_not_found"/u,

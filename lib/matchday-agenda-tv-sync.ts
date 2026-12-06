@@ -28,6 +28,7 @@ const TEAM_ALIASES = new Map<string, string>([
   ["porto", "porto"],
   ["cd nacional", "nacional"],
   ["nacional", "nacional"],
+  ["e amadora", "estrela amadora"],
   ["est amadora", "estrela amadora"],
   ["estrela amadora", "estrela amadora"],
   ["estrela da amadora", "estrela amadora"],
@@ -43,9 +44,11 @@ const TEAM_ALIASES = new Map<string, string>([
   ["benfica", "benfica"],
   ["estoril praia", "estoril"],
   ["estoril", "estoril"],
+  ["sp braga", "braga"],
   ["sc braga", "braga"],
   ["braga", "braga"],
   ["vitoria sc", "vitoria sc"],
+  ["v guimaraes", "vitoria sc"],
   ["vitoria guimaraes", "vitoria sc"],
 ]);
 
@@ -66,9 +69,10 @@ export function canonicalAgendaTeamKey(value: string) {
 }
 
 export function canonicalAgendaChannelKey(value: string) {
-  return normalizeAgendaTvText(value)
+  const key = normalizeAgendaTvText(value)
     .replace(/\+/g, " plus ")
     .replace(/[^a-z0-9]+/g, "");
+  return key === "benficatv" ? "btv" : key;
 }
 
 function looksLikeTvChannel(value: string) {
@@ -276,7 +280,7 @@ export function parseZerozeroAgendaHtml(
 }
 
 export function agendaSourceMatchesTeams(
-  source: MatchdayAgendaTvSourceMatch,
+  source: Pick<MatchdayAgendaTvSourceMatch, "home" | "away">,
   homeNames: readonly string[],
   awayNames: readonly string[],
 ) {
@@ -526,17 +530,13 @@ export function shouldLoadAgendaTvFallback<
   Match extends AgendaTvLifecycleMatch,
 >(
   matches: readonly Match[],
-  scheduleStatus: (
-    match: Match,
-  ) => AgendaTvScheduleDecision["status"],
+  evaluate: (match: Match) => { schedule: AgendaTvScheduleDecision["status"]; needsChannel: boolean },
 ) {
-  return matches.some((match) => (
-    agendaTvMatchNeedsEvidence(match)
-    && (
-      scheduleStatus(match) !== "ok"
-      || match.broadcast_channel_id === null
-    )
-  ));
+  return matches.some((match) => {
+    if (!agendaTvMatchNeedsEvidence(match)) return false;
+    const { schedule, needsChannel } = evaluate(match);
+    return schedule !== "ok" || needsChannel;
+  });
 }
 
 function sameInstant(

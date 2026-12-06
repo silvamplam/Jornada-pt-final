@@ -34,6 +34,9 @@ import {
   type SupabaseTeam,
 } from "@/lib/supabase";
 
+import { readVsportsFixtureChannels } from "@/lib/matchday-agenda-tv-vsports";
+import { resolveAgendaChannel, type ChannelReport } from "@/lib/matchday-agenda-tv-channel";
+
 const ZEROZERO_BASE_URL =
   "https://www.zerozero.pt/competicao/liga-portuguesa?redird=1&v=tt1";
 const ONDEBOLA_URL = "https://ondebola.com/";
@@ -96,6 +99,7 @@ function responseError(
 async function fetchHtml(url: string) {
   const response = await fetch(url, {
     cache: "no-store",
+    signal: AbortSignal.timeout(10000),
     redirect: "follow",
     headers: {
       Accept: "text/html,application/xhtml+xml",
@@ -264,9 +268,9 @@ async function readZerozeroMatchday(input: Readonly<{
   };
 }
 
-async function safeReadSource(
-  key: LoadedSource["key"],
-  read: () => Promise<LoadedSource>,
+async function safeReadSource<T>(
+  key: LoadedSource["key"] | "vsports",
+  read: () => Promise<T>,
 ) {
   try {
     return await read();
@@ -342,67 +346,15 @@ function resolveScheduleEvidence(
   return { status: "not_found" as const };
 }
 
-function resolveChannelEvidence(input: Readonly<{
-  liga: MatchEvidence | null;
-  ondebola: MatchEvidence | null;
-  zerozero: MatchEvidence | null;
-  channelsByKey: ReadonlyMap<string, SupabaseBroadcastChannel>;
-}>) {
-  const single = (evidence: MatchEvidence | null) =>
-    evidence?.candidates.length === 1
-      ? evidence.candidates[0]
-      : null;
-
-  const liga = single(input.liga);
-  const ondebola = single(input.ondebola);
-  const zerozero = single(input.zerozero);
-
-  const ordered = [
-    liga && !isGenericAgendaTvChannel(liga.channel)
-      ? { row: liga, source: input.liga!.source }
-      : null,
-    ondebola && !isGenericAgendaTvChannel(ondebola.channel)
-      ? { row: ondebola, source: input.ondebola!.source }
-      : null,
-    zerozero && !isGenericAgendaTvChannel(zerozero.channel)
-      ? { row: zerozero, source: input.zerozero!.source }
-      : null,
-    ondebola
-      ? { row: ondebola, source: input.ondebola!.source }
-      : null,
-    liga
-      ? { row: liga, source: input.liga!.source }
-      : null,
-    zerozero
-      ? { row: zerozero, source: input.zerozero!.source }
-      : null,
-  ];
-
-  let firstReportedChannel: string | null = null;
-
-  for (const candidate of ordered) {
-    if (!candidate?.row.channel) continue;
-
-    firstReportedChannel ??= candidate.row.channel;
-
-    const channel = input.channelsByKey.get(
-      canonicalAgendaChannelKey(candidate.row.channel),
-    );
-
-    if (channel) {
-      return {
-        channel,
-        source: candidate.source,
-        reportedChannel: candidate.row.channel,
-      } as const;
-    }
-  }
-
-  return {
-    channel: null,
-    source: null,
-    reportedChannel: firstReportedChannel,
-  } as const;
+function channelAtScheduledTime(
+  evidence: MatchEvidence | null,
+  schedule: ReturnType<typeof resolveScheduleEvidence>,
+): ChannelReport | null {
+  if (evidence?.candidates.length !== 1 || schedule.status !== "ok") return null;
+  const row = evidence.candidates[0];
+  return row.channel && row.date === schedule.row.date && row.time === schedule.row.time
+    ? { channel: row.channel, label: evidence.source.label }
+    : null;
 }
 
 async function buildPreview(
@@ -474,7 +426,7 @@ async function buildPreview(
   const evidenceMatches = matches.filter(
     agendaTvMatchNeedsEvidence,
   );
-  const [liga, ondebola] = evidenceMatches.length > 0
+  const [liga, ondebola, vsports] = evidenceMatches.length > 0
     ? await Promise.all([
         safeReadSource("liga_portugal", () =>
           readLigaPortugalMatchday({
@@ -490,31 +442,64 @@ async function buildPreview(
             seasonStartsOn: startsOn,
           }),
         ),
+        safeReadSource("vsports", () =>
+          readVsportsFixtureChannels(season.label, matchday.number, fetchHtml),
+        ),
       ])
-    : [null, null];
+    : [null, null, null];
 
   const teamsById = new Map(
     teams.map((team) => [team.id, team]),
   );
 
-  const unresolvedWithoutLegacy = shouldLoadAgendaTvFallback(
-    matches,
-    (match) => {
-      const homeNames = teamNames(
-        teamsById.get(match.home_team_id),
-      );
-      const awayNames = teamNames(
-        teamsById.get(match.away_team_id),
-      );
-
-      const schedule = resolveScheduleEvidence([
-        evidenceForMatch(liga, homeNames, awayNames),
-        evidenceForMatch(ondebola, homeNames, awayNames),
-      ]);
-
-      return schedule.status;
-    },
+  const channelsById = new Map(
+    channels.map((channel) => [
+      channel.id,
+      channel,
+    ]),
   );
+
+  const channelsByKey = new Map(
+    channels.map((channel) => [
+      canonicalAgendaChannelKey(channel.name),
+      channel,
+    ]),
+  );
+
+  function resolveMatchEvidence(match: AgendaTvMatch, legacy: LoadedSource | null) {
+    const homeNames = teamNames(teamsById.get(match.home_team_id));
+    const awayNames = teamNames(teamsById.get(match.away_team_id));
+    const ligaEvidence = evidenceForMatch(liga, homeNames, awayNames);
+    const ondebolaEvidence = evidenceForMatch(ondebola, homeNames, awayNames);
+    const zerozeroEvidence = evidenceForMatch(legacy, homeNames, awayNames);
+    const schedule = resolveScheduleEvidence([
+      ligaEvidence,
+      ondebolaEvidence,
+      zerozeroEvidence,
+    ]);
+    const vsportsRows = vsports?.rows.filter((row) =>
+      agendaSourceMatchesTeams(row, homeNames, awayNames),
+    );
+    const current = match.broadcast_channel_id ? channelsById.get(match.broadcast_channel_id) : null;
+    const channel = resolveAgendaChannel({
+      official: channelAtScheduledTime(ligaEvidence, schedule),
+      guides: [
+        vsportsRows?.length === 1 ? { channel: vsportsRows[0].channel, label: "VSPORTS" } : null,
+        channelAtScheduledTime(ondebolaEvidence, schedule),
+        channelAtScheduledTime(zerozeroEvidence, schedule),
+      ],
+      channels: channelsByKey,
+      currentChannel: current?.name ?? null,
+    });
+    return { schedule, channel };
+  }
+
+  const unresolvedWithoutLegacy = shouldLoadAgendaTvFallback(matches, (match) => {
+    const { schedule, channel } = resolveMatchEvidence(match, null);
+    const current = match.broadcast_channel_id ? channelsById.get(match.broadcast_channel_id)?.name : null;
+    const name = channel.channelName ?? current;
+    return { schedule: schedule.status, needsChannel: !name || isGenericAgendaTvChannel(name) };
+  });
 
   const zerozero = unresolvedWithoutLegacy
     ? await safeReadSource("zerozero", () =>
@@ -534,20 +519,6 @@ async function buildPreview(
   ) {
     throw new Error("source-all-unavailable");
   }
-
-  const channelsById = new Map(
-    channels.map((channel) => [
-      channel.id,
-      channel,
-    ]),
-  );
-
-  const channelsByKey = new Map(
-    channels.map((channel) => [
-      canonicalAgendaChannelKey(channel.name),
-      channel,
-    ]),
-  );
 
   const previewRows: AgendaTvPreviewRow[] =
     matches.map((match) => {
@@ -580,35 +551,7 @@ async function buildPreview(
         });
       }
 
-      const homeNames = teamNames(home);
-      const awayNames = teamNames(away);
-      const ligaEvidence = evidenceForMatch(
-        liga,
-        homeNames,
-        awayNames,
-      );
-      const ondebolaEvidence = evidenceForMatch(
-        ondebola,
-        homeNames,
-        awayNames,
-      );
-      const zerozeroEvidence = evidenceForMatch(
-        zerozero,
-        homeNames,
-        awayNames,
-      );
-
-      const schedule = resolveScheduleEvidence([
-        ligaEvidence,
-        ondebolaEvidence,
-        zerozeroEvidence,
-      ]);
-      const channelEvidence = resolveChannelEvidence({
-        liga: ligaEvidence,
-        ondebola: ondebolaEvidence,
-        zerozero: zerozeroEvidence,
-        channelsByKey,
-      });
+      const { schedule, channel } = resolveMatchEvidence(match, zerozero);
 
       return buildAgendaTvPreviewRow({
         match,
@@ -628,12 +571,7 @@ async function buildPreview(
                   sourceLabel: schedule.source.label,
                 }
               : { status: "not_found" },
-        channel: {
-          channelId: channelEvidence.channel?.id ?? null,
-          channelName: channelEvidence.channel?.name ?? null,
-          sourceLabel: channelEvidence.source?.label ?? null,
-          reportedChannel: channelEvidence.reportedChannel,
-        },
+        channel,
       });
     });
 
@@ -654,8 +592,9 @@ async function buildPreview(
       (row) => row.status === "unchanged",
     ).length;
 
-  const loadedSources = [liga, ondebola, zerozero]
-    .filter((source): source is LoadedSource => source !== null);
+  const loadedSources = [liga, ondebola, vsports, zerozero]
+    .filter((source) => source !== null)
+    .filter((source) => source.rows.length > 0);
 
   return {
     matchdayId,

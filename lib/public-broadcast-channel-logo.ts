@@ -108,13 +108,13 @@ export function publicBroadcastChannelDisplayName(
 ): string | null {
   const exactName = name?.trim();
   if (!exactName) return null;
-  return compactChannelKey(exactName) === "sporttv" ? "Sport TV 1" : exactName;
+  return compactChannelKey(exactName) === "sporttv" ? "Sport TV" : exactName;
 }
 
 export function isSportTvBroadcastChannel(name: string | null | undefined): boolean {
   const displayName = publicBroadcastChannelDisplayName(name);
   const channelKey = displayName?.toLocaleLowerCase("pt-PT") ?? "";
-  return /^sport tv(?: [1-7]|\+)$/.test(channelKey);
+  return /^sport tv(?: [1-7]|\+)?$/.test(channelKey);
 }
 
 export function getPublicBroadcastMatchMetaScale(name: string | null | undefined): number {
@@ -129,6 +129,8 @@ export function getPublicBroadcastLogoUrl(
   logoUrl: string | null | undefined
 ): string | null | undefined {
   const displayName = publicBroadcastChannelDisplayName(name);
+  // Some generic catalogue entries inherited the logo of Sport TV 1.
+  if (displayName === "Sport TV") return null;
   const channelKey = displayName?.toLocaleLowerCase("pt-PT") ?? "";
   return CANONICAL_CHANNEL_LOGO_URL.get(channelKey) ?? logoUrl;
 }

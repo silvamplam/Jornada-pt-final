@@ -126,3 +126,21 @@ test("Agenda e TV usa o endpoint autónomo sem entrar no estado editorial", () =
   assert.doesNotMatch(panel, /useEffect/u);
   assert.doesNotMatch(panel, /commitDraft|currentDraft|applyChanges|setEditorState|pending/u);
 });
+
+test("Agenda e TV apresenta os campos de cada coluna e invalida a proposta anterior antes de consultar", () => {
+  const valueStart = source.indexOf("function agendaTvValue(");
+  const panelStart = source.indexOf("function MatchdayAgendaTvSyncPanel", valueStart);
+  assert.ok(valueStart >= 0 && panelStart > valueStart);
+  const deskStart = source.indexOf("export default function MatchdayEditorialThematicDeskClient", panelStart);
+  assert.ok(deskStart > panelStart);
+  assert.doesNotMatch(source.slice(panelStart, deskStart), /applyChanges|currentDraft|physicalDesk|commitDraft/u);
+  const value = source.slice(valueStart, panelStart);
+  assert.match(value, /publicBroadcastChannelDisplayName\(channel\)/u);
+  assert.match(value, /hora por definir/u);
+  assert.doesNotMatch(value, /note|Sport TV 1/u);
+  assert.match(source, /agendaTvValue\(row.currentDate, row.currentKickoffAt, row.currentChannel\)/u);
+  assert.match(source, /agendaTvValue\(row.nextDate, row.nextKickoffAt, row.nextChannel\)/u);
+  const requestStart = source.indexOf("async function runAgendaTvAction(", panelStart);
+  const fetchStart = source.indexOf("await fetch(", requestStart);
+  assert.match(source.slice(requestStart, fetchStart), /setPreview\(null\)/u);
+});

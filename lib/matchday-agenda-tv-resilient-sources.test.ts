@@ -15,6 +15,7 @@ function ligaPortugalHtml(input: Readonly<{
   away: string;
   instant: string;
   visibleTime?: string;
+  visibleDate?: string;
 }>) {
   const nuxtData = JSON.stringify([
     null,
@@ -35,10 +36,10 @@ function ligaPortugalHtml(input: Readonly<{
     <html>
       <head><title>Liga Portugal - ${input.home} - ${input.away}</title></head>
       <body>
-        <main>
-          <div class="container-date">dom. 13 set</div>
+        <main class="match_header">
+          <div class="container-date">${input.visibleDate ?? "dom. 13 set"}</div>
           <div class="match-item-row-score">${input.visibleTime ?? "16h00"}</div>
-          <img alt="SportTV" />
+          <div class="game-channel"><img alt="SportTV" /></div>
         </main>
         <script id="__NUXT_DATA__" type="application/json">${nuxtData}</script>
       </body>
@@ -68,6 +69,7 @@ test("Liga Portugal usa o instante UTC explícito e converte para Portugal", () 
       away: "Moreirense FC",
       instant: "2026-09-04T19:15:00Z",
       visibleTime: "19h15",
+      visibleDate: "sex. 04 set",
     }),
     {
       sourceUrl: "https://www.ligaportugal.pt/match/20262027/ligaportugalbetclic/5/6",
@@ -203,8 +205,8 @@ function sportingMaritimoFixtureHtml(instants: readonly string[], visibleDate = 
     awayTeam: { name: "Marítimo M." },
   }));
   return '<html><head><title>Liga Portugal - Sporting CP - Marítimo M.</title></head>'
-    + '<body><main><div class="container-date">' + visibleDate + '</div>'
-    + '<div class="match-item-row-score">20h15</div><img alt="SportTV"></main>'
+    + '<body><main class="match_header"><div class="container-date">' + visibleDate + '</div>'
+    + '<div class="match-item-row-score">20h15</div><div class="game-channel"><img alt="SportTV"></div></main>'
     + '<script id="__NUXT_DATA__" type="application/json">' + JSON.stringify(data) + '</script></body></html>';
 }
 
@@ -266,4 +268,65 @@ test("não aceita um marcador de hora provisória nem uma ficha de outra competi
       ...sportingMaritimoInput, sourceUrl: "https://www.ligaportugal.pt/match/20262027/allianzcup/13/9",
     },
   ), null);
+});
+
+function ligaMatchDetailHtml(options: {
+  defined?: boolean;
+  transmission?: string;
+  round?: number;
+  fixture?: string;
+  path?: string;
+  home?: string;
+} = {}) {
+  // Real Nuxt page structure: the root references the fixture; other entries are history.
+  const data: unknown[] = [
+    ["Reactive", 1], { data: 2, path: 3 }, { asyncDataMatch: 4 },
+    options.path ?? "/match/20262027/ligaportugalbetclic/13/9", { matchDetail: 5 },
+    {
+      id: 6, date: 7, competition: 8, round: 9, homeTeam: 10, awayTeam: 11,
+      fixtureDateIsDefined: 12, transmission: 13,
+    },
+    options.fixture ?? "9", "2026-12-04T20:15:00Z", { id: 14 }, { id: 15 },
+    { name: 16 }, { name: 17 }, options.defined ?? true, { title: 18 },
+    "ligaportugalbetclic", options.round ?? 13,
+    options.home ?? "Sporting CP", "Marítimo M.", options.transmission ?? "TVI / V+",
+    { homeTeam: 10, awayTeam: 11, fixtureDate: "2026-12-04T22:00:00Z" },
+  ];
+  return `<title>Liga Portugal - Sporting CP - Marítimo M.</title>
+    <div class="container-date">sex. 04 dez</div>
+    <div class="match-item-row-score">20h15</div>
+    <footer><img alt="SportTV" /></footer>
+    <script id="__NUXT_DATA__">${JSON.stringify(data)}</script>`;
+}
+
+test("usa o jogo da rota e conserva a transmissão composta publicada nesse jogo", () => {
+  const result = parseLigaPortugalMatchHtml(ligaMatchDetailHtml(), sportingMaritimoInput);
+  assert.equal(result?.time, "20:15");
+  assert.equal(result?.channel, "TVI / V+");
+});
+
+test("uma data expressamente provisória não autoriza a data-base nem o relógio da página", () => {
+  const source = ligaMatchDetailHtml({ defined: false });
+  assert.equal(parseLigaPortugalMatchHtml(source, sportingMaritimoInput), null);
+});
+
+test("rejeita metadados de outra jornada, encontro, equipa ou caminho", () => {
+  for (const options of [
+    { round: 12 }, { fixture: "3" }, { home: "SC Braga" },
+    { path: "/match/20252026/ligaportugalbetclic/13/9" },
+  ]) {
+    assert.equal(parseLigaPortugalMatchHtml(ligaMatchDetailHtml(options), sportingMaritimoInput), null);
+  }
+});
+
+test("um único confronto histórico fora da data da ficha não fornece o horário", () => {
+  const source = sportingMaritimoFixtureHtml(["2026-10-27T20:15:00Z"]);
+  assert.equal(parseLigaPortugalMatchHtml(source, sportingMaritimoInput), null);
+});
+
+test("um logótipo fora da ficha não fornece o canal do jogo", () => {
+  const source = sportingMaritimoFixtureHtml(["2026-12-04T20:15:00Z"])
+    .replace('<div class="game-channel"><img alt="SportTV"></div>', '');
+  const otherGame = source.replace('</body>', '<aside class="game-channel"><img alt="SportTV"></aside></body>');
+  assert.equal(parseLigaPortugalMatchHtml(otherGame, sportingMaritimoInput)?.channel, "");
 });

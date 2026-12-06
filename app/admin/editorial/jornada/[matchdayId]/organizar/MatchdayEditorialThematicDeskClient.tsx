@@ -18,6 +18,7 @@ import {
 
 import MatchdayVideoSummarySync from "@/components/admin/MatchdayVideoSummarySync";
 import { readAdminJsonResponse } from "@/lib/admin-json-response";
+import { publicBroadcastChannelDisplayName } from "@/lib/public-broadcast-channel-logo";
 import {
   articleClassificationBadgeColors,
   articleClassificationLabel,
@@ -145,6 +146,7 @@ type AgendaTvPreviewRow = Readonly<{
   nextDate: string | null;
   nextKickoffAt: string | null;
   nextChannel: string | null;
+  nextChannelId: string | null;
 }>;
 
 type AgendaTvPreview = Readonly<{
@@ -711,20 +713,11 @@ function agendaTvValue(
   date: string | null,
   kickoffAt: string | null,
   channel: string | null,
-  note: string,
 ) {
-  // The source's unmatched channel is only exposed in the preview note.
-  // This label is for display only; confirmed channels always take precedence.
-  const displayChannel = channel ?? (
-    /Canal "sport\s*tv" sem correspondência exata no catálogo;/iu.test(note)
-      ? "Sport TV 1"
-      : "Canal por definir"
-  );
-
-  return [
-    formattedDate(kickoffAt) ?? date ?? "Data e hora por definir",
-    displayChannel,
-  ].join(" · ");
+  const schedule = formattedDate(kickoffAt) ?? (date
+    ? `${date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1")} · hora por definir`
+    : "Data e hora por definir");
+  return `${schedule} · ${publicBroadcastChannelDisplayName(channel) ?? "Canal por definir"}`;
 }
 
 function MatchdayAgendaTvSyncPanel({ matchdayId }: Readonly<{ matchdayId: string }>) {
@@ -740,6 +733,7 @@ function MatchdayAgendaTvSyncPanel({ matchdayId }: Readonly<{ matchdayId: string
     if (busyAction) return;
 
     setBusyAction(action);
+    setPreview(null);
     setPanelState("searching");
     setMessage(action === "preview" ? "A procurar atualizações…" : "A confirmar alterações…");
 
@@ -869,17 +863,17 @@ function MatchdayAgendaTvSyncPanel({ matchdayId }: Readonly<{ matchdayId: string
                 <strong>{row.label}</strong>
                 <div className="agenda-tv-sync-value">
                   <span>Atual</span>
-                  <p>{agendaTvValue(row.currentDate, row.currentKickoffAt, row.currentChannel, row.note)}</p>
+                  <p>{agendaTvValue(row.currentDate, row.currentKickoffAt, row.currentChannel)}</p>
                 </div>
                 <div className="agenda-tv-sync-value">
                   <span>Proposto</span>
                   <p>
                     {row.nextDate || row.nextKickoffAt || row.nextChannel
-                      ? agendaTvValue(row.nextDate, row.nextKickoffAt, row.nextChannel, row.note)
+                      ? agendaTvValue(row.nextDate, row.nextKickoffAt, row.nextChannel)
                       : "Sem proposta segura"}
                   </p>
                 </div>
-                {blocked ? <p className="agenda-tv-sync-note">{row.note}</p> : null}
+                {blocked || !row.nextChannelId ? <p className="agenda-tv-sync-note">{row.note}</p> : null}
               </article>
             );
           })}

@@ -9,16 +9,34 @@ import {
   resolveBroadcastChannelLogoPresentation,
 } from "@/lib/public-broadcast-channel-logo";
 
-test("SportTV genérico é apenas apresentado como Sport TV 1", () => {
-  assert.equal(publicBroadcastChannelDisplayName("SportTV"), "Sport TV 1");
-  assert.equal(publicBroadcastChannelDisplayName("Sport TV"), "Sport TV 1");
-  assert.equal(publicBroadcastChannelDisplayName("Sport TV 2"), "Sport TV 2");
-  assert.equal(publicBroadcastChannelDisplayName("BTV"), "BTV");
-  assert.equal(isSportTvBroadcastChannel("SportTV"), true);
+test("Sport TV genérico tem nome próprio e ignora um logótipo numerado herdado", () => {
+  const numberedLogo = "https://cdn.example.test/canal-1.svg";
+  for (const name of ["SportTV", "Sport TV", "SPORT.TV"]) {
+    assert.equal(publicBroadcastChannelDisplayName(name), "Sport TV");
+    assert.equal(isSportTvBroadcastChannel(name), true);
+    for (const logo of [null, numberedLogo]) {
+      assert.deepEqual(
+        resolveBroadcastChannelLogoPresentation(name, logo),
+        { kind: "fallback", name: "Sport TV" },
+      );
+    }
+  }
+});
 
+test("canais específicos mantêm o seu nome e logótipo e o canal por definir fica vazio", () => {
+  for (const name of ["Sport TV 1", "Sport TV 2", "Sport TV+"]) {
+    const logo = "https://cdn.example.test/canal.svg";
+    const presentation = resolveBroadcastChannelLogoPresentation(name, logo);
+    assert.equal(presentation.kind, "image");
+    if (presentation.kind === "image") {
+      assert.equal(presentation.name, name);
+      assert.equal(presentation.logoUrl, logo);
+    }
+  }
+  assert.equal(publicBroadcastChannelDisplayName("BTV"), "BTV");
   assert.deepEqual(
-    resolveBroadcastChannelLogoPresentation("SportTV", null),
-    { kind: "fallback", name: "Sport TV 1" },
+    resolveBroadcastChannelLogoPresentation(null, "https://cdn.example.test/canal.svg"),
+    { kind: "hidden" },
   );
 });
 

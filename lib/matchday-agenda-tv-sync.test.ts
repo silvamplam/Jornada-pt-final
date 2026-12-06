@@ -318,7 +318,7 @@ test("finished não exige evidência nem força fallback ZeroZero", () => {
 
   assert.equal(agendaTvMatchNeedsEvidence(finished), false);
   assert.equal(
-    shouldLoadAgendaTvFallback([finished], () => "not_found"),
+    shouldLoadAgendaTvFallback([finished], () => ({ schedule: "not_found", needsChannel: true })),
     false,
   );
   assert.equal(agendaTvUnavailableSourcesBlock([finished]), false);
@@ -355,7 +355,7 @@ test("jornada mista pede evidência apenas aos jogos scheduled", () => {
       [finished, scheduled],
       (match) => {
         visited.push(match.id);
-        return "not_found";
+        return { schedule: "not_found", needsChannel: true };
       },
     ),
     true,
@@ -485,7 +485,7 @@ test("jornada só terminada aceita preview sem qualquer fonte externa", () => {
   assert.equal(matches.some(agendaTvMatchNeedsEvidence), false);
   assert.equal(agendaTvUnavailableSourcesBlock(matches), false);
   assert.equal(
-    shouldLoadAgendaTvFallback(matches, () => "not_found"),
+    shouldLoadAgendaTvFallback(matches, () => ({ schedule: "not_found", needsChannel: true })),
     false,
   );
 });
