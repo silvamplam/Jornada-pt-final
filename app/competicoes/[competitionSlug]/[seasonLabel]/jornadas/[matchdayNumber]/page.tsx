@@ -68,6 +68,7 @@ import type { CSSProperties } from "react";
 import styles from "./page.module.css";
 
 export const dynamic = "force-dynamic";
+export const preferredRegion = "dub1";
 
 type PublicMatchdayPageProps = {
   params: Promise<{
@@ -3003,10 +3004,10 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
   const liveContext = context;
   const isManagedByEditorialDesk = context.editorialDeskControl.isManaged;
 
-  const editorialRead =
-    await readPublicMatchdayEditorialSnapshot(
-      context.matchday.id,
-    );
+  const [editorialRead, publicCompetitionMenuBase] = await Promise.all([
+    readPublicMatchdayEditorialSnapshot(context.matchday.id),
+    getPublicCompetitionMenu(structure.menu).catch(() => []),
+  ]);
 
   const hasAvailablePublishedReferenceComposition =
     context.hasPublishedReferenceComposition && !isManagedByEditorialDesk;
@@ -3056,7 +3057,6 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
   const showLogoDiagnostic = query.debug_logos === "1";
 
   const seasonSegment = seasonLabelToUrlSegment(context.season.label);
-  const publicCompetitionMenuBase = await getPublicCompetitionMenu(structure.menu).catch(() => []);
 
   const classificationRows = buildAccumulatedClassification({
     participants: context.participants,

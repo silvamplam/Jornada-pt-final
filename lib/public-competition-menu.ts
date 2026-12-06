@@ -29,8 +29,8 @@ function referenceDateKey(referenceDate: Date) {
   return referenceDate.toISOString().slice(0, 10);
 }
 
-function preferredSeasonForCompetition(
-  seasons: SupabaseSeason[],
+export function preferredSeasonForCompetition<T extends Pick<SupabaseSeason, "label" | "starts_on" | "ends_on" | "is_current">>(
+  seasons: T[],
   referenceDate = new Date()
 ) {
   const current = seasons.find((season) => season.is_current);

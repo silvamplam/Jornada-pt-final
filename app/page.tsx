@@ -8,9 +8,11 @@ import PublicMatchStrip, { type PublicMatchStripMatch } from "@/components/publi
 import { publicEditorialStyles } from "@/components/public/publicEditorialStyles";
 import { buildEditorialHorizontalNewsItems } from "@/lib/editorial-horizontal-news";
 import { readPublicCompetitionMenu } from "@/lib/public-competition-menu";
+import { readPublicHomeEntry } from "@/lib/public-home-entry";
 import { fetchSupabaseAdminTable } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
+export const preferredRegion = "dub1";
 
 type SiteEditorial = {
   id: string;
@@ -437,6 +439,9 @@ async function readBroadcastChannelsByMatchId(matchIds: string[], matches: HomeM
 }
 
 export default async function HomePage() {
+  const entry = await readPublicHomeEntry().catch(() => null);
+  if (entry) redirect(entry);
+
   const competitionLinks = await readPublicCompetitionMenu().catch(() => []);
   const ligaPortugalEntry = competitionLinks.find((item) => item.slug === "liga-portugal");
 

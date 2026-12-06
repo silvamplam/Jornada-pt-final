@@ -677,14 +677,15 @@ async function readPublishedReferenceCompositionBundle(matchdayId: string) {
       `matchday_reference_composition_items?select=id,composition_id,slot_type,source_type,source_id,article_id,sort_order,title_snapshot,subtitle_snapshot,image_url_snapshot,link_url_snapshot,label_snapshot,label_color_snapshot,media_kind_snapshot,media_embed_url_snapshot,media_video_url_snapshot,status&composition_id=eq.${encodeURIComponent(
         referenceComposition.id
       )}&order=sort_order.asc`;
-    const referenceCompositionItems = referenceComposition.presentation_mode === "hierarchical"
-      ? await fetchSupabaseAdminTable<PublicReferenceCompositionItem>(referenceItemsQuery).catch(() => [])
-      : await fetchSupabaseAdminTable<PublicReferenceCompositionItem>(referenceItemsQuery);
-    const hierarchicalCompositionSlots = await fetchSupabaseAdminTable<HierarchicalCompositionSlot>(
-      `matchday_hierarchical_composition_slots?select=id,composition_id,slot_key,bank_item_id,source_identity,label_snapshot,title_snapshot,subtitle_snapshot,image_url_snapshot,link_url_snapshot,media_kind_snapshot,media_embed_url_snapshot,media_video_url_snapshot,created_at,updated_at&composition_id=eq.${encodeURIComponent(
-        referenceComposition.id
-      )}`
-    ).catch(() => []);
+    const referenceItems = fetchSupabaseAdminTable<PublicReferenceCompositionItem>(referenceItemsQuery);
+    const [referenceCompositionItems, hierarchicalCompositionSlots] = await Promise.all([
+      referenceComposition.presentation_mode === "hierarchical" ? referenceItems.catch(() => []) : referenceItems,
+      fetchSupabaseAdminTable<HierarchicalCompositionSlot>(
+        `matchday_hierarchical_composition_slots?select=id,composition_id,slot_key,bank_item_id,source_identity,label_snapshot,title_snapshot,subtitle_snapshot,image_url_snapshot,link_url_snapshot,media_kind_snapshot,media_embed_url_snapshot,media_video_url_snapshot,created_at,updated_at&composition_id=eq.${encodeURIComponent(
+          referenceComposition.id
+        )}`
+      ).catch(() => []),
+    ]);
     const referenceSlots = groupReferenceCompositionSlots(referenceCompositionItems);
     const referenceRoundupItems = await buildReferenceRoundupItems(matchdayId, referenceSlots.roundup ?? []);
 
@@ -910,21 +911,16 @@ export async function getPublicMatchdayDiagnostic({
     const classificationMatchdayIds = matchdays
       .filter((item) => item.number <= matchday.number)
       .map((item) => item.id);
-    const [matchesForSeason, matchdayMatches] = await Promise.all([
+    const [
+      matchesForSeason, matchdayMatches, editorial, highlights, roundupItems, latestNews, horizontalNews,
+      liveLayoutItems, editorialDeskControl, referenceCompositionBundle, historicalTransition,
+    ] = await Promise.all([
       fetchSupabaseAdminTable<ClassificationMatch>(
         `matches?select=season_id,matchday_id,home_team_id,away_team_id,scheduled_date,kickoff_at,status,home_score,away_score&season_id=eq.${encodeURIComponent(season.id)}&matchday_id=in.(${classificationMatchdayIds.join(",")})&limit=1000`
       ),
       fetchSupabaseAdminTable<PublicSeasonMatch>(
         `matches?select=id,competition_id,season_id,matchday_id,home_team_id,away_team_id,status,minute,live_started_at,live_base_minute,is_clock_running,scheduled_date,kickoff_at,home_score,away_score,venue,broadcast_channel_id&season_id=eq.${encodeURIComponent(season.id)}&matchday_id=eq.${encodeURIComponent(matchday.id)}&order=scheduled_date.asc.nullslast,kickoff_at.asc.nullslast,id.asc&limit=1000`
-      )
-    ]);
-
-    const teams = await (structure?.teams ?? readTeams)([
-      ...manualParticipants.map((participant) => participant.team_id),
-      ...matchdayMatches.flatMap((match) => [match.home_team_id, match.away_team_id])
-    ]);
-    const [broadcastChannels, editorial, highlights, roundupItems, latestNews, horizontalNews, liveLayoutItems, editorialDeskControl, referenceCompositionBundle, historicalTransition] = await Promise.all([
-      (structure?.channels ?? readBroadcastChannels)(matchdayMatches.map((match) => match.broadcast_channel_id ?? "")),
+      ),
       readMatchdayEditorial(matchday.id),
       readPublishedMatchdayHighlights(matchday.id),
       readPublishedMatchdayRoundupItems(matchday.id),
@@ -935,15 +931,6 @@ export async function getPublicMatchdayDiagnostic({
       readPublishedReferenceCompositionBundle(matchday.id),
       readHistoricalReferenceCompositionTransition(matchday.id),
     ]);
-    const teamsById = byId(teams);
-    const broadcastChannelsById = byId(broadcastChannels);
-    const matchesForMatchday = matchdayMatches.map((match) => ({
-      ...match,
-      matchday,
-      homeTeam: teamsById.get(match.home_team_id) ?? null,
-      awayTeam: teamsById.get(match.away_team_id) ?? null,
-      broadcastChannel: match.broadcast_channel_id ? broadcastChannelsById.get(match.broadcast_channel_id) ?? null : null
-    }));
     const usePublishedReferenceForLivePage =
       referenceCompositionBundle.hasPublishedReferenceComposition && !editorialDeskControl.isManaged;
     const historicalRepublishedReferenceComposition =
@@ -969,14 +956,30 @@ export async function getPublicMatchdayDiagnostic({
     const headlineLinkUrl = referenceHeadline
       ? cleanReferenceSnapshotText(referenceHeadline.link_url_snapshot)
       : cleanReferenceSnapshotText(publishedHeadline?.headline_link_url);
-    const headlineMedia = await readPublishedHeadlineMedia(headlineLinkUrl);
     const complementLinkUrl = referenceComplement
       ? cleanReferenceSnapshotText(referenceComplement.link_url_snapshot)
       : editorial?.complementary_status === "published"
         ? cleanReferenceSnapshotText(editorial.complementary_link_url)
         : null;
-    const complementMedia =
-      complementLinkUrl && complementLinkUrl === headlineLinkUrl ? headlineMedia : await readPublishedHeadlineMedia(complementLinkUrl);
+    const headlineMediaRead = readPublishedHeadlineMedia(headlineLinkUrl);
+    const [teams, broadcastChannels, headlineMedia, complementMedia] = await Promise.all([
+      (structure?.teams ?? readTeams)([
+        ...manualParticipants.map((participant) => participant.team_id),
+        ...matchdayMatches.flatMap((match) => [match.home_team_id, match.away_team_id]),
+      ]),
+      (structure?.channels ?? readBroadcastChannels)(matchdayMatches.map((match) => match.broadcast_channel_id ?? "")),
+      headlineMediaRead,
+      complementLinkUrl === headlineLinkUrl ? headlineMediaRead : readPublishedHeadlineMedia(complementLinkUrl),
+    ]);
+    const teamsById = byId(teams);
+    const broadcastChannelsById = byId(broadcastChannels);
+    const matchesForMatchday = matchdayMatches.map((match) => ({
+      ...match,
+      matchday,
+      homeTeam: teamsById.get(match.home_team_id) ?? null,
+      awayTeam: teamsById.get(match.away_team_id) ?? null,
+      broadcastChannel: match.broadcast_channel_id ? broadcastChannelsById.get(match.broadcast_channel_id) ?? null : null
+    }));
 
     return {
       context: {
