@@ -2,6 +2,7 @@
 
 import PublicMatchMeta from "@/components/public/PublicMatchMeta";
 import PublicMatchStripCarousel from "@/components/public/PublicMatchStripCarousel";
+import PublicMatchSummaryDialog from "@/components/public/PublicMatchSummaryDialog";
 import PublicTeamBadge from "@/components/public/PublicTeamBadge";
 import {
   PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS,
@@ -9,12 +10,14 @@ import {
   type PublicMatchStripLiveUpdate
 } from "@/lib/public-match-strip-live-refresh";
 import { getPublicMatchStripPresentation } from "@/lib/public-match-strip-presentation";
+import type { PublicMatchSummary } from "@/lib/public-match-summary-links";
 import { getPublicMatchStripTheme } from "@/lib/public-match-strip-theme";
 import { getPublicTeamName } from "@/lib/public-team-name";
 import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties
 } from "react";
@@ -49,6 +52,7 @@ export type PublicMatchStripMatch = {
   homeTeam?: PublicMatchStripTeam | null;
   awayTeam?: PublicMatchStripTeam | null;
   broadcastChannel?: PublicMatchStripBroadcastChannel | null;
+  summary?: PublicMatchSummary | null;
 };
 
 function formatKickoffTime(value?: string | null) {
@@ -242,6 +246,46 @@ type PublicMatchStripCardStyle = CSSProperties & {
 function matchBackdropImage(value?: string | null): string {
   const url = value?.trim();
   return url ? `url(${JSON.stringify(url)})` : "none";
+}
+
+function MatchSummaryAction({ summary, label }: {
+  summary: PublicMatchSummary;
+  label: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const gesture = useRef<{ x: number; y: number } | "dragged" | null>(null);
+  const close = useCallback(() => setOpen(false), []);
+
+  return (
+    <>
+      <button
+        aria-haspopup="dialog"
+        aria-label={label}
+        className={styles.summaryAction}
+        onPointerDown={(event) => {
+          gesture.current = { x: event.clientX, y: event.clientY };
+        }}
+        onPointerMove={(event) => {
+          const start = gesture.current;
+          if (start && start !== "dragged" && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) {
+            gesture.current = "dragged";
+          }
+        }}
+        onPointerCancel={() => { gesture.current = "dragged"; }}
+        onClick={(event) => {
+          const dragged = gesture.current === "dragged";
+          gesture.current = null;
+          if (event.detail > 0 && dragged) return;
+          event.currentTarget.focus({ preventScroll: true });
+          setOpen(true);
+        }}
+        type="button"
+      >
+        <span className={styles.summaryLabel}>Resumo</span>
+      </button>
+      {open ? <PublicMatchSummaryDialog summary={summary} onClose={close} /> : null}
+    </>
+  );
 }
 
 function CompactMatchCard({
@@ -533,6 +577,12 @@ function CompactMatchCard({
             </>
           )}
         </span>
+      ) : null}
+      {match.summary ? (
+        <MatchSummaryAction
+          label={`Ver resumo de ${homeFullName} – ${awayFullName}`}
+          summary={match.summary}
+        />
       ) : null}
     </article>
   );

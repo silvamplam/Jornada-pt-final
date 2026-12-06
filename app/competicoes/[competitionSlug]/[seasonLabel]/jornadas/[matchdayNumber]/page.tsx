@@ -58,6 +58,8 @@ import PublicHorizontalNewsStrip from "@/components/public/PublicHorizontalNewsS
 import PublicMatchMeta from "@/components/public/PublicMatchMeta";
 import PublicMatchdayEditorialSectionFrame from "@/components/public/PublicMatchdayEditorialSectionFrame";
 import PublicMatchStrip from "@/components/public/PublicMatchStrip";
+import { publicMatchSummariesByMatchId } from "@/lib/public-match-summary-links";
+import { isPublishedMatchSummaryHighlight } from "@/lib/public-match-summary-highlight.server";
 import PublicSideAdvertisement from "@/components/public/PublicSideAdvertisement";
 import PublicTeamBadge, { type PublicTeamBadgeVariant } from "@/components/public/PublicTeamBadge";
 import PublicThematicZoneLayout from "@/components/public/PublicThematicZoneLayout";
@@ -4131,6 +4133,21 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
     ? null
     : normalizeHistoricalCompositionBlockOrder(context.referenceComposition.hierarchical_block_order);
 
+  // The strip follows the designated video highlight of the same public edition.
+  // A physical snapshot has already verified that its placed article is published.
+  let canOpenMatchSummaries = false;
+  if (!publicEditorialUnavailable && context.roundupItems.length > 0) {
+    if (physicalSnapshot) {
+      canOpenMatchSummaries = physicalSnapshot.video.active && physicalVideoHighlight !== null;
+    } else {
+      const highlightHref = usePublishedReferenceComposition
+        ? referenceComplement?.link_url_snapshot
+        : roundupIsActive && hasPublishedComplementaryStory ? complementaryLinkUrl : null;
+      canOpenMatchSummaries = await isPublishedMatchSummaryHighlight(highlightHref ?? null);
+    }
+  }
+  const matchSummaries = publicMatchSummariesByMatchId(canOpenMatchSummaries ? context.roundupItems : []);
+
   return (
     <main className="public-matchday-shell" data-public-editorial-authority={publicEditorialAuthority}>
       <style>{publicMatchdayStyles}</style>
@@ -4141,7 +4158,8 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
           carouselLayout="fluid-peek"
           matches={context.matchesForMatchday.map((match) => ({
             ...match,
-            matchdayNumber: context.matchday.number
+            matchdayNumber: context.matchday.number,
+            summary: matchSummaries.get(match.id) ?? null,
           }))}
           variant="clean"
         />

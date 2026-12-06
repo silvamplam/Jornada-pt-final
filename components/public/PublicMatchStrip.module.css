@@ -1052,6 +1052,43 @@
   cursor: default;
 }
 
+.panel .row > .card > .summaryAction {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding: 0 var(--match-card-inline-padding, 6px) 4px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: #284d64;
+  font: 600 11px/14px Arial, sans-serif;
+  cursor: pointer;
+}
+
+.summaryLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.summaryLabel::before {
+  content: "";
+  border-block: 4px solid transparent;
+  border-inline-start: 6px solid currentColor;
+}
+
+.summaryAction:hover .summaryLabel {
+  text-decoration: underline;
+}
+
+.summaryAction:focus-visible {
+  outline: 2px solid #284d64;
+  outline-offset: -2px;
+}
+
 .panel[data-visual-variant="clean"] .row > .card {
   box-sizing: border-box;
   flex: 0 0 var(--match-card-width);

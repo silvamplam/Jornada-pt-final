@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import test from "node:test";
+import { load } from "cheerio";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { PublicMatchStripMatch } from "../components/public/PublicMatchStrip";
+
+Object.assign(globalThis, { React });
+const require = createRequire(import.meta.url);
+require.extensions[".css"] = (module) => { module.exports = {}; };
+const { default: PublicMatchStrip } = require("../components/public/PublicMatchStrip") as typeof import("../components/public/PublicMatchStrip");
+
+test("só o jogo com resumo tem um botão que abre o diálogo e o leitor não carrega ao renderizar a barra", () => {
+  const match: PublicMatchStripMatch = {
+    id: "braga-arouca",
+    scheduled_date: "2026-12-05",
+    matchdayNumber: 13,
+    status: "finished",
+    home_score: 3,
+    away_score: 2,
+    homeTeam: { name: "Braga" },
+    awayTeam: { name: "Arouca" },
+    summary: { title: "Braga 3–2 Arouca", embedUrl: "https://www.youtube.com/embed/12345678901" },
+  };
+  const otherMatch = { ...match, id: "outro-jogo", summary: null };
+  const $ = load(renderToStaticMarkup(<PublicMatchStrip matches={[match, otherMatch]} />));
+  const cards = $("[data-public-match-card]");
+  assert.equal(cards.length, 2);
+  const button = cards.eq(0).find('button[type="button"][aria-haspopup="dialog"]');
+  assert.equal(button.text(), "Resumo");
+  assert.equal(button.attr("aria-label"), "Ver resumo de Braga – Arouca");
+  assert.equal(cards.eq(1).find("button, a").length, 0);
+  assert.equal(cards.eq(0).find("a").length, 0);
+  assert.equal($("dialog, iframe").length, 0);
+  assert.deepEqual(cards.eq(0).find("[data-public-match-team-score]").map((_, score) => $(score).text()).get(), ["3", "2"]);
+});

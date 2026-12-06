@@ -280,7 +280,7 @@ async function readPublishedMatchdayHighlights(matchdayId: string) {
 async function readPublishedMatchdayRoundupItems(matchdayId: string) {
   try {
     return fetchSupabaseAdminTable<SupabaseMatchdayRoundupItem>(
-      `matchday_roundup_items?select=id,matchday_id,label,title,subtitle,image_url,video_url,duration,is_embeddable,type,sort_order,status,created_at,updated_at&matchday_id=eq.${encodeURIComponent(
+      `matchday_roundup_items?select=id,matchday_id,match_id,label,title,subtitle,image_url,video_url,duration,is_embeddable,type,sort_order,status,created_at,updated_at&matchday_id=eq.${encodeURIComponent(
         matchdayId
       )}&status=eq.published&order=sort_order.asc&limit=50`
     );
