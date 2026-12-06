@@ -7,7 +7,6 @@ import { fetchSupabaseAdminTable } from "@/lib/supabase";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
-export const preferredRegion = "dub1";
 
 type SeasonLandingPageProps = {
   params: Promise<{

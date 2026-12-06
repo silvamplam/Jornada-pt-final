@@ -12,7 +12,6 @@ import { readPublicHomeEntry } from "@/lib/public-home-entry";
 import { fetchSupabaseAdminTable } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
-export const preferredRegion = "dub1";
 
 type SiteEditorial = {
   id: string;

@@ -1,6 +1,11 @@
 {
   "installCommand": "npm install",
   "buildCommand": "npm run build",
+  "functions": {
+    "app/page.tsx": { "regions": ["dub1"] },
+    "app/competicoes/*/*/page.tsx": { "regions": ["dub1"] },
+    "app/competicoes/*/*/jornadas/*/page.tsx": { "regions": ["dub1"] }
+  },
   "git": {
     "deploymentEnabled": {
       "jornada-redacao-mesa-preparar-workspace-1-20260909": false

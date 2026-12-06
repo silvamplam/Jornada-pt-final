@@ -68,7 +68,6 @@ import type { CSSProperties } from "react";
 import styles from "./page.module.css";
 
 export const dynamic = "force-dynamic";
-export const preferredRegion = "dub1";
 
 type PublicMatchdayPageProps = {
   params: Promise<{
