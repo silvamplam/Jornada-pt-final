@@ -8,6 +8,7 @@ import { selectPublicMoreArticles } from "@/lib/public-article-more";
 import { editorialImageFramingProps } from "@/lib/editorial-image-framing";
 import PublicCompetitionNavigation from "@/components/public/PublicCompetitionNavigation";
 import headerStyles from "@/components/public/PublicLeagueNewsHeader.module.css";
+import { readPublicMatchChronicleLinks } from "@/lib/public-match-chronicles";
 import PublicMatchStrip from "@/components/public/PublicMatchStrip";
 import PublicSideAdvertisement from "@/components/public/PublicSideAdvertisement";
 import { getPublicCompetitionMenu } from "@/lib/public-competition-menu";
@@ -558,7 +559,10 @@ export default async function NewsArticlePage({ params }: PageProps) {
     ? publicCompetitionBarColor(articleContext.competition.slug)
     : "#262626";
 
-  const sideAdvertisement = await PublicSideAdvertisement({ className: "news-article-ad news-article-ad-link" });
+  const [sideAdvertisement, chronicleLinks] = await Promise.all([
+    PublicSideAdvertisement({ className: "news-article-ad news-article-ad-link" }),
+    readPublicMatchChronicleLinks(articleMatches),
+  ]);
 
   return (
     <div className="news-article-shell">
@@ -672,6 +676,7 @@ export default async function NewsArticlePage({ params }: PageProps) {
         <section className="public-league-match-strip-scroll" aria-label="Jogos da jornada associados a esta notícia">
           <PublicMatchStrip
             carouselLayout="fluid-peek"
+            chronicleLinks={chronicleLinks}
             matches={articleMatches.map((match) => ({
               ...match,
               matchdayNumber: match.matchday?.number ?? null

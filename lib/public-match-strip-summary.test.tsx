@@ -35,3 +35,25 @@ test("só o jogo com resumo tem um botão que abre o diálogo e o leitor não ca
   assert.equal($("dialog, iframe").length, 0);
   assert.deepEqual(cards.eq(0).find("[data-public-match-team-score]").map((_, score) => $(score).text()).get(), ["3", "2"]);
 });
+
+test("Crónica abre o artigo do jogo e pode coexistir com o resumo ou aparecer sozinha", () => {
+  const match: PublicMatchStripMatch = {
+    id: "casa-fora",
+    scheduled_date: null,
+    matchdayNumber: 1,
+    homeTeam: { name: "Casa" },
+    awayTeam: { name: "Fora" },
+  };
+  const summary = { title: "Resumo", embedUrl: "https://www.youtube.com/embed/12345678901" };
+  const matches = [{ ...match, summary }, { ...match, id: "sem-video" }, { ...match, id: "por-disputar" }];
+  const chronicleLinks = { "casa-fora": "/noticias/primeiro", "sem-video": "/noticias/segundo" };
+  const $ = load(renderToStaticMarkup(<PublicMatchStrip matches={matches} chronicleLinks={chronicleLinks} />));
+  const cards = $("[data-public-match-card]");
+  assert.equal(cards.eq(0).find("button").text(), "Resumo");
+  assert.equal(cards.eq(0).find("a").attr("href"), "/noticias/primeiro");
+  assert.equal(cards.eq(0).find("a").attr("aria-label"), "Ler crónica de Casa – Fora");
+  assert.equal(cards.eq(1).find("a").attr("href"), "/noticias/segundo");
+  assert.equal(cards.eq(1).find("a").text(), "Crónica");
+  assert.equal(cards.eq(1).find("button").length, 0);
+  assert.equal(cards.eq(2).find("a, button").length, 0);
+});

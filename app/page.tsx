@@ -4,6 +4,7 @@ import PublicCompetitionNavigation from "@/components/public/PublicCompetitionNa
 import homeNewsHeaderStyles from "@/components/public/PublicHomeNewsHeader.module.css";
 import { PublicEditorialLayout, type PublicEditorialHighlight, type PublicEditorialLatestNews } from "@/components/public/PublicEditorialLayout";
 import PublicHorizontalNewsStrip from "@/components/public/PublicHorizontalNewsStrip";
+import { readPublicMatchChronicleLinks } from "@/lib/public-match-chronicles";
 import PublicMatchStrip, { type PublicMatchStripMatch } from "@/components/public/PublicMatchStrip";
 import { publicEditorialStyles } from "@/components/public/publicEditorialStyles";
 import { buildEditorialHorizontalNewsItems } from "@/lib/editorial-horizontal-news";
@@ -450,6 +451,7 @@ export default async function HomePage() {
 
   const editorial = await readHomeEditorial();
   const featuredMatches = await readHomeFeaturedMatches();
+  const chronicleLinks = await readPublicMatchChronicleLinks(featuredMatches.slice(0, 8));
   const [highlights, roundupItems, latestNews, horizontalNews]: [SiteHighlight[], SiteRoundupItem[], SiteLatestNews[], SiteHorizontalNews[]] = editorial
     ? await Promise.all([
         readHomeHighlights(editorial.id),
@@ -564,6 +566,7 @@ export default async function HomePage() {
       <div className="public-home-match-strip-static">
         <PublicMatchStrip
           carouselLayout="fluid-peek"
+          chronicleLinks={chronicleLinks}
           matches={featuredMatches.slice(0, 8)}
           variant="clean"
         />

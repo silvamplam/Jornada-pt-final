@@ -2,6 +2,7 @@ import PublicMatchdayHeader from "@/components/public/PublicMatchdayHeader";
 import matchdayStyles from "../page.module.css";
 import { notFound } from "next/navigation";
 
+import { readPublicMatchChronicleLinks } from "@/lib/public-match-chronicles";
 import PublicMatchStrip from "@/components/public/PublicMatchStrip";
 import PublicSideAdvertisement from "@/components/public/PublicSideAdvertisement";
 import PublicEditorialImage from "@/components/public/PublicEditorialImage";
@@ -270,9 +271,10 @@ export default async function EditorialDaJornadaPage({
   const classificationHref =
     `${currentMatchdayHref}#classificacao`;
 
-  const [sideAdvertisement, editorialImageUrl] = await Promise.all([
+  const [sideAdvertisement, editorialImageUrl, chronicleLinks] = await Promise.all([
     PublicSideAdvertisement({ className: "news-article-ad" }),
     readPublicHierarchicalEditorialImage(composition),
+    readPublicMatchChronicleLinks(context.matchesForMatchday),
   ]);
 
   return (
@@ -287,6 +289,7 @@ export default async function EditorialDaJornadaPage({
       <div className={`public-league-match-strip-scroll ${matchdayStyles.matchStrip}`}>
         <PublicMatchStrip
           carouselLayout="fluid-peek"
+          chronicleLinks={chronicleLinks}
           matches={context.matchesForMatchday.map((match) => ({
             ...match,
             matchdayNumber: context.matchday.number,
