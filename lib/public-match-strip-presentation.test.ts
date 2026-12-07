@@ -357,7 +357,9 @@ test("a barra partilhada permanece nos contextos validos e o separador Jogos man
   const compactCardSource = componentSource.split("function CompactMatchCard")[1]?.split("export default function PublicMatchStrip")[0] ?? "";
   assert.doesNotMatch(compactCardSource, /Liga Portugal|La Liga|Premier League|competitionSlug/);
   assert.doesNotMatch(competitionSource, /import PublicMatchdayNavigation|<PublicMatchdayNavigation/);
-  assert.match(competitionSource, /className="public-matchday-nav-compact"/);
+  assert.match(competitionSource, /<PublicMatchdayHeader/);
+  const header = await readFile(new URL("../components/public/PublicMatchdayHeader.tsx", import.meta.url), "utf8");
+  assert.match(header, /className="public-matchday-nav-compact"/);
 
   assert.doesNotMatch(gamesSource, /import PublicMatchStrip|<PublicMatchStrip/);
   assert.doesNotMatch(gamesSource, /public-matchday-strip|data-matchday-strip/);

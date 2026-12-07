@@ -57,6 +57,7 @@ import PublicFlexibleZoneLayout, {
 import PublicHorizontalNewsStrip from "@/components/public/PublicHorizontalNewsStrip";
 import PublicMatchMeta from "@/components/public/PublicMatchMeta";
 import PublicMatchdayEditorialSectionFrame from "@/components/public/PublicMatchdayEditorialSectionFrame";
+import { readPublicMatchChronicleLinks } from "@/lib/public-match-chronicles";
 import PublicMatchStrip from "@/components/public/PublicMatchStrip";
 import { publicMatchSummariesByMatchId } from "@/lib/public-match-summary-links";
 import { isPublishedMatchSummaryHighlight } from "@/lib/public-match-summary-highlight.server";
@@ -4120,9 +4121,10 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
     );
   }
 
-  const [sideAdvertisement, horizontalAdvertisement] = await Promise.all([
+  const [sideAdvertisement, horizontalAdvertisement, chronicleLinks] = await Promise.all([
     useHierarchicalReferenceComposition ? PublicSideAdvertisement({}) : Promise.resolve(null),
     publicEditorialUnavailable ? Promise.resolve(null) : PublicHorizontalAdvertisement(),
+    readPublicMatchChronicleLinks(context.matchesForMatchday),
   ]);
   const openingHasNews = visibleHighlights.length > 0
     || editorialVisibility.showHeadline
@@ -4155,6 +4157,7 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
       <div className={`public-league-match-strip-scroll ${styles.matchStrip}`}>
         <PublicMatchStrip
           carouselLayout="fluid-peek"
+          chronicleLinks={chronicleLinks}
           matches={context.matchesForMatchday.map((match) => ({
             ...match,
             matchdayNumber: context.matchday.number,

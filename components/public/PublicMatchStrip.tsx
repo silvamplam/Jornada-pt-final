@@ -290,11 +290,13 @@ function MatchSummaryAction({ summary, label }: {
 
 function CompactMatchCard({
   match,
+  chronicleHref,
   focus,
   now,
   visualVariant
 }: {
   match: PublicMatchStripMatch;
+  chronicleHref?: string;
   focus?: boolean;
   now: Date;
   visualVariant: PublicMatchStripVariant;
@@ -584,6 +586,15 @@ function CompactMatchCard({
           summary={match.summary}
         />
       ) : null}
+      {chronicleHref ? (
+        <a
+          aria-label={`Ler crónica de ${homeFullName} – ${awayFullName}`}
+          className={styles.chronicleAction}
+          href={chronicleHref}
+        >
+          Crónica
+        </a>
+      ) : null}
     </article>
   );
 }
@@ -591,10 +602,12 @@ function CompactMatchCard({
 export default function PublicMatchStrip({
   matches,
   competitionSlug,
+  chronicleLinks,
   carouselLayout = "fixed",
   variant = "clean"
 }: {
   matches: PublicMatchStripMatch[];
+  chronicleLinks?: Readonly<Record<string, string>>;
   competitionSlug?: string | null;
   carouselLayout?: PublicMatchStripCarouselLayout;
   variant?: PublicMatchStripVariant;
@@ -685,6 +698,7 @@ export default function PublicMatchStrip({
           <PublicMatchStripCarousel layout={carouselLayout}>
             {currentMatches.map((match) => (
               <CompactMatchCard
+                chronicleHref={chronicleLinks?.[match.id]}
                 focus={focusedMatch?.id === match.id}
                 key={match.id}
                 match={match}
@@ -701,6 +715,7 @@ export default function PublicMatchStrip({
           >
             {currentMatches.map((match) => (
               <CompactMatchCard
+                chronicleHref={chronicleLinks?.[match.id]}
                 focus={focusedMatch?.id === match.id}
                 key={match.id}
                 match={match}
