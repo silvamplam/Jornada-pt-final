@@ -4,6 +4,7 @@ import PublicCompetitionNavigation from "@/components/public/PublicCompetitionNa
 import homeNewsHeaderStyles from "@/components/public/PublicHomeNewsHeader.module.css";
 import { PublicEditorialLayout, type PublicEditorialHighlight, type PublicEditorialLatestNews } from "@/components/public/PublicEditorialLayout";
 import PublicHorizontalNewsStrip from "@/components/public/PublicHorizontalNewsStrip";
+import { readMatchSummariesForDays } from "@/lib/public-match-strip-summaries.server";
 import { readPublicMatchChronicleLinks } from "@/lib/public-match-chronicles";
 import PublicMatchStrip, { type PublicMatchStripMatch } from "@/components/public/PublicMatchStrip";
 import { publicEditorialStyles } from "@/components/public/publicEditorialStyles";
@@ -324,7 +325,9 @@ async function readHomeHorizontalNews(siteEditorialId: string) {
   ).catch(() => []);
 }
 
-async function readHomeFeaturedMatches(): Promise<PublicMatchStripMatch[]> {
+type FeaturedStripMatch = PublicMatchStripMatch & { matchdayId: string | null };
+
+async function readHomeFeaturedMatches(): Promise<FeaturedStripMatch[]> {
   const featuredRows = await fetchSupabaseAdminTable<SiteFeaturedMatch>(
     "site_featured_matches?select=match_id,sort_order,created_at&order=sort_order.asc.nullslast,created_at.asc"
   ).catch(() => []);
@@ -355,7 +358,7 @@ async function readHomeFeaturedMatches(): Promise<PublicMatchStripMatch[]> {
   ]);
   const sortOrderByMatchId = new Map(featuredRows.map((row) => [row.match_id, row.sort_order]));
 
-  const selectedMatches: PublicMatchStripMatch[] = [];
+  const selectedMatches: FeaturedStripMatch[] = [];
 
   for (const matchId of matchIds) {
     const match = matchesById.get(matchId);
@@ -365,6 +368,7 @@ async function readHomeFeaturedMatches(): Promise<PublicMatchStripMatch[]> {
       id: match.id,
       scheduled_date: match.scheduled_date,
       kickoff_at: match.kickoff_at,
+      matchdayId: match.matchday_id,
       matchdayNumber: match.matchday_id ? matchdaysById.get(match.matchday_id)?.number ?? null : null,
       status: match.status ?? "scheduled",
       minute: match.minute,
@@ -450,8 +454,11 @@ export default async function HomePage() {
   }
 
   const editorial = await readHomeEditorial();
-  const featuredMatches = await readHomeFeaturedMatches();
-  const chronicleLinks = await readPublicMatchChronicleLinks(featuredMatches.slice(0, 8));
+  const featuredMatches = (await readHomeFeaturedMatches()).slice(0, 8);
+  const [chronicleLinks, matchSummaries] = await Promise.all([
+    readPublicMatchChronicleLinks(featuredMatches),
+    readMatchSummariesForDays(featuredMatches.map(match => match.matchdayId)),
+  ]);
   const [highlights, roundupItems, latestNews, horizontalNews]: [SiteHighlight[], SiteRoundupItem[], SiteLatestNews[], SiteHorizontalNews[]] = editorial
     ? await Promise.all([
         readHomeHighlights(editorial.id),
@@ -567,7 +574,7 @@ export default async function HomePage() {
         <PublicMatchStrip
           carouselLayout="fluid-peek"
           chronicleLinks={chronicleLinks}
-          matches={featuredMatches.slice(0, 8)}
+          matches={featuredMatches.map(match => ({ ...match, summary: matchSummaries.get(match.id) ?? null }))}
           variant="clean"
         />
       </div>

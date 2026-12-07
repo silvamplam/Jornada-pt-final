@@ -543,7 +543,7 @@ function isDirectVideoUrl(value: string) {
   }
 }
 
-async function readPublishedHeadlineMedia(linkUrl?: string | null): Promise<PublicMatchdayHeadlineMedia | null> {
+export async function readPublishedHeadlineMedia(linkUrl?: string | null): Promise<PublicMatchdayHeadlineMedia | null> {
   const slug = contentSlugFromHref(linkUrl);
   if (!slug) {
     return null;
