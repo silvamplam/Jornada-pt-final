@@ -2,7 +2,7 @@ import PublicMatchdayHeader from "@/components/public/PublicMatchdayHeader";
 import matchdayStyles from "../page.module.css";
 import { notFound } from "next/navigation";
 
-import { readContextMatchSummaries } from "@/lib/public-match-strip-summaries.server";
+import { readMatchSummariesForDays } from "@/lib/public-match-strip-summaries.server";
 import { readPublicMatchChronicleLinks } from "@/lib/public-match-chronicles";
 import PublicMatchStrip from "@/components/public/PublicMatchStrip";
 import PublicSideAdvertisement from "@/components/public/PublicSideAdvertisement";
@@ -276,7 +276,7 @@ export default async function EditorialDaJornadaPage({
     PublicSideAdvertisement({ className: "news-article-ad" }),
     readPublicHierarchicalEditorialImage(composition),
     readPublicMatchChronicleLinks(context.matchesForMatchday),
-    readContextMatchSummaries(context),
+    readMatchSummariesForDays([context.matchday.id]),
   ]);
 
   return (
