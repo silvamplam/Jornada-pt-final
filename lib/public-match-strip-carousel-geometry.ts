@@ -1,9 +1,9 @@
 // Continuous editorial cells share one width with the carousel scroll step.
-export const CARD_WIDTH = 147;
-export const CARD_HEIGHT = 88;
-export const CARD_GAP = 0;
+export const CARD_WIDTH = 174;
+export const CARD_HEIGHT = 110;
+export const CARD_GAP = 8;
 export const CARD_STEP = CARD_WIDTH + CARD_GAP;
-export const CARD_INLINE_PADDING = 6;
+export const CARD_INLINE_PADDING = 10;
 export const CARD_BORDER_WIDTH = 1;
 export const CARD_TEAM_COLUMN_WIDTH = (
   CARD_WIDTH - (2 * CARD_BORDER_WIDTH) - (2 * CARD_INLINE_PADDING) - CARD_GAP

@@ -24,30 +24,30 @@ import {
 
 const NOW = new Date("2026-07-26T20:05:30.000Z");
 
-test("geometria contínua reserva a largura das setas e mantém células inteiras", () => {
-  assert.equal(CARD_WIDTH, 147);
-  assert.equal(CARD_HEIGHT, 88);
-  assert.equal(CARD_GAP, 0);
-  assert.equal(CARD_STEP, 147);
-  assert.equal(CARD_INLINE_PADDING, 6);
+test("geometria da barra editorial mantém a navegação por cartão", () => {
+  assert.equal(CARD_WIDTH, 174);
+  assert.equal(CARD_HEIGHT, 110);
+  assert.equal(CARD_GAP, 8);
+  assert.equal(CARD_STEP, 182);
+  assert.equal(CARD_INLINE_PADDING, 10);
   assert.equal(CARD_BORDER_WIDTH, 1);
-  assert.equal(CARD_TEAM_COLUMN_WIDTH, 66.5);
+  assert.equal(CARD_TEAM_COLUMN_WIDTH, 72);
   assert.equal(ARROW_ZONE_WIDTH, 28);
   assert.deepEqual(VISIBLE_CARD_COUNTS, [8, 6, 4, 2, 1]);
   assert.deepEqual(
     VISIBLE_CARD_COUNTS.map((count) => getMatchCarouselViewportWidth(count)),
-    [1176, 882, 588, 294, 147]
+    [1448, 1084, 720, 356, 174]
   );
   assert.deepEqual(
     VISIBLE_CARD_COUNTS.map((count) => getMatchCarouselShellWidth(count)),
-    [1232, 938, 644, 350, 203]
+    [1504, 1140, 776, 412, 230]
   );
 
   for (const [availableWidth, expectedCount] of [
-    [1920, 8], [1232, 8], [1231, 6], [1176, 6],
-    [938, 6], [937, 4], [882, 4],
-    [644, 4], [643, 2], [588, 2],
-    [350, 2], [349, 1], [294, 1], [203, 1], [0, 1]
+    [1920, 8], [1504, 8], [1503, 6], [1232, 6],
+    [1140, 6], [1139, 4], [882, 4],
+    [776, 4], [775, 2], [588, 2],
+    [412, 2], [411, 1], [294, 1], [230, 1], [0, 1]
   ] as const) {
     assert.equal(selectMatchCarouselVisibleCardCount(availableWidth), expectedCount);
     if (availableWidth >= getMatchCarouselShellWidth(1)) {

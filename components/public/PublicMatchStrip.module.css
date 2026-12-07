@@ -1423,3 +1423,96 @@
     scroll-behavior: auto;
   }
 }
+
+/* Editorial match cards: visual-only refinement inspired by compact sports tickers.
+   Preserve card actions, game identity, channel and score semantics. */
+.panel[data-visual-variant="clean"] {
+  max-width: 1330px;
+  padding: 8px 0;
+  border-bottom: 0;
+  background: #f7f8fa;
+}
+.panel[data-visual-variant="clean"] .shell.shell {
+  padding: 0 6px;
+}
+.panel[data-visual-variant="clean"] .carouselViewport > .row {
+  align-items: stretch;
+}
+.panel[data-visual-variant="clean"] .row > .card {
+  grid-template-columns: 25px minmax(0, 1fr) 24px;
+  grid-template-rows: 22px 27px 27px 24px;
+  padding: 5px var(--match-card-inline-padding);
+  border: 1px solid #e0e5eb;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(17, 32, 54, .045);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.panel[data-visual-variant="clean"] .row > .card:hover,
+.panel[data-visual-variant="clean"] .row > .card:focus-within {
+  border-color: #b7c8dc;
+  box-shadow: 0 3px 10px rgba(17, 32, 54, .10);
+}
+.panel[data-visual-variant="clean"] .row > .card[data-live-focus="true"] {
+  border-color: #8bc6a3;
+  box-shadow: 0 2px 8px rgba(24, 112, 67, .10);
+}
+.panel[data-visual-variant="clean"] .row > .card > .status {
+  height: 22px;
+  line-height: 22px;
+  font-size: 11px;
+  color: #596777;
+}
+.panel[data-visual-variant="clean"] .cleanScheduleHeader,
+.panel[data-visual-variant="clean"] .status > .cleanStatusLine {
+  height: 22px;
+  line-height: 22px;
+}
+.panel[data-visual-variant="clean"] .cleanScheduleTime {
+  font-size: 12px;
+}
+.panel[data-visual-variant="clean"] .row > .card > .team {
+  width: 25px;
+  height: 27px;
+}
+.panel[data-visual-variant="clean"] .teamNames > .teamName {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 27px;
+}
+.panel[data-visual-variant="clean"] .cleanTeamScore {
+  font-size: 19px;
+  line-height: 27px;
+}
+.panel[data-visual-variant="clean"] .row > .card > .broadcast {
+  height: 24px;
+  align-items: flex-end;
+  padding-bottom: 1px;
+}
+.panel[data-visual-variant="clean"] .broadcast > :global([data-public-match-meta]) {
+  height: 21px;
+}
+.panel[data-visual-variant="clean"] .row > .card > .summaryAction {
+  padding-bottom: 7px;
+  font-weight: 700;
+}
+.panel[data-visual-variant="clean"] .row > .card > .chronicleAction {
+  inset-block-end: 2px;
+  padding-bottom: 5px;
+  font-weight: 700;
+}
+.panel[data-visual-variant="clean"] .carouselButton {
+  color: #33465a;
+  font-size: 29px;
+}
+.panel[data-visual-variant="clean"] .carouselButton:disabled {
+  opacity: .14;
+}
+@media (max-width: 760px) {
+  .panel[data-visual-variant="clean"] {
+    padding: 6px 0;
+  }
+  .panel[data-visual-variant="clean"] .shell.shell {
+    padding: 0;
+  }
+}
