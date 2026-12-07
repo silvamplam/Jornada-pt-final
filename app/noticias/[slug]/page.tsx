@@ -8,6 +8,7 @@ import { selectPublicMoreArticles } from "@/lib/public-article-more";
 import { editorialImageFramingProps } from "@/lib/editorial-image-framing";
 import PublicCompetitionNavigation from "@/components/public/PublicCompetitionNavigation";
 import headerStyles from "@/components/public/PublicLeagueNewsHeader.module.css";
+import { readMatchSummariesForDays } from "@/lib/public-match-strip-summaries.server";
 import { readPublicMatchChronicleLinks } from "@/lib/public-match-chronicles";
 import PublicMatchStrip from "@/components/public/PublicMatchStrip";
 import PublicSideAdvertisement from "@/components/public/PublicSideAdvertisement";
@@ -559,9 +560,10 @@ export default async function NewsArticlePage({ params }: PageProps) {
     ? publicCompetitionBarColor(articleContext.competition.slug)
     : "#262626";
 
-  const [sideAdvertisement, chronicleLinks] = await Promise.all([
+  const [sideAdvertisement, chronicleLinks, matchSummaries] = await Promise.all([
     PublicSideAdvertisement({ className: "news-article-ad news-article-ad-link" }),
     readPublicMatchChronicleLinks(articleMatches),
+    readMatchSummariesForDays(articleMatches.length && articleContext ? [articleContext.matchday.id] : []),
   ]);
 
   return (
@@ -679,7 +681,8 @@ export default async function NewsArticlePage({ params }: PageProps) {
             chronicleLinks={chronicleLinks}
             matches={articleMatches.map((match) => ({
               ...match,
-              matchdayNumber: match.matchday?.number ?? null
+              matchdayNumber: match.matchday?.number ?? null,
+              summary: matchSummaries.get(match.id) ?? null,
             }))}
             variant="clean"
           />

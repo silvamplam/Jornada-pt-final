@@ -59,8 +59,7 @@ import PublicMatchMeta from "@/components/public/PublicMatchMeta";
 import PublicMatchdayEditorialSectionFrame from "@/components/public/PublicMatchdayEditorialSectionFrame";
 import { readPublicMatchChronicleLinks } from "@/lib/public-match-chronicles";
 import PublicMatchStrip from "@/components/public/PublicMatchStrip";
-import { publicMatchSummariesByMatchId } from "@/lib/public-match-summary-links";
-import { isPublishedMatchSummaryHighlight } from "@/lib/public-match-summary-highlight.server";
+import { readContextMatchSummaries } from "@/lib/public-match-strip-summaries.server";
 import PublicSideAdvertisement from "@/components/public/PublicSideAdvertisement";
 import PublicTeamBadge, { type PublicTeamBadgeVariant } from "@/components/public/PublicTeamBadge";
 import PublicThematicZoneLayout from "@/components/public/PublicThematicZoneLayout";
@@ -4121,10 +4120,11 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
     );
   }
 
-  const [sideAdvertisement, horizontalAdvertisement, chronicleLinks] = await Promise.all([
+  const [sideAdvertisement, horizontalAdvertisement, chronicleLinks, matchSummaries] = await Promise.all([
     useHierarchicalReferenceComposition ? PublicSideAdvertisement({}) : Promise.resolve(null),
     publicEditorialUnavailable ? Promise.resolve(null) : PublicHorizontalAdvertisement(),
     readPublicMatchChronicleLinks(context.matchesForMatchday),
+    readContextMatchSummaries(context, editorialRead),
   ]);
   const openingHasNews = visibleHighlights.length > 0
     || editorialVisibility.showHeadline
@@ -4133,21 +4133,6 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
   const historicalLegacyBlockOrder = context.referenceComposition?.hierarchical_block_order == null
     ? null
     : normalizeHistoricalCompositionBlockOrder(context.referenceComposition.hierarchical_block_order);
-
-  // The strip follows the designated video highlight of the same public edition.
-  // A physical snapshot has already verified that its placed article is published.
-  let canOpenMatchSummaries = false;
-  if (!publicEditorialUnavailable && context.roundupItems.length > 0) {
-    if (physicalSnapshot) {
-      canOpenMatchSummaries = physicalSnapshot.video.active && physicalVideoHighlight !== null;
-    } else {
-      const highlightHref = usePublishedReferenceComposition
-        ? referenceComplement?.link_url_snapshot
-        : roundupIsActive && hasPublishedComplementaryStory ? complementaryLinkUrl : null;
-      canOpenMatchSummaries = await isPublishedMatchSummaryHighlight(highlightHref ?? null);
-    }
-  }
-  const matchSummaries = publicMatchSummariesByMatchId(canOpenMatchSummaries ? context.roundupItems : []);
 
   return (
     <main className="public-matchday-shell" data-public-editorial-authority={publicEditorialAuthority}>

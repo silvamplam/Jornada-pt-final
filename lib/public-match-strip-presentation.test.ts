@@ -253,6 +253,7 @@ test("a barra partilhada permanece nos contextos validos e o separador Jogos man
     homeSource,
     competitionSource,
     newsSource,
+    editorialSource,
     gamesSource
   ] = await Promise.all([
     readFile(new URL("../components/public/PublicMatchStrip.tsx", import.meta.url), "utf8"),
@@ -266,6 +267,7 @@ test("a barra partilhada permanece nos contextos validos e o separador Jogos man
       "utf8"
     ),
     readFile(new URL("../app/noticias/[slug]/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/competicoes/[competitionSlug]/[seasonLabel]/jornadas/[matchdayNumber]/editorial/page.tsx", import.meta.url), "utf8"),
     readFile(
       new URL(
         "../app/competicoes/[competitionSlug]/[seasonLabel]/jornadas/[matchdayNumber]/jogos/page.tsx",
@@ -286,12 +288,17 @@ test("a barra partilhada permanece nos contextos validos e o separador Jogos man
 
   assert.match(
     homeSource,
-    /<PublicMatchStrip[\s\S]*?carouselLayout="fluid-peek"[\s\S]*?matches=\{featuredMatches\.slice\(0, 8\)\}[\s\S]*?variant="clean"/
+    /<PublicMatchStrip[\s\S]*?carouselLayout="fluid-peek"[\s\S]*?matches=\{featuredMatches\.map[\s\S]*?variant="clean"/
   );
   assert.match(
     competitionSource,
     /className=\{`public-league-match-strip-scroll \$\{styles\.matchStrip\}`\}[\s\S]*?<PublicMatchStrip[\s\S]*?carouselLayout="fluid-peek"/
   );
+  assert.match(homeSource, /readHomeFeaturedMatches\(\)\)\.slice\(0, 8\)/);
+  for (const route of [homeSource, competitionSource, newsSource, editorialSource]) {
+    assert.match(route, /chronicleLinks=\{chronicleLinks\}/);
+    assert.match(route, /summary: matchSummaries\.get\(match\.id\)/);
+  }
   assert.match(competitionSource, /<PublicMatchStrip[\s\S]*?variant="clean"/);
   assert.doesNotMatch(competitionSource, /<PublicMatchStrip[\s\S]*?competitionSlug=/);
   assert.doesNotMatch(competitionSource, /className="public-home-match-strip-static"/);
