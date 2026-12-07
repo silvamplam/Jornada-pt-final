@@ -59,7 +59,7 @@ import PublicMatchMeta from "@/components/public/PublicMatchMeta";
 import PublicMatchdayEditorialSectionFrame from "@/components/public/PublicMatchdayEditorialSectionFrame";
 import { readPublicMatchChronicleLinks } from "@/lib/public-match-chronicles";
 import PublicMatchStrip from "@/components/public/PublicMatchStrip";
-import { readContextMatchSummaries } from "@/lib/public-match-strip-summaries.server";
+import { readMatchSummariesForDays } from "@/lib/public-match-strip-summaries.server";
 import PublicSideAdvertisement from "@/components/public/PublicSideAdvertisement";
 import PublicTeamBadge, { type PublicTeamBadgeVariant } from "@/components/public/PublicTeamBadge";
 import PublicThematicZoneLayout from "@/components/public/PublicThematicZoneLayout";
@@ -4124,7 +4124,7 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
     useHierarchicalReferenceComposition ? PublicSideAdvertisement({}) : Promise.resolve(null),
     publicEditorialUnavailable ? Promise.resolve(null) : PublicHorizontalAdvertisement(),
     readPublicMatchChronicleLinks(context.matchesForMatchday),
-    readContextMatchSummaries(context, editorialRead),
+    readMatchSummariesForDays([context.matchday.id]),
   ]);
   const openingHasNews = visibleHighlights.length > 0
     || editorialVisibility.showHeadline
