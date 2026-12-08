@@ -371,51 +371,31 @@ main.historical :is(
   color: var(--edition-ink);
 }
 
-/* In the archive the banner is the third row of the news column.
-   End the full-width paper below the two editorial rows, before the banner. */
-.edition :global(.composition-interpretive-opening:has(.public-horizontal-advertisement)) {
-  container-type: inline-size;
+.historical :global(.composition-interpretive-editorial-ad-slot > a) {
+  background-color: transparent;
 }
 
-.edition :global(.composition-interpretive-opening:has(.public-horizontal-advertisement))::after {
-  bottom: auto;
-  z-index: 1;
-  background: none;
+/* Keep the label 22px below the opening, independently of the gap between news sections. */
+.historical :global(.composition-interpretive-opening + .public-horizontal-advertisement) {
+  margin-block-start: calc(22px - var(--composition-interpretive-preview-gap));
 }
 
-.edition :global(.composition-interpretive-news:has(> .public-horizontal-advertisement)) {
-  position: relative;
-}
-
-.edition :global(.composition-interpretive-news:has(> .public-horizontal-advertisement))::before {
-  content: "";
-  position: absolute;
-  grid-row: 1 / 3;
-  inset: 0 auto -12px calc(-1 * var(--edition-bleed));
-  width: calc(100cqi + 2 * var(--edition-bleed));
-  z-index: -1;
-  background: var(--edition-opening-paper);
-  pointer-events: none;
-}
-
-.edition :global(.composition-interpretive-editorial-ad-slot) {
-  position: relative;
-  isolation: isolate;
-}
-
-.edition :global(.composition-interpretive-editorial-ad-slot)::before {
-  content: "";
-  position: absolute;
-  inset: 0 calc(-1 * var(--edition-bleed));
-  z-index: -1;
-  background: #fff;
-  pointer-events: none;
+.historical :global(.composition-interpretive-opening:has(+ .public-horizontal-advertisement) > :last-child) {
+  padding-block-end: var(--edition-opening-gap);
 }
 
 @media (min-width: 981px) {
-  .edition :global(.composition-interpretive-editorial-ad-slot)::before {
-    /* Include the editorial's 24px gutter and its 1px divider. */
-    left: -25px;
+  .historical :global(.composition-interpretive-opening:has(+ .public-horizontal-advertisement) > .composition-interpretive-news) {
+    padding-block-end: var(--edition-opening-gap);
+  }
+
+  .historical :global(.composition-interpretive-editorial) {
+    align-self: stretch;
+  }
+
+  /* Leave room for the creative even when the editorial is taller than the news. */
+  .historical :global(.composition-interpretive-editorial-ad-slot) {
+    min-block-size: 10rem;
   }
 }
 

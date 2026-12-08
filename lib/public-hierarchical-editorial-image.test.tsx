@@ -75,7 +75,9 @@ test("historical cover keeps the editorial text-only and both creatives in separ
   assert.equal($(".composition-interpretive-editorial-more").attr("href"), "/historic/editorial");
   assert.equal($(".composition-interpretive-editorial-ad-slot [data-public-side-advertisement]").length, 1);
   assert.equal($(".public-horizontal-advertisement").length, 1);
-  assert.equal($(".composition-interpretive-chronicles").next().hasClass("public-horizontal-advertisement"), true);
-  assert.equal($(".composition-interpretive-opening").next().hasClass("composition-interpretive-analysis"), true);
+  const banner = $(".composition-interpretive-opening").next();
+  assert.ok(banner.hasClass("public-horizontal-advertisement"));
+  assert.ok(banner.parent().hasClass("composition-interpretive-preview"));
+  assert.ok(banner.next().hasClass("composition-interpretive-analysis"));
   assert.equal($(".composition-interpretive-editorial img").attr("src"), "/standing-bottle.png");
 });

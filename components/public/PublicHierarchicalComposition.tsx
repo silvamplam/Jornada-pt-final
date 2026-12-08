@@ -1,5 +1,5 @@
 import PublicEditorialImage from "./PublicEditorialImage";
-﻿import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import {
   hierarchicalCompositionMediaSnapshot,
@@ -318,10 +318,6 @@ const hierarchicalCompositionStyles = `
   .composition-interpretive-editorial-more:hover {
     text-decoration: underline;
     text-underline-offset: 3px;
-  }
-
-  .composition-interpretive-news > .public-horizontal-advertisement {
-    margin-top: 0;
   }
 
   .composition-interpretive-editorial-ad-slot {
@@ -1382,8 +1378,8 @@ export default function PublicHierarchicalComposition({
   const dominantSlot = slotsByKey.get(HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.dominant) ?? null;
   const hasEditorial = isPublishableHierarchicalCompositionEditorial(editorial);
   const editorialExcerpt = editorial?.excerpt?.trim() || null;
-  const openingBlock = (
-    <section className="composition-interpretive-opening" aria-label="Abertura interpretativa da Jornada" key="opening">
+  const opening = (
+    <section className="composition-interpretive-opening" aria-label="Abertura interpretativa da Jornada">
       <div className={`composition-interpretive-news${hasEditorial ? "" : " composition-interpretive-news-full"}`}>
         <article className="composition-interpretive-dominant" data-slot={HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.dominant}>
           <InterpretiveMedia
@@ -1410,7 +1406,6 @@ export default function PublicHierarchicalComposition({
             );
           })}
         </div>
-        {afterOpeningNews}
       </div>
 
       {hasEditorial ? (
@@ -1460,6 +1455,13 @@ export default function PublicHierarchicalComposition({
         </aside>
       ) : null}
     </section>
+  );
+
+  const openingBlock = (
+    <Fragment key="opening">
+      {opening}
+      {afterOpeningNews}
+    </Fragment>
   );
 
   const hasVideoBlock = roundupItems.length > 0;
