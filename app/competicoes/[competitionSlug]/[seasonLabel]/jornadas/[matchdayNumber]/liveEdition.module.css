@@ -4,10 +4,59 @@
   --edition-bleed: 16px;
 }
 
-/* The opening supplies the single rule below the match strip. */
+/* Paint through the strip's 1px border and the opening's 12px margin up to its rule. */
 .edition :global(.public-league-match-strip-scroll):has(+ section [data-live-opening])
   :global(.public-matchday-scoreboard-panel) {
+  --edition-strip-paper-end: -13px;
   border-bottom-color: transparent;
+}
+
+/* The strip uses the same warm paper as the opening, one shade deeper. */
+.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) {
+  position: relative;
+  isolation: isolate;
+  background-color: #ede8de;
+  background-clip: padding-box;
+}
+
+.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"])::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--edition-bleed)) var(--edition-strip-paper-end, 0px);
+  z-index: -1;
+  max-width: 1232px;
+  margin-inline: auto;
+  background-color: inherit;
+  pointer-events: none;
+}
+
+.edition :global(.public-league-match-strip-scroll) [data-public-match-carousel][data-carousel-layout="fluid-peek"] > button:hover:not(:disabled) {
+  background-color: #e2dbce;
+}
+
+/* Give the status, both teams and the footer an equal share of the existing height. */
+main.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip) > [data-public-match-card] {
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  padding-block: 0;
+  border-inline-end-color: #d3ccbf;
+  background-color: transparent;
+}
+
+.edition [data-public-match-card][data-visual-variant="clean"] :is(:global(.public-matchday-mini-team), [data-public-team-badge]) {
+  max-height: 22px;
+}
+
+.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) [data-public-match-team-names] > span,
+.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) [data-public-match-team-score] {
+  line-height: 20px;
+}
+
+.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) [data-public-match-team-score] {
+  justify-self: center;
+}
+
+main.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) [data-public-match-card] > :is([data-public-match-schedule], [data-public-match-broadcast]) {
+  color: #536171;
 }
 
 /* Extend the paper into the gutters without moving the editorial columns. */
