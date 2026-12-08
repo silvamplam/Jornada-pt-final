@@ -66,7 +66,7 @@ import PublicThematicZoneLayout from "@/components/public/PublicThematicZoneLayo
 import { redirect } from "next/navigation";
 import type { CSSProperties } from "react";
 import styles from "./page.module.css";
-import liveEdition from "./liveEdition.module.css";
+import editionStyles from "@/components/public/PublicMatchdayEdition.module.css";
 
 export const dynamic = "force-dynamic";
 
@@ -4131,13 +4131,15 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
     || editorialVisibility.showHeadline
     || editorialVisibility.showSideBlock
     || (editorialVisibility.showLatestZone && latestNewsItems.length > 0);
+  const hasPublicEdition = isManagedByEditorialDesk || hasAvailablePublishedReferenceComposition || openingHasNews;
   const historicalLegacyBlockOrder = context.referenceComposition?.hierarchical_block_order == null
     ? null
     : normalizeHistoricalCompositionBlockOrder(context.referenceComposition.hierarchical_block_order);
 
   return (
     <main
-      className={isManagedByEditorialDesk ? `public-matchday-shell ${liveEdition.edition}` : "public-matchday-shell"}
+      className={hasPublicEdition ? `public-matchday-shell ${editionStyles.edition}` : "public-matchday-shell"}
+      data-live-edition={isManagedByEditorialDesk || undefined}
       data-public-editorial-authority={publicEditorialAuthority}
     >
       <style>{publicMatchdayStyles}</style>

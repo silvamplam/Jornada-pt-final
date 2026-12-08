@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import test from "node:test";
 import { readPublicArticleMatchdayContext, type PublicArticleMatchdayContext } from "./public-article-matchday-context";
 import type { PublicMatchdayContext } from "./public-matchday";
+import { readPublicMatchChronicleLinks } from "./public-match-chronicles";
 import { buildPublicMatchdayLegNavigation } from "./public-matchday-leg-navigation";
 import { readArticleMatchdayContext } from "./__fixtures__/public-article-matchday-context/legacy-reader";
 import { articleContextFixture, fixtureArticle, withArticleContextTransport } from "./__fixtures__/public-article-matchday-context/transport";
@@ -264,4 +265,20 @@ test("B1 release diff preserves article markup/CSS, global helpers and every oth
   const legacy = source("lib/__fixtures__/public-article-matchday-context/legacy-reader.ts");
   assert.equal(legacy.slice(legacy.indexOf("async function readArticleMatchdayContext")).trim(),
     old.slice(old.indexOf("async function readArticleMatchdayContext"), old.indexOf("export default async function")).trim());
+});
+
+test("a crónica de um jogo de outra jornada é reconhecida na mesma leitura dos jogos da página", async () => {
+  const local = { match_id: "jogo-local", article: { slug: "cronica-local" } };
+  const other = { match_id: "jogo-anterior", article: { slug: "cronica-em-atraso" } };
+  await withArticleContextTransport({}, async (calls) => {
+    const matches = [{ id: local.match_id }];
+    const ordinary = await readPublicMatchChronicleLinks(matches);
+    const article = await readPublicMatchChronicleLinks(matches, "artigo-atual");
+    assert.deepEqual(ordinary, { "jogo-local": "/noticias/cronica-local" });
+    assert.deepEqual(article, { ...ordinary, "jogo-anterior": "/noticias/cronica-em-atraso" });
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].query.get("match_id"), "in.(jogo-local)");
+    assert.equal(calls[1].query.get("or"), "(match_id.in.(jogo-local),article_id.eq.artigo-atual)");
+    assert.equal(calls[1].query.get("article.status"), "eq.published");
+  }, async ({ query }) => Response.json(query.has("or") ? [local, other] : [local]));
 });
