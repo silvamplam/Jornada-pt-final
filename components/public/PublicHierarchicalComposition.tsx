@@ -163,7 +163,7 @@ const hierarchicalCompositionStyles = `
   .public-hierarchical-composition {
     border: 0 !important;
     border-radius: 0 !important;
-    background: #ffffff !important;
+    background: var(--hierarchical-composition-paper, #ffffff) !important;
     box-shadow: none !important;
   }
 
@@ -186,7 +186,7 @@ const hierarchicalCompositionStyles = `
     min-width: 0;
     box-sizing: border-box;
     margin-inline: auto;
-    background: #ffffff;
+    background: var(--hierarchical-composition-paper, #ffffff);
     color: #10151b;
   }
 

@@ -95,6 +95,11 @@ main.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clea
   border-bottom-color: var(--edition-rule);
 }
 
+/* Let a nested story grid show the paper of its own editorial section. */
+.edition [data-public-editorial-section-frame="zone"] :global(.public-hierarchical-live-layouts) {
+  --hierarchical-composition-paper: transparent;
+}
+
 /* Only news sections participate in the alternating washes. */
 .edition [data-public-editorial-section-frame="zone"]::after {
   inset-block-start: calc(var(--public-editorial-section-entry) - 16px);
