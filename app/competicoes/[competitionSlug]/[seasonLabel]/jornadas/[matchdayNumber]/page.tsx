@@ -4132,13 +4132,14 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
     || editorialVisibility.showSideBlock
     || (editorialVisibility.showLatestZone && latestNewsItems.length > 0);
   const hasPublicEdition = isManagedByEditorialDesk || hasAvailablePublishedReferenceComposition || openingHasNews;
+  const editionClass = hasAvailablePublishedReferenceComposition ? editionStyles.historical : editionStyles.edition;
   const historicalLegacyBlockOrder = context.referenceComposition?.hierarchical_block_order == null
     ? null
     : normalizeHistoricalCompositionBlockOrder(context.referenceComposition.hierarchical_block_order);
 
   return (
     <main
-      className={hasPublicEdition ? `public-matchday-shell ${editionStyles.edition}` : "public-matchday-shell"}
+      className={hasPublicEdition ? `public-matchday-shell ${editionClass}` : "public-matchday-shell"}
       data-live-edition={isManagedByEditorialDesk || undefined}
       data-public-editorial-authority={publicEditorialAuthority}
     >
