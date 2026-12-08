@@ -299,6 +299,10 @@ test("a barra partilhada permanece nos contextos validos e o separador Jogos man
     assert.match(route, /chronicleLinks=\{chronicleLinks\}/);
     assert.match(route, /summary: matchSummaries\.get\(match\.id\)/);
   }
+  assert.match(homeSource, /public-home-match-strip-static \$\{editionStyles\.matchStrip\}/);
+  for (const articlePage of [newsSource, editorialSource]) {
+    assert.match(articlePage, /className=\{`public-league-match-strip-scroll \$\{editionStyles\.articleStrip\}`\}/);
+  }
   assert.match(competitionSource, /<PublicMatchStrip[\s\S]*?variant="clean"/);
   assert.doesNotMatch(competitionSource, /<PublicMatchStrip[\s\S]*?competitionSlug=/);
   assert.doesNotMatch(competitionSource, /className="public-home-match-strip-static"/);

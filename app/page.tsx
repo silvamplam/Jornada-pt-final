@@ -7,6 +7,7 @@ import PublicHorizontalNewsStrip from "@/components/public/PublicHorizontalNewsS
 import { readMatchSummariesForDays } from "@/lib/public-match-strip-summaries.server";
 import { readPublicMatchChronicleLinks } from "@/lib/public-match-chronicles";
 import PublicMatchStrip, { type PublicMatchStripMatch } from "@/components/public/PublicMatchStrip";
+import editionStyles from "@/components/public/PublicMatchdayEdition.module.css";
 import { publicEditorialStyles } from "@/components/public/publicEditorialStyles";
 import { buildEditorialHorizontalNewsItems } from "@/lib/editorial-horizontal-news";
 import { readPublicCompetitionMenu } from "@/lib/public-competition-menu";
@@ -570,7 +571,7 @@ export default async function HomePage() {
         <div aria-hidden="true" className="public-home-games-transition-bar" />
       </div>
 
-      <div className="public-home-match-strip-static">
+      <div className={`public-home-match-strip-static ${editionStyles.matchStrip}`}>
         <PublicMatchStrip
           carouselLayout="fluid-peek"
           chronicleLinks={chronicleLinks}

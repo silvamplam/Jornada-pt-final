@@ -1,5 +1,5 @@
 import PublicMatchdayHeader from "@/components/public/PublicMatchdayHeader";
-import matchdayStyles from "../page.module.css";
+import editionStyles from "@/components/public/PublicMatchdayEdition.module.css";
 import { notFound } from "next/navigation";
 
 import { readMatchSummariesForDays } from "@/lib/public-match-strip-summaries.server";
@@ -288,7 +288,7 @@ export default async function EditorialDaJornadaPage({
         competitions={publicCompetitionMenuBase}
         classificationHref={classificationHref}
       />
-      <div className={`public-league-match-strip-scroll ${matchdayStyles.matchStrip}`}>
+      <div className={`public-league-match-strip-scroll ${editionStyles.articleStrip}`}>
         <PublicMatchStrip
           carouselLayout="fluid-peek"
           chronicleLinks={chronicleLinks}

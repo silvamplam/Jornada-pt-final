@@ -549,7 +549,7 @@ test("layout aprovado não depende de query parameter e a notícia sem jornada n
   }
   assert.match(
     homeSource,
-    /<PublicMatchStrip[\s\S]*?matches=\{featuredMatches\.slice\(0, 8\)\}/,
+    /<PublicMatchStrip[\s\S]*?matches=\{featuredMatches\.map\(/,
   );
   assert.match(matchdaySource, /<PublicMatchStrip[\s\S]*?matches=\{context\.matchesForMatchday\.map/);
   assert.doesNotMatch(matchdaySource, /showActiveCompetitionLogo=\{false\}/);

@@ -566,8 +566,6 @@ export default async function NewsArticlePage({ params }: PageProps) {
     readPublicMatchChronicleLinks(articleMatches, article.id),
     readMatchSummariesForDays(articleMatches.length && articleContext ? [articleContext.matchday.id] : []),
   ]);
-  const isMatchChronicle = Object.values(chronicleLinks).includes(`/noticias/${encodeURIComponent(article.slug)}`)
-    || /^cr[óo]nica\b/i.test(label ?? "");
 
   return (
     <div className="news-article-shell">
@@ -679,7 +677,7 @@ export default async function NewsArticlePage({ params }: PageProps) {
       />
       {articleMatches.length > 0 ? (
         <section
-          className={isMatchChronicle ? `public-league-match-strip-scroll ${editionStyles.chronicleStrip}` : "public-league-match-strip-scroll"}
+          className={`public-league-match-strip-scroll ${editionStyles.articleStrip}`}
           aria-label="Jogos da jornada associados a esta notícia"
         >
           <PublicMatchStrip

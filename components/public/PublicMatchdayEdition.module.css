@@ -51,11 +51,15 @@
   }
 }
 
+.edition,
+.matchStrip {
+  --edition-bleed: 16px;
+  --edition-opening-gap: 12px;
+}
+
 .edition {
   --edition-ink: #123457;
   --edition-rule: #b6c3ce;
-  --edition-bleed: 16px;
-  --edition-opening-gap: 12px;
   --edition-opening-paper: linear-gradient(110deg, #f5f1e9, #fbfaf6 64%, #f7f4ed);
 }
 
@@ -66,20 +70,20 @@
     > :global(.composition-interpretive-preview) > :global(.composition-interpretive-opening):first-child
 )
   :global(.public-matchday-scoreboard-panel),
-.chronicleStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) {
+.articleStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) {
   --edition-strip-paper-end: calc(-1px - var(--edition-opening-gap));
   border-bottom-color: transparent;
 }
 
 /* The strip uses the same warm paper as the opening, one shade deeper. */
-.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) {
+.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) {
   position: relative;
   isolation: isolate;
   background-color: #ede8de;
   background-clip: padding-box;
 }
 
-.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"])::before {
+.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"])::before {
   content: "";
   position: absolute;
   inset: 0 calc(-1 * var(--edition-bleed)) var(--edition-strip-paper-end, 0px);
@@ -90,32 +94,32 @@
   pointer-events: none;
 }
 
-.edition :global(.public-matchday-scoreboard-panel) [data-public-match-carousel][data-carousel-layout="fluid-peek"] > button:hover:not(:disabled) {
+.matchStrip :global(.public-matchday-scoreboard-panel) [data-public-match-carousel][data-carousel-layout="fluid-peek"] > button:hover:not(:disabled) {
   background-color: #e2dbce;
 }
 
 /* Give the status, both teams and the footer an equal share of the existing height. */
-.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip) > article[data-public-match-card] {
+.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip) > article[data-public-match-card] {
   grid-template-rows: repeat(4, minmax(0, 1fr));
   padding-block: 0;
   border-inline-end-color: #d3ccbf;
   background-color: transparent;
 }
 
-.edition [data-public-match-card][data-visual-variant="clean"] :is(:global(.public-matchday-mini-team), [data-public-team-badge]) {
+.matchStrip [data-public-match-card][data-visual-variant="clean"] :is(:global(.public-matchday-mini-team), [data-public-team-badge]) {
   max-height: 22px;
 }
 
-.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) [data-public-match-team-names] > span,
-.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) [data-public-match-team-score] {
+.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) [data-public-match-team-names] > span,
+.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) [data-public-match-team-score] {
   line-height: 20px;
 }
 
-.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) [data-public-match-team-score] {
+.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) [data-public-match-team-score] {
   justify-self: center;
 }
 
-.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) article[data-public-match-card] > :is([data-public-match-schedule], [data-public-match-broadcast]) {
+.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) article[data-public-match-card] > :is([data-public-match-schedule], [data-public-match-broadcast]) {
   color: #536171;
 }
 
@@ -415,28 +419,29 @@ main.historical :is(
   }
 }
 
-.chronicleStrip {
-  composes: edition matchStrip;
+.articleStrip {
+  composes: matchStrip;
 }
 
 /* Reserve the same space that the matchday opening leaves below the 99px strip. */
-.chronicleStrip:global(.public-league-match-strip-scroll) {
+.articleStrip:global(.public-league-match-strip-scroll) {
   margin-bottom: var(--edition-opening-gap);
 }
 
-.chronicleStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"])::before {
+.articleStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"])::before {
   box-shadow: 0 1px #cbd5e2;
 }
 
-/* Matchday gutters are 24px, then 16px. Article gutters are 14px below 900px. */
+/* Use matchday gutters inside both the news and the standalone editorial templates. */
 @media (max-width: 900px) {
-  .chronicleStrip:global(.public-league-match-strip-scroll) {
-    width: calc(100% - 20px);
+  .articleStrip:global(.public-league-match-strip-scroll) {
+    --article-strip-gutter: 24px;
+    width: calc(100% - 2 * (var(--article-strip-gutter) - var(--public-top-gutter)));
   }
 }
 
 @media (max-width: 760px) {
-  .chronicleStrip:global(.public-league-match-strip-scroll) {
-    width: calc(100% - 4px);
+  .articleStrip:global(.public-league-match-strip-scroll) {
+    --article-strip-gutter: 16px;
   }
 }

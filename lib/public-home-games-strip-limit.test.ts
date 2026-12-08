@@ -7,7 +7,8 @@ test("a Home limita a seleção a oito jogos e permite navegar quando não cabem
   const styles = readFileSync("components/public/publicEditorialStyles.ts", "utf8");
   const stripStyles = readFileSync("components/public/PublicMatchStrip.module.css", "utf8");
 
-  assert.match(page, /matches=\{featuredMatches\.slice\(0, 8\)\}/);
+  assert.match(page, /const featuredMatches = \(await readHomeFeaturedMatches\(\)\)\.slice\(0, 8\)/);
+  assert.match(page, /matches=\{featuredMatches\.map\(/);
   assert.match(page, /<PublicMatchStrip[\s\S]*?carouselLayout="fluid-peek"/);
   assert.match(stripStyles, /\.carouselViewport\s*\{[^}]*overflow-x:\s*auto/);
   assert.doesNotMatch(styles, /--match-carousel-arrow-zone-width:\s*0px\s*!important/);
