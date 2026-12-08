@@ -1,3 +1,56 @@
+/* Keep the existing 147px card width and scroll step in sync. */
+.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) {
+  padding: 6px 0 4px;
+  border-bottom-color: #cbd5e2;
+}
+
+.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip [data-public-match-card]) {
+  border-inline-end-color: #e0e6ee;
+}
+
+.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip [data-public-match-team-names] > span) {
+  color: #162a45;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip [data-public-match-schedule]) {
+  color: #5a6c82;
+  font-size: 11px;
+  letter-spacing: 0.015em;
+}
+
+.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip [data-public-match-team-score]) {
+  color: #102c53;
+  font-size: 17px;
+}
+
+.matchStrip :global([data-public-match-carousel])::before,
+.matchStrip :global([data-public-match-carousel])::after {
+  content: none;
+}
+
+.matchStrip :global([data-public-match-carousel][data-carousel-layout="fluid-peek"] > button) {
+  display: grid;
+  color: #0a2b63;
+}
+
+.matchStrip :global([data-public-match-carousel][data-carousel-layout="fluid-peek"] > button:hover:not(:disabled)) {
+  background: #eef3f9;
+  color: #0a2b63;
+}
+
+.matchStrip :global([data-public-match-carousel][data-carousel-layout="fluid-peek"] > button:focus-visible) {
+  outline-color: #0a2b63;
+}
+
+@media (max-width: 760px) {
+  .matchStrip :global([data-public-match-carousel][data-carousel-layout="fluid-peek"] [data-public-match-carousel-viewport]) {
+    width: calc(100% - (2 * var(--match-carousel-arrow-zone-width)));
+    max-width: calc(100% - (2 * var(--match-carousel-arrow-zone-width)));
+  }
+}
+
 .edition {
   --edition-ink: #123457;
   --edition-rule: #b6c3ce;
@@ -5,7 +58,11 @@
 }
 
 /* Paint through the strip's 1px border and the opening's 12px margin up to its rule. */
-.edition :global(.public-league-match-strip-scroll):has(+ section [data-live-opening])
+.edition :global(.public-league-match-strip-scroll):has(
+  + section [data-live-opening],
+  + :global(.public-matchday-hierarchical-region) > [data-public-hierarchical-layout="interpretive"]:first-child
+    > :global(.composition-interpretive-preview) > :global(.composition-interpretive-opening):first-child
+)
   :global(.public-matchday-scoreboard-panel) {
   --edition-strip-paper-end: -13px;
   border-bottom-color: transparent;
@@ -30,12 +87,12 @@
   pointer-events: none;
 }
 
-.edition :global(.public-league-match-strip-scroll) [data-public-match-carousel][data-carousel-layout="fluid-peek"] > button:hover:not(:disabled) {
+.edition :global(.public-matchday-scoreboard-panel) [data-public-match-carousel][data-carousel-layout="fluid-peek"] > button:hover:not(:disabled) {
   background-color: #e2dbce;
 }
 
 /* Give the status, both teams and the footer an equal share of the existing height. */
-main.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip) > [data-public-match-card] {
+.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip) > article[data-public-match-card] {
   grid-template-rows: repeat(4, minmax(0, 1fr));
   padding-block: 0;
   border-inline-end-color: #d3ccbf;
@@ -55,18 +112,20 @@ main.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clea
   justify-self: center;
 }
 
-main.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) [data-public-match-card] > :is([data-public-match-schedule], [data-public-match-broadcast]) {
+.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) article[data-public-match-card] > :is([data-public-match-schedule], [data-public-match-broadcast]) {
   color: #536171;
 }
 
 /* Extend the paper into the gutters without moving the editorial columns. */
 .edition :global(.public-matchday-cover):has(> [data-live-opening]),
+.edition :global(.composition-interpretive-opening),
 .edition [data-public-editorial-section-frame="zone"] {
   position: relative;
   isolation: isolate;
 }
 
 .edition :global(.public-matchday-cover):has(> [data-live-opening])::before,
+.edition :global(.composition-interpretive-opening)::after,
 .edition [data-public-editorial-section-frame="zone"]::after {
   content: "";
   position: absolute;
@@ -75,7 +134,8 @@ main.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clea
   pointer-events: none;
 }
 
-.edition :global(.public-matchday-cover):has(> [data-live-opening])::before {
+.edition :global(.public-matchday-cover):has(> [data-live-opening])::before,
+.edition :global(.composition-interpretive-opening)::after {
   border-top: 1px solid #cbd5e2;
   background: linear-gradient(110deg, #f5f1e9, #fbfaf6 64%, #f7f4ed);
 }
@@ -126,4 +186,35 @@ main.edition :global(.public-matchday-scoreboard-panel[data-visual-variant="clea
 
 .edition [data-public-latest-news] > h3 {
   color: var(--edition-ink);
+}
+
+.edition :global(.composition-interpretive-editorial) {
+  border-color: var(--edition-rule);
+}
+
+.edition :global(.composition-interpretive-editorial-kicker) {
+  color: var(--edition-ink);
+}
+
+/* Preserve the white advertising space within the archive opening. */
+.edition :global(.composition-interpretive-opening) :is(
+  :global(.public-horizontal-advertisement),
+  :global(.composition-interpretive-editorial-ad-slot)
+) {
+  background-color: #fff;
+}
+
+.chronicleStrip {
+  composes: edition matchStrip;
+}
+
+/* Articles have their own spacing above the title. Keep the existing 88px cells. */
+.chronicleStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) {
+  padding-block: 0;
+}
+
+@media (max-width: 900px) {
+  .chronicleStrip {
+    --edition-bleed: 14px;
+  }
 }
