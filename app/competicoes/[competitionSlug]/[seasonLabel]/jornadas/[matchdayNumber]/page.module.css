@@ -267,50 +267,8 @@
   outline-offset: -3px;
 }
 
-/* Keep the existing 147px card width and scroll step in sync. */
-.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) {
-  padding: 6px 0 4px;
-  border-bottom-color: #cbd5e2;
-}
-
-.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip [data-public-match-card]) {
-  border-inline-end-color: #e0e6ee;
-}
-
-.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip [data-public-match-team-names] > span) {
-  color: #162a45;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip [data-public-match-schedule]) {
-  color: #5a6c82;
-  font-size: 11px;
-  letter-spacing: 0.015em;
-}
-
-.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip [data-public-match-team-score]) {
-  color: #102c53;
-  font-size: 17px;
-}
-
-.matchStrip :global([data-public-match-carousel])::before,
-.matchStrip :global([data-public-match-carousel])::after {
-  content: none;
-}
-
-.matchStrip :global([data-public-match-carousel][data-carousel-layout="fluid-peek"] > button) {
-  display: grid;
-  color: #0a2b63;
-}
-
-.matchStrip :global([data-public-match-carousel][data-carousel-layout="fluid-peek"] > button:hover:not(:disabled)) {
-  background: #eef3f9;
-  color: #0a2b63;
-}
-
-.matchStrip :global([data-public-match-carousel][data-carousel-layout="fluid-peek"] > button:focus-visible) {
-  outline-color: #0a2b63;
+.matchStrip {
+  composes: matchStrip from "../../../../../../components/public/PublicMatchdayEdition.module.css";
 }
 
 @media (max-width: 1100px) {
@@ -437,10 +395,5 @@
   .topStack :global(.public-matchday-leg-nav a) {
     min-width: 82px;
     padding-inline: 8px;
-  }
-
-  .matchStrip :global([data-public-match-carousel][data-carousel-layout="fluid-peek"] [data-public-match-carousel-viewport]) {
-    width: calc(100% - (2 * var(--match-carousel-arrow-zone-width)));
-    max-width: calc(100% - (2 * var(--match-carousel-arrow-zone-width)));
   }
 }
