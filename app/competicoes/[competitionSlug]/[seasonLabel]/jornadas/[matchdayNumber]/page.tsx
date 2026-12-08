@@ -66,6 +66,7 @@ import PublicThematicZoneLayout from "@/components/public/PublicThematicZoneLayo
 import { redirect } from "next/navigation";
 import type { CSSProperties } from "react";
 import styles from "./page.module.css";
+import liveEdition from "./liveEdition.module.css";
 
 export const dynamic = "force-dynamic";
 
@@ -4135,7 +4136,10 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
     : normalizeHistoricalCompositionBlockOrder(context.referenceComposition.hierarchical_block_order);
 
   return (
-    <main className="public-matchday-shell" data-public-editorial-authority={publicEditorialAuthority}>
+    <main
+      className={isManagedByEditorialDesk ? `public-matchday-shell ${liveEdition.edition}` : "public-matchday-shell"}
+      data-public-editorial-authority={publicEditorialAuthority}
+    >
       <style>{publicMatchdayStyles}</style>
       {showLogoDiagnostic ? <LogoDiagnosticPanel context={context} /> : null}
       <PublicMatchdayHeader context={context} competitions={publicCompetitionMenuBase} />
