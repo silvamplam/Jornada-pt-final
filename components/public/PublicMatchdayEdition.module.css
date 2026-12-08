@@ -204,9 +204,155 @@
   color: var(--edition-ink);
 }
 
-/* Move 18px of the 34px gap below the lead above it, matching the live opening. */
-.edition :global(.composition-interpretive-opening:first-child .composition-interpretive-dominant) {
-  margin-block: 18px -18px;
+.historical {
+  composes: edition;
+  --historical-story-gap: clamp(24px, 2.4vw, 32px);
+  --historical-image-gap: 12px;
+}
+
+.historical [data-public-editorial-section-frame="zone"] {
+  --public-editorial-section-transition: clamp(36px, 4vw, 52px);
+  --public-editorial-section-entry: clamp(24px, 3vw, 40px);
+  --public-editorial-section-rule-content-gap: clamp(24px, 2.4vw, 30px);
+}
+
+/* The news column already has 34px between rows. Give the lead 40px
+   before the three supporting stories without changing the banner's gap. */
+.historical :global(.composition-interpretive-dominant) {
+  gap: 28px var(--historical-story-gap);
+  margin-block-end: 6px;
+}
+
+.historical :global(.composition-interpretive-opening:first-child .composition-interpretive-dominant) {
+  margin-block-start: 18px;
+}
+
+.historical :global(.composition-interpretive-chronicles) {
+  gap: 32px 28px;
+}
+
+/* Secondary cards with block text use margins; grid-based copy uses row-gap. */
+.historical :is(
+  :global(.composition-interpretive-chronicle),
+  :global(.composition-interpretive-analysis-side-item),
+  :global(.composition-interpretive-other-featured)
+) :global(.composition-interpretive-copy) > * + * {
+  margin-block-start: 6px;
+}
+
+main.historical :is(
+  :global(.composition-interpretive-copy),
+  :global(.public-four-news-copy),
+  :global(.public-beyond-matchday-copy)
+) {
+  row-gap: 8px;
+}
+
+.historical :global(.composition-interpretive-dominant .composition-interpretive-copy) {
+  row-gap: 14px;
+}
+
+main.historical :is(
+  :global(.composition-interpretive-chronicle),
+  :global(.composition-interpretive-analysis-main),
+  :global(.composition-interpretive-analysis-side-item),
+  :global(.composition-interpretive-other-featured),
+  :global(.public-four-news-card)
+) {
+  row-gap: var(--historical-image-gap);
+}
+
+.historical :is(:global(.composition-interpretive-analysis-center), :global(.composition-interpretive-analysis-side)) {
+  row-gap: 24px;
+}
+
+.historical :global(.composition-interpretive-other-left) {
+  row-gap: 32px;
+}
+
+.historical :is(:global(.composition-interpretive-analysis-medium), :global(.composition-interpretive-other-second-featured)) {
+  column-gap: 18px;
+}
+
+.historical :global(.composition-interpretive-other-compact) {
+  gap: 10px 18px;
+}
+
+.historical :global(.composition-interpretive-other-compact:not(:first-child)) {
+  padding-block-start: 18px;
+}
+
+.historical :global(.composition-interpretive-other-compact:not(:last-child)) {
+  padding-block-end: 18px;
+}
+
+.historical :is(:global(.public-four-news-grid), :global(.public-beyond-matchday-secondary-grid)) {
+  gap: var(--historical-story-gap) 24px;
+}
+
+.historical :global(.public-beyond-matchday-lead .public-beyond-matchday-copy) {
+  padding-block-start: var(--historical-image-gap);
+}
+
+@media (min-width: 621px) {
+  .historical :global(.public-beyond-matchday-secondary-card .public-beyond-matchday-copy) {
+    padding-block-start: var(--historical-image-gap);
+  }
+}
+
+/* The tiered layout already has spacious rows. Keep its image and track sizes. */
+.historical :global(.public-six-news-tiered-copy) {
+  row-gap: 10px;
+}
+
+.historical :global(.public-six-news-tiered-row + .public-six-news-tiered-row) {
+  margin-block-start: 28px;
+}
+
+.historical :global(.public-five-news-column-stories) {
+  row-gap: 16px;
+}
+
+.historical :global(.public-five-news-column-stories article + article) {
+  padding-block-start: 12px;
+}
+
+.historical :global(.public-horizontal-news-stack) {
+  row-gap: 24px;
+}
+
+.historical :global(.public-horizontal-news-card) {
+  row-gap: 10px;
+}
+
+@media (max-width: 980px) {
+  .historical :is(
+    :global(.composition-interpretive-opening),
+    :global(.composition-interpretive-analysis-grid),
+    :global(.composition-interpretive-other-games-layout),
+    :global(.public-beyond-matchday-grid)
+  ) {
+    row-gap: 32px;
+  }
+}
+
+@media (max-width: 720px) {
+  .historical {
+    --historical-image-gap: 14px;
+    --historical-story-gap: 32px;
+  }
+
+  .historical :global(.composition-interpretive-dominant) {
+    margin-block-end: 14px;
+  }
+
+  .historical :global(.composition-interpretive-dominant .composition-interpretive-copy) {
+    row-gap: 16px;
+  }
+
+  .historical :global(.composition-interpretive-chronicles) {
+    row-gap: 48px;
+  }
 }
 
 .edition :global(.composition-interpretive-editorial) {
