@@ -499,7 +499,11 @@ test("noticias contextuais reutilizam o mesmo contrato central de navegacao", as
   );
   assert.match(
     newsSource,
-    /<section className="public-league-match-strip-scroll"[\s\S]*?<PublicMatchStrip[\s\S]*?carouselLayout="fluid-peek"[\s\S]*?variant="clean"/
+    /className=\{isMatchChronicle \? `public-league-match-strip-scroll \$\{editionStyles\.chronicleStrip\}` : "public-league-match-strip-scroll"\}/
+  );
+  assert.match(
+    newsSource,
+    /articleMatches\.length > 0 \? \([\s\S]*?aria-label="Jogos da jornada associados a esta notícia"[\s\S]*?<PublicMatchStrip[\s\S]*?carouselLayout="fluid-peek"[\s\S]*?variant="clean"/
   );
   assert.doesNotMatch(
     newsSource,
