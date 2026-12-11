@@ -119,3 +119,15 @@
   object-fit: contain;
   object-position: left center;
 }
+
+/* Sport TV occupies the first 61.56px of a 64px slot. Keep its right edge
+   fixed as the other channels scale to their own widths in the match strip. */
+:global([data-public-match-broadcast]) .compact:not([data-public-match-channel-family="sport-tv"]) .channel > span {
+  margin-inline-end: calc(64px - 61.56px);
+  justify-content: flex-end;
+  transform-origin: right center;
+}
+
+:global([data-public-match-broadcast]) .compact:not([data-public-match-channel-family="sport-tv"]) .channel img {
+  object-position: right center;
+}

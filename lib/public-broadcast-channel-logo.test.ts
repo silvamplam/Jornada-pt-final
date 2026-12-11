@@ -592,7 +592,7 @@ test("a faixa partilhada mantém o canal no rodapé sem redimensionamento local 
   assert.doesNotMatch(cleanStyles, /\.broadcast[^}]*img\s*\{/);
 });
 
-test("a faixa compacta alinha Sport TV, BTV e TVI a esquerda", async () => {
+test("a barra de jogos alinha a TVI e a BTV pela direita da Sport TV sem alterar as escalas", async () => {
   const [componentSource, metaStyles, helperSource] = await Promise.all([
     readFile(matchMetaComponentUrl, "utf8"),
     readFile(matchMetaStylesUrl, "utf8"),
@@ -602,6 +602,17 @@ test("a faixa compacta alinha Sport TV, BTV e TVI a esquerda", async () => {
   assert.match(componentSource, /data-public-match-channel-family=\{isSportTvChannel \? "sport-tv" : undefined\}/);
   assert.match(metaStyles, /\.compact\s*\{[\s\S]*?text-align:\s*left/);
   assert.match(metaStyles, /\.compact \.channel > span\s*\{[\s\S]*?justify-content:\s*flex-start[\s\S]*?transform-origin:\s*left center/);
+  const selector = ':global([data-public-match-broadcast]) .compact:not([data-public-match-channel-family="sport-tv"]) .channel';
+  const logoRule = metaStyles.split(selector + " > span {")[1]?.split("}")[0] ?? "";
+  const imageRule = metaStyles.split(selector + " img {")[1]?.split("}")[0] ?? "";
+  assert.match(logoRule, /justify-content:\s*flex-end;/);
+  assert.match(logoRule, /transform-origin:\s*right center;/);
+  assert.match(imageRule, /object-position:\s*right center;/);
+  assert.doesNotMatch(logoRule + imageRule, /\b(?:width|height|transform|scale):/);
+  const sport = resolveBroadcastChannelLogoPresentation("Sport TV 1", "https://cdn.example.test/sport-tv-1.svg");
+  assert.ok(sport.kind === "image");
+  const referenceWidth = Number((54 * sport.opticalScale).toFixed(2));
+  assert.ok(logoRule.includes('margin-inline-end: calc(' + sport.slotMinWidth + 'px - ' + referenceWidth + 'px);'));
   for (const name of ["Sport TV 1", "Sport TV 2", "Sport TV 3", "Sport TV 4", "Sport TV 5", "Sport TV 6", "Sport TV 7", "Sport TV+"]) {
     assert.equal(isSportTvBroadcastChannel(name), true);
   }
