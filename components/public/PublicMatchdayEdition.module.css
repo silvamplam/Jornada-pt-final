@@ -117,7 +117,7 @@
   background-color: #e2dbce;
 }
 
-/* Keep the original card grid and place the TV and links on one footer baseline. */
+/* Keep the existing action positions independent of the TV alignment. */
 .matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip) > article[data-public-match-card] {
   --edition-strip-detail-axis: calc(var(--edition-strip-inner-rule) + 15px - var(--edition-strip-top));
   --match-card-action-end: calc(var(--match-card-height) - var(--edition-strip-detail-axis) - 8px);
@@ -132,7 +132,9 @@
   position: absolute;
   grid-area: auto;
   inset-inline: var(--match-card-inline-padding);
-  inset-block-start: calc(var(--edition-strip-detail-axis) - 9px);
+  /* Centre the 18px channel box between the two horizontal rules. */
+  --match-card-detail-offset-y: 0px;
+  inset-block-start: calc((var(--edition-strip-inner-rule) + var(--edition-strip-height) - 2px) / 2 - var(--edition-strip-top) - 9px);
   width: auto;
 }
 
@@ -140,29 +142,20 @@
   padding-block-end: calc(var(--edition-strip-height) - var(--edition-strip-top) - var(--match-card-height));
 }
 
-/* Each game owns two aligned strokes, with clear paper on both sides of each rule. */
-.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip) > article[data-public-match-card]::before,
-.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip) > article[data-public-match-card]::after {
+/* Start below the schedule and continue through the TV row. */
+.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip) > article[data-public-match-card]::before {
   content: "";
   display: block;
   position: absolute;
   inset: auto;
+  inset-block-start: 22px;
+  height: calc(var(--edition-strip-height) - var(--edition-strip-top) - 22px - 12.8px);
   inset-inline-end: 0;
   width: 0;
   border-inline-start: 1px solid var(--edition-strip-divider);
   background: none;
   clip-path: none;
   pointer-events: none;
-}
-
-.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip) > article[data-public-match-card]::before {
-  inset-block-start: 3.6px;
-  height: 65.6px;
-}
-
-.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip) > article[data-public-match-card]::after {
-  inset-block-start: calc(var(--edition-strip-inner-rule) + 7px - var(--edition-strip-top));
-  height: 22.4px;
 }
 
 .matchStrip [data-public-match-card][data-visual-variant="clean"] :is(:global(.public-matchday-mini-team), [data-public-team-badge]) {
