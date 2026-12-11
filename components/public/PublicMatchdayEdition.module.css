@@ -141,10 +141,25 @@
   pointer-events: none;
 }
 
+/* Only the opening directly after the games strip gets the extra space. */
+.edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening]),
+.historical :global(.public-league-match-strip-scroll) + :global(.public-matchday-hierarchical-region)
+  > [data-public-hierarchical-layout="interpretive"]:first-child
+  > :global(.composition-interpretive-preview) > :global(.composition-interpretive-opening):first-child {
+  --edition-opening-rule-width: 1px;
+  --edition-opening-rule: var(--edition-opening-rule-width) solid #fff;
+  --edition-opening-extra: 13px;
+}
+
 .edition :global(.public-matchday-cover):has(> [data-live-opening])::before,
 .edition :global(.composition-interpretive-opening)::after {
-  border-top: 1px solid #cbd5e2;
+  border-top: var(--edition-opening-rule, 1px solid #cbd5e2);
   background: var(--edition-opening-paper);
+}
+
+.edition :global(.public-matchday-cover) > [data-live-opening],
+.historical :global(.composition-interpretive-opening > .composition-interpretive-news) {
+  margin-block-start: var(--edition-opening-extra, 0px);
 }
 
 .edition [data-live-opening] :is(
@@ -391,6 +406,9 @@ main.historical :is(
 
   .historical :global(.composition-interpretive-editorial) {
     align-self: stretch;
+    /* Start the vertical divider below the white rule, keeping both columns level. */
+    margin-block-start: var(--edition-opening-rule-width, 0px);
+    padding-block-start: calc(var(--edition-opening-extra, 0px) - var(--edition-opening-rule-width, 0px));
   }
 
   /* Leave room for the creative even when the editorial is taller than the news. */
