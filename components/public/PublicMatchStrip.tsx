@@ -592,7 +592,7 @@ function CompactMatchCard({
           className={styles.chronicleAction}
           href={chronicleHref}
         >
-          Crónica
+          <span>Crónica</span>
         </a>
       ) : null}
     </article>
