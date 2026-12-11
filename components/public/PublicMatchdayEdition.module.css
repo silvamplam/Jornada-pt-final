@@ -117,9 +117,11 @@
   background-color: #e2dbce;
 }
 
-/* Keep the existing action positions independent of the TV alignment. */
+/* TV and both links share one centre between the horizontal rules. */
 .matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip) > article[data-public-match-card] {
-  --edition-strip-detail-axis: calc(var(--edition-strip-inner-rule) + 15px - var(--edition-strip-top));
+  --edition-strip-detail-axis: calc((var(--edition-strip-inner-rule) + var(--edition-strip-height) - 2px) / 2 - var(--edition-strip-top));
+  --match-card-detail-offset-y: 0px;
+  /* Half the 14px line height plus 1px of bottom padding. */
   --match-card-action-end: calc(var(--match-card-height) - var(--edition-strip-detail-axis) - 8px);
   grid-template-rows: repeat(4, minmax(0, 1fr));
   padding-block: 0;
@@ -132,9 +134,7 @@
   position: absolute;
   grid-area: auto;
   inset-inline: var(--match-card-inline-padding);
-  /* Centre the 18px channel box between the two horizontal rules. */
-  --match-card-detail-offset-y: 0px;
-  inset-block-start: calc((var(--edition-strip-inner-rule) + var(--edition-strip-height) - 2px) / 2 - var(--edition-strip-top) - 9px);
+  inset-block-start: calc(var(--edition-strip-detail-axis) - 9px);
   width: auto;
 }
 
