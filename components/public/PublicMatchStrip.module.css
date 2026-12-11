@@ -5,6 +5,7 @@
 }
 
 .panel {
+  --match-card-detail-offset-y: 2px;
   min-width: 0;
 }
 
@@ -957,6 +958,7 @@
 .carousel {
   position: relative;
   width: var(--match-carousel-shell-width);
+  height: var(--match-card-height);
   max-width: 100%;
   min-width: 0;
   margin-inline: auto;
@@ -989,6 +991,8 @@
   min-width: 0;
   margin-inline: auto;
   padding: 0;
+  /* Let the lowered underline paint into the strip's existing bottom padding. */
+  padding-block-end: var(--match-card-detail-offset-y);
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-inline: contain;
@@ -1094,6 +1098,14 @@
   display: inline-flex;
   align-items: center;
   gap: 3.5px;
+}
+
+/* Offset the artwork and labels inside their existing rows and click targets. */
+.card [data-public-team-badge],
+.card [data-public-match-meta] > :has([data-public-broadcast-logo-visual]),
+.card > :is(.summaryAction, .chronicleAction) > span {
+  position: relative;
+  top: var(--match-card-detail-offset-y);
 }
 
 .summaryLabel::before {
