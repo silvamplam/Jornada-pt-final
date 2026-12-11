@@ -1789,7 +1789,7 @@ const publicMatchdayStyles = `
 
   .public-table th,
   .public-table td {
-    padding: 10px 8px;
+    padding: 10px 4px;
     border-bottom: 1px solid #e6ebf1;
     text-align: right;
     vertical-align: middle;
@@ -1823,7 +1823,14 @@ const publicMatchdayStyles = `
 
   .public-table-club {
     min-width: 300px;
+  }
+
+  .public-table th.public-table-club {
     text-align: left;
+  }
+
+  .public-table th[colspan] {
+    text-align: center;
   }
 
   .public-club-cell {
@@ -1872,7 +1879,7 @@ const publicMatchdayStyles = `
   }
 
   .public-table-divider {
-    padding-left: 10px !important;
+    padding-left: 6px !important;
     border-left: 2px solid #91a0b2;
   }
 
@@ -2257,17 +2264,27 @@ const publicMatchdayStyles = `
     }
 
     .public-table {
-      min-width: 960px;
+      min-width: 900px;
       font-size: 12px;
     }
 
-    .public-table th,
-    .public-table td {
-      padding: 9px 6px;
+    .public-table-position {
+      width: 40px;
+      min-width: 40px;
     }
 
     .public-table-club {
-      min-width: 240px;
+      min-width: 0;
+    }
+
+    #classificacao .public-club-cell {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+    }
+
+    .public-club-form {
+      margin-left: 0;
     }
   }
 
@@ -2338,14 +2355,6 @@ const publicMatchdayStyles = `
 
     .public-table-wrap {
       padding: 14px;
-    }
-
-    .public-table {
-      min-width: 900px;
-    }
-
-    .public-table-club {
-      min-width: 210px;
     }
   }
   .public-matchday-cover[data-editorial-layout="feature-main"],
