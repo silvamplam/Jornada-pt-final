@@ -140,10 +140,16 @@
 
 .matchStrip [data-public-match-carousel] [data-public-match-carousel-viewport] {
   padding-block-end: calc(var(--edition-strip-height) - var(--edition-strip-top) - var(--match-card-height));
+  /* At a scroll stop the visible edge includes a 1px divider and a 1px transparent border. */
+  clip-path: inset(0 2px 0 0);
 }
 
-/* Start below the schedule and continue through the TV row. */
-.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip) > article[data-public-match-card]::before {
+.matchStrip [data-public-match-card] > button[aria-haspopup="dialog"]:focus-visible {
+  outline-offset: -4px;
+}
+
+/* A short list can end before the edge of the viewport. */
+.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip) > article[data-public-match-card]:not(:last-child)::before {
   content: "";
   display: block;
   position: absolute;
