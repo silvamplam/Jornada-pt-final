@@ -55,19 +55,6 @@
 .edition {
   --edition-ink: #123457;
   --edition-rule: #b6c3ce;
-  --edition-fade-height: min(38vw, calc(var(--edition-strip-height) + 378px));
-  --edition-fade-angle: 153deg;
-  --edition-fade-width: 109%;
-  --edition-live-fade: linear-gradient(
-    var(--edition-fade-angle),
-    #ede8de 0%,
-    #eee9df 15%,
-    #efeae0 22%,
-    rgb(239 234 224 / 74%) 26%,
-    rgb(239 234 224 / 29%) 32%,
-    rgb(239 234 224 / 7%) 36%,
-    rgb(239 234 224 / 0%) 39.5%
-  );
   --edition-opening-paper: linear-gradient(110deg, #f5f1e9, #fbfaf6 64%, #f7f4ed);
 }
 
@@ -231,45 +218,31 @@
   background: var(--edition-opening-paper);
 }
 
-/* Continue the strip's paper behind the live headline. Both backgrounds share
-   one gradient, with its second slice starting below the strip's bottom rule. */
-.edition :global(.public-league-match-strip-scroll):has(+ section [data-live-opening])
-  :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"])::before {
-  background-image: var(--edition-live-fade);
-  background-repeat: no-repeat;
-  background-size: var(--edition-fade-width) var(--edition-fade-height);
+/* Only soften the gap above the live lead. Keep one flat shade behind the copy
+   and let the existing paper show through towards the side column. */
+.edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover)
+  > [data-live-opening] :global(.public-cover-headline)::before {
+  --edition-live-fade: calc(18px + var(--edition-opening-extra, 0px));
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--edition-live-fade)) 0 0 calc(-1 * var(--edition-bleed));
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    #ede8de,
+    #f8f6f0 var(--edition-live-fade),
+    #f8f6f0 calc(100% - 16px),
+    rgb(248 246 240 / 0%)
+  );
+  mask-image: linear-gradient(to right, #000 54%, transparent);
 }
 
-.edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening])::before {
-  /* Soften the join above the lead photo, fading down before the side column. */
-  background-image:
-    var(--edition-live-fade),
-    radial-gradient(
-      ellipse 50% 190px at 22% 0,
-      #ede8de 0%,
-      rgb(237 232 222 / 98%) 36%,
-      rgb(237 232 222 / 88%) 62%,
-      rgb(237 232 222 / 60%) 78%,
-      rgb(237 232 222 / 0%) 100%
-    ),
-    var(--edition-opening-paper);
-  background-repeat: no-repeat;
-  background-size: var(--edition-fade-width) var(--edition-fade-height), 100% 100%, 100% 100%;
-  background-position: left calc(-1 * var(--edition-strip-height)), left top, left top;
-}
-
-/* Keep the fade to the left on narrower layouts. */
-@media (max-width: 760px) {
-  .edition {
-    --edition-fade-angle: 140.5deg;
-    --edition-fade-height: 62vw;
-  }
-}
-
-@media (max-width: 520px) {
-  .edition {
-    --edition-fade-angle: 127.25deg;
-    --edition-fade-height: 100vw;
+@media (max-width: 680px) {
+  .edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover)
+    > [data-live-opening] :global(.public-cover-headline)::before {
+    right: calc(-1 * var(--edition-bleed));
+    mask-image: none;
   }
 }
 
