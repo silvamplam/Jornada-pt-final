@@ -158,8 +158,10 @@
   display: block;
   position: absolute;
   inset: auto;
-  inset-block-start: 22px;
-  height: calc(var(--edition-strip-height) - var(--edition-strip-top) - 22px - 12.8px);
+  /* Equal space above and below each divider, measured from the strip edges. */
+  --edition-divider-gap: 12.8px;
+  inset-block-start: calc(var(--edition-divider-gap) - var(--edition-strip-top));
+  height: calc(var(--edition-strip-height) - 2 * var(--edition-divider-gap));
   inset-inline-end: 0;
   width: 0;
   border-inline-start: 1px solid var(--edition-strip-divider);
