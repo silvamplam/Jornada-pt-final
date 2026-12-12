@@ -241,10 +241,21 @@
 }
 
 .edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening])::before {
-  background-image: var(--edition-live-fade), var(--edition-opening-paper);
+  /* Soften the join above the lead photo, fading down before the side column. */
+  background-image:
+    var(--edition-live-fade),
+    radial-gradient(
+      ellipse 50% 190px at 22% 0,
+      #ede8de 0%,
+      rgb(237 232 222 / 98%) 36%,
+      rgb(237 232 222 / 88%) 62%,
+      rgb(237 232 222 / 60%) 78%,
+      rgb(237 232 222 / 0%) 100%
+    ),
+    var(--edition-opening-paper);
   background-repeat: no-repeat;
-  background-size: var(--edition-fade-width) var(--edition-fade-height), 100% 100%;
-  background-position: left calc(-1 * var(--edition-strip-height)), left top;
+  background-size: var(--edition-fade-width) var(--edition-fade-height), 100% 100%, 100% 100%;
+  background-position: left calc(-1 * var(--edition-strip-height)), left top, left top;
 }
 
 /* Keep the fade to the left on narrower layouts. */
