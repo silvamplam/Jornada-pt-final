@@ -4,16 +4,12 @@ import type { AdapterRegistry } from "@/lib/redacao-automatica/adapter-registry"
 import { createAvailableAdapterRegistry } from "@/lib/redacao-automatica/available-adapter-registry";
 import { collectSource } from "@/lib/redacao-automatica/collection-service";
 import { ingestHttpNewsroomCurrentFeedArticle } from "@/lib/redacao-automatica/http-newsroom-ingestion";
-import {
-  selectNewsroomCurrentFeedCandidates,
-  summarizeNewsroomCurrentFeedRun,
-} from "@/lib/redacao-automatica/newsroom-current-feed-internal";
+import { collectCurrentFeedReport } from "@/lib/redacao-automatica/newsroom-current-feed-internal";
+import { feedStatus, feedTotals, type FeedReport } from "@/lib/redacao-automatica/current-feed-report";
 import { createHttpPageLoader } from "@/lib/redacao-automatica/page-loaders/http-page-loader";
 import { registeredSourceConfigurationProvider } from "@/lib/redacao-automatica/source-configuration-provider";
 import { evaluateSourceExecution, listRegisteredSources } from "@/lib/redacao-automatica/source-registry";
 import type { SourceExecutionMode } from "@/lib/redacao-automatica/types";
-
-const INGESTION_CONCURRENCY = 4;
 
 export type NewsroomCurrentFeedRefreshStatus =
   | "updated"
@@ -23,6 +19,7 @@ export type NewsroomCurrentFeedRefreshStatus =
 export type NewsroomCurrentFeedRefreshResult =
   | Readonly<{
       ok: true;
+      report: FeedReport;
       value: Readonly<{
         status: NewsroomCurrentFeedRefreshStatus;
         sourceCount: number;
@@ -40,6 +37,7 @@ export type NewsroomCurrentFeedRefreshResult =
     }>
   | Readonly<{
       ok: false;
+      report: FeedReport;
       error: Readonly<{
         code: "source_unavailable" | "collection_unavailable";
       }>;
@@ -61,27 +59,6 @@ function availableAdapterRegistry(): AdapterRegistry {
   };
 }
 
-async function mapWithConcurrency<T, R>(
-  values: readonly T[],
-  concurrency: number,
-  worker: (value: T) => Promise<R>,
-): Promise<readonly R[]> {
-  const results: R[] = new Array(values.length);
-  let nextIndex = 0;
-
-  async function runWorker(): Promise<void> {
-    while (nextIndex < values.length) {
-      const index = nextIndex;
-      nextIndex += 1;
-      results[index] = await worker(values[index]);
-    }
-  }
-
-  const workerCount = Math.min(Math.max(1, concurrency), values.length);
-  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
-  return results;
-}
-
 export async function refreshNewsroomCurrentFeed(
   requestedSourceCode?: string | null,
   executionMode: SourceExecutionMode = "manual",
@@ -92,73 +69,51 @@ export async function refreshNewsroomCurrentFeed(
     && evaluateSourceExecution(source, executionMode).ok
   ));
 
-  if (sources.length === 0) {
-    return { ok: false, error: { code: "source_unavailable" } };
-  }
-
   const timestamp = new Date().toISOString();
   const adapterRegistry = availableAdapterRegistry();
   const pageLoader = createHttpPageLoader();
-  const collections = await Promise.all(sources.map(async (source) => ({
-    source,
-    result: await collectSource(
-      {
-        sourceCode: source.code,
+  const { report, successfulSourceCount, acceptedCount } = await collectCurrentFeedReport(
+    sources.map((source) => source.code),
+    {
+      now: Date.now,
+      collect: (sourceCode) => collectSource(
+        { sourceCode, detectedAt: timestamp, executionMode },
+        {
+          sourceProvider: registeredSourceConfigurationProvider,
+          adapterRegistry,
+          pageLoader,
+          now: () => new Date().toISOString(),
+        },
+      ),
+      ingest: (candidate) => ingestHttpNewsroomCurrentFeedArticle({
+        sourceCode: candidate.sourceCode,
+        articleUrl: candidate.articleUrl,
         detectedAt: timestamp,
+        extractedAt: timestamp,
         executionMode,
-      },
-      {
-        sourceProvider: registeredSourceConfigurationProvider,
-        adapterRegistry,
-        pageLoader,
-        now: () => new Date().toISOString(),
-      },
-    ),
-  })));
-  const successfulCollections = collections.flatMap(({ result }) => (
-    result.ok ? [result.value] : []
-  ));
-
-  if (successfulCollections.length === 0) {
-    return { ok: false, error: { code: "collection_unavailable" } };
-  }
-
-  const selection = selectNewsroomCurrentFeedCandidates(successfulCollections);
-  const ingestionResults = await mapWithConcurrency(
-    selection.candidates,
-    INGESTION_CONCURRENCY,
-    (candidate) => ingestHttpNewsroomCurrentFeedArticle({
-      sourceCode: candidate.sourceCode,
-      articleUrl: candidate.articleUrl,
-      detectedAt: timestamp,
-      extractedAt: timestamp,
-      executionMode,
-    }),
+      }),
+    },
   );
-  const runSummary = summarizeNewsroomCurrentFeedRun({
-    requestedSourceCount: sources.length,
-    successfulSourceCount: successfulCollections.length,
-    actions: ingestionResults.map((result) => (
-      result.ok ? result.value.article.action : null
-    )),
-  });
 
+  if (successfulSourceCount === 0) {
+    return { ok: false, report, error: { code: sources.length ? "collection_unavailable" : "source_unavailable" } };
+  }
+  const totals = feedTotals(report);
+  const status = feedStatus(report);
   return {
     ok: true,
+    report,
     value: {
-      status: runSummary.status,
-      sourceCount: successfulCollections.length,
-      discoveredCount: successfulCollections.reduce(
-        (total, collection) => total + collection.acceptedCount,
-        0,
-      ),
-      newCandidateCount: runSummary.newCandidateCount,
-      attemptedCount: runSummary.attemptedCount,
-      availableCount: runSummary.availableCount,
-      createdCount: runSummary.createdCount,
-      updatedCount: runSummary.updatedCount,
-      existingCount: runSummary.existingCount,
-      failedCount: runSummary.failedCount,
+      status: status === "failed" ? "partial" : status,
+      sourceCount: successfulSourceCount,
+      discoveredCount: acceptedCount,
+      newCandidateCount: totals.created,
+      attemptedCount: totals.attempted,
+      availableCount: totals.available,
+      createdCount: totals.created,
+      updatedCount: totals.updated,
+      existingCount: totals.updated + totals.reused,
+      failedCount: totals.failed,
       classificationFailedCount: 0,
       hasMore: false,
     },

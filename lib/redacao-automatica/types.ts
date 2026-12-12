@@ -144,6 +144,7 @@ export type CollectionErrorStage =
   | "persistence";
 
 export type CollectionError = Readonly<{
+  collectionStep?: "listing_setup" | "listing_load" | "discovery" | "link_validation";
   code: CollectionErrorCode;
   stage: CollectionErrorStage;
   sourceCode: string | null;

@@ -1,4 +1,5 @@
 import type { AdapterRegistry } from "@/lib/redacao-automatica/adapter-registry";
+import type { SafeCollectionDetail } from "./collection-error-detail";
 import { normalizeText } from "@/lib/redacao-automatica/normalization";
 import {
   ingestLoadedNewsroomArticle,
@@ -51,6 +52,8 @@ export type HttpNewsroomIngestionErrorCode =
 
 export type HttpNewsroomIngestionError = Readonly<{
   code: HttpNewsroomIngestionErrorCode;
+  causeCode?: CollectionErrorCode;
+  safeDetail?: SafeCollectionDetail;
   stage:
     | "validation"
     | "configuration"
@@ -235,6 +238,8 @@ function failure(
   sourceCode: string | null,
   persistenceCode: NewsroomPersistenceErrorCode | null = null,
   statusCode?: number,
+  causeCode?: CollectionErrorCode,
+  safeDetail?: SafeCollectionDetail,
 ): IngestHttpNewsroomArticleResult {
   return {
     ok: false,
@@ -244,6 +249,8 @@ function failure(
       message: ERROR_MESSAGES[code],
       sourceCode,
       persistenceCode,
+      ...(causeCode ? { causeCode } : {}),
+      ...(safeDetail ? { safeDetail } : {}),
       ...(statusCode === undefined ? {} : { statusCode }),
       operationIncomplete: false,
     },
@@ -260,6 +267,9 @@ function commonFailure(
     error.stage,
     error.sourceCode,
     error.persistenceCode,
+    undefined,
+    error.causeCode,
+    error.safeDetail,
   );
 }
 

@@ -31,6 +31,15 @@
   box-shadow: 0 5px 16px rgb(31 56 37 / 6%);
 }
 
+.container:has(> .feedResult) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.feedResult {
+  min-width: 0;
+  max-height: 42dvh;
+  overflow: auto;
+}
+
 .heroIdentity,
 .heroOperations,
 .universeCounter,

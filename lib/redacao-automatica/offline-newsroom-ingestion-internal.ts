@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { safeCollectionDetail, type SafeCollectionDetail } from "./collection-error-detail";
 
 import type { AdapterRegistry } from "@/lib/redacao-automatica/adapter-registry";
 import type { SourceAdapter } from "@/lib/redacao-automatica/adapters/source-adapter";
@@ -17,6 +18,7 @@ import type { SourceConfigurationProvider } from "@/lib/redacao-automatica/sourc
 import type {
   ArticleBodyBlock,
   ArticleProcessingStatus,
+  CollectionErrorCode,
   JsonObject,
   JsonValue,
   LoadedPage,
@@ -60,6 +62,8 @@ export type OfflineNewsroomIngestionErrorCode =
 
 export type OfflineNewsroomIngestionError = Readonly<{
   code: OfflineNewsroomIngestionErrorCode;
+  causeCode?: CollectionErrorCode;
+  safeDetail?: SafeCollectionDetail;
   stage:
     | "validation"
     | "configuration"
@@ -154,6 +158,8 @@ function failure(
   stage: OfflineNewsroomIngestionError["stage"],
   sourceCode: string | null,
   persistenceCode: NewsroomPersistenceErrorCode | null = null,
+  causeCode?: CollectionErrorCode,
+  safeDetail?: SafeCollectionDetail,
 ): OfflineNewsroomIngestionFailure {
   return {
     ok: false,
@@ -163,6 +169,8 @@ function failure(
       message: ERROR_MESSAGES[code],
       sourceCode,
       persistenceCode,
+      ...(causeCode ? { causeCode } : {}),
+      ...(safeDetail ? { safeDetail } : {}),
       operationIncomplete: false,
     },
   };
@@ -548,6 +556,9 @@ export async function ingestLoadedNewsroomArticle(
         ? "normalization"
         : "parsing",
       source.code,
+      null,
+      parsedResult.error.code,
+      safeCollectionDetail(parsedResult.error.detail),
     );
   }
 

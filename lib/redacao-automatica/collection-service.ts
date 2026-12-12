@@ -7,7 +7,6 @@ import { evaluateSourceExecution } from "@/lib/redacao-automatica/source-registr
 import type {
   ArticleLinkCandidate,
   CollectionError,
-  OperationResult,
   SourceCollectionSummary,
   SourceExecutionMode,
 } from "@/lib/redacao-automatica/types";
@@ -24,6 +23,10 @@ export type CollectSourceDependencies = Readonly<{
   pageLoader: PageLoader;
   now: () => string;
 }>;
+
+export type CollectSourceResult =
+  | { ok: true; value: SourceCollectionSummary }
+  | { ok: false; error: CollectionError; listingDiagnostics?: { planned: number; errors: readonly CollectionError[] } };
 
 function adapterSourceMismatchError(
   sourceCode: string,
@@ -43,6 +46,7 @@ function missingListingUrlsError(sourceCode: string): CollectionError {
   return {
     code: "required_field_missing",
     stage: "listing",
+    collectionStep: "listing_setup",
     sourceCode,
     url: null,
     recoverable: false,
@@ -53,7 +57,7 @@ function missingListingUrlsError(sourceCode: string): CollectionError {
 export async function collectSource(
   input: CollectSourceInput,
   dependencies: CollectSourceDependencies,
-): Promise<OperationResult<SourceCollectionSummary, CollectionError>> {
+): Promise<CollectSourceResult> {
   const startedAt = dependencies.now();
   const sourceResult = await dependencies.sourceProvider.findByCode(input.sourceCode);
 
@@ -86,7 +90,7 @@ export async function collectSource(
 
   const listingUrlResult = adapter.getListingUrls(source);
   if (!listingUrlResult.ok) {
-    return listingUrlResult;
+    return { ok: false, error: { ...listingUrlResult.error, collectionStep: "listing_setup" } };
   }
 
   const errors: CollectionError[] = [];
@@ -102,7 +106,7 @@ export async function collectSource(
     });
 
     if (!normalizedListingUrl.ok) {
-      errors.push(normalizedListingUrl.error);
+      errors.push({ ...normalizedListingUrl.error, collectionStep: "listing_setup" });
       continue;
     }
 
@@ -118,6 +122,7 @@ export async function collectSource(
     return {
       ok: false,
       error: missingListingUrlsError(source.code),
+      listingDiagnostics: { planned: errors.length, errors },
     };
   }
 
@@ -134,7 +139,7 @@ export async function collectSource(
     });
 
     if (!loadedPageResult.ok) {
-      errors.push(loadedPageResult.error);
+      errors.push({ ...loadedPageResult.error, collectionStep: "listing_load" });
       continue;
     }
 
@@ -146,7 +151,7 @@ export async function collectSource(
     });
 
     if (!normalizedFinalUrl.ok) {
-      errors.push(normalizedFinalUrl.error);
+      errors.push({ ...normalizedFinalUrl.error, collectionStep: "listing_load" });
       continue;
     }
 
@@ -162,7 +167,7 @@ export async function collectSource(
     });
 
     if (!discoveredLinksResult.ok) {
-      errors.push(discoveredLinksResult.error);
+      errors.push({ ...discoveredLinksResult.error, collectionStep: "discovery" });
       continue;
     }
 
@@ -177,7 +182,7 @@ export async function collectSource(
 
       if (!adapterNormalizedUrl.ok) {
         rejectedCount += 1;
-        errors.push(adapterNormalizedUrl.error);
+        errors.push({ ...adapterNormalizedUrl.error, collectionStep: "link_validation" });
         continue;
       }
 
@@ -190,7 +195,7 @@ export async function collectSource(
 
       if (!normalizedArticleUrl.ok) {
         rejectedCount += 1;
-        errors.push(normalizedArticleUrl.error);
+        errors.push({ ...normalizedArticleUrl.error, collectionStep: "link_validation" });
         continue;
       }
 

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { refreshNewsroomCurrentFeed } from "@/lib/redacao-automatica/newsroom-current-feed";
+import { feedRedirectLocation } from "@/lib/redacao-automatica/current-feed-report-transport";
+import type { FeedReport } from "@/lib/redacao-automatica/current-feed-report";
 import {
   newsroomTopicPeriod,
 } from "@/lib/redacao-automatica/newsroom-topic-search";
@@ -29,8 +31,11 @@ function safeReturnTo(value: string): string {
   }
 }
 
-function redirectTo(path: string, params: Record<string, string>) {
+function redirectTo(path: string, report: FeedReport, params: Record<string, string>) {
   const url = new URL(path, "https://jornada.local");
+  for (const key of Array.from(url.searchParams.keys())) {
+    if (key.startsWith("feed_")) url.searchParams.delete(key);
+  }
   for (const [key, value] of Object.entries(params)) {
     if (value) {
       url.searchParams.set(key, value);
@@ -39,7 +44,7 @@ function redirectTo(path: string, params: Record<string, string>) {
 
   return new NextResponse(null, {
     status: 303,
-    headers: { Location: `${url.pathname}${url.search}` },
+    headers: { Location: feedRedirectLocation(url, report), "Cache-Control": "private, no-store" },
   });
 }
 
@@ -53,7 +58,7 @@ export async function POST(request: Request) {
   const result = await refreshNewsroomCurrentFeed(source || null);
 
   if (!result.ok) {
-    return redirectTo(returnTo, {
+    return redirectTo(returnTo, result.report, {
       period,
       ...(source ? { source } : {}),
       ...(query ? { query } : {}),
@@ -62,7 +67,7 @@ export async function POST(request: Request) {
     });
   }
 
-  return redirectTo(returnTo, {
+  return redirectTo(returnTo, result.report, {
     period,
     ...(source ? { source } : {}),
     ...(query ? { query } : {}),

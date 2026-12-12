@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { decodeFeedReport } from "@/lib/redacao-automatica/current-feed-report-transport";
+import FeedReportPanel from "../_feedReport";
 
 import { isArticleClassificationKey, type ArticleClassificationKey } from "@/lib/editorial-classifications";
 import {
@@ -896,6 +898,8 @@ export default async function EditorialDeskPage({ searchParams }: MesaPageProps)
   const isFixture = process.env.NODE_ENV !== "production"
     && firstValue(queryParams?.fixture) === "visual";
   const manualSourceState = firstValue(queryParams?.manual_source_state);
+  const reportParam = firstValue(queryParams?.feed_report);
+  const feedReport = decodeFeedReport(reportParam);
   const savedManualSourceState = manualSourceState === "created" || manualSourceState === "reused"
     ? manualSourceState
     : null;
@@ -1052,6 +1056,11 @@ export default async function EditorialDeskPage({ searchParams }: MesaPageProps)
               </nav>
             </div>
           </header>
+
+          {reportParam && <div className={styles.feedResult}>
+            {feedReport ? <FeedReportPanel report={feedReport} /> :
+              <p role="status">Não foi possível ler o relatório desta recolha.</p>}
+          </div>}
 
           <section className={styles.workspaceChrome}>
             <section className={styles.controlStrip}>

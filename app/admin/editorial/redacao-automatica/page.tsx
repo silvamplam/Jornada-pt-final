@@ -37,6 +37,8 @@ import SourcePackageSubmitEnhancer from "./_sourcePackageSubmitEnhancer";
 import UsedDossierList from "./_usedDossierList";
 import InboxBulkActions from "./_inboxBulkActions";
 import CurrentFeedReveal from "./_currentFeedReveal";
+import FeedReportPanel from "./_feedReport";
+import { decodeFeedReport } from "@/lib/redacao-automatica/current-feed-report-transport";
 import ManualNewsEntryForm from "./_manualNewsEntryForm";
 import styles from "./redacao-automatica.module.css";
 
@@ -301,6 +303,7 @@ export default async function AutomaticNewsroomPage({
     ? feedErrorMessages[feedErrorCode] ?? "Não foi possível atualizar a atualidade."
     : null;
   const feedState = firstQueryValue(params.feed_state);
+  const feedReport = decodeFeedReport(firstQueryValue(params.feed_report));
   const feedAvailable = nonNegativeIntegerQueryValue(params.feed_available);
   const hasFeedBreakdown = [params.feed_created, params.feed_updated, params.feed_existing]
     .some((value) => firstQueryValue(value) !== null);
@@ -311,7 +314,7 @@ export default async function AutomaticNewsroomPage({
   const feedExisting = nonNegativeIntegerQueryValue(params.feed_existing);
   const feedFailed = nonNegativeIntegerQueryValue(params.feed_failed);
   const feedClassified = feedAvailable;
-  const feedBreakdownMessage = `Recolha técnica: ${feedCreated} novas, ${feedUpdated} atualizadas e ${feedExisting} já existentes.`;
+  const feedBreakdownMessage = `Recolha técnica: ${feedCreated} novas, ${feedUpdated} atualizadas e ${Math.max(0, feedExisting - feedUpdated)} reutilizadas sem alterações.`;
   const feedSuccessMessage = feedState === "up_to_date"
     ? feedBreakdownMessage
     : feedState === "updated"
@@ -406,7 +409,7 @@ export default async function AutomaticNewsroomPage({
         ) : inboxSuccessMessage ? (
           <p className={styles.simpleFeedbackSuccess} role="status">{inboxSuccessMessage}</p>
         ) : null}
-        {feedErrorMessage ? (
+        {feedReport ? <FeedReportPanel report={feedReport} /> : feedErrorMessage ? (
           <p className={styles.simpleFeedbackError} role="status">{feedErrorMessage}</p>
         ) : feedSuccessMessage ? (
           <p className={styles.simpleFeedbackSuccess} role="status">
