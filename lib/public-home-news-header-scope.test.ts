@@ -94,7 +94,12 @@ test("a variante Liga + Notícias não atravessa a fronteira da barra branca", (
     false,
     "nenhum seletor global escapa a uma classe local"
   );
-  assert.doesNotMatch(styles, /(?:linear|radial)-gradient|box-shadow|backdrop-filter/);
+  const shadedBands = styles.match(/\.topStack\[data-competition="liga-portugal"\] :global\(\.public-(?:site-topbar|season-nav-bar)\) \{[^}]*\}/g) ?? [];
+  assert.equal(shadedBands.length, 2);
+  assert.match(shadedBands[0], /site-topbar\) \{\s*border-image: linear-gradient\(#003379, #002a6a 70%, #002662\) 0 fill \/ 0 \/ 0 50vw;\s*\}/);
+  assert.match(shadedBands[1], /season-nav-bar\) \{\s*border-image: linear-gradient\(#001c4a, #00235a 12%, #002153\) 0 fill \/ 0 \/ 0 50vw;\s*\}/);
+  const otherStyles = shadedBands.reduce((css, band) => css.replace(band, ""), styles);
+  assert.doesNotMatch(otherStyles, /(?:linear|radial)-gradient|box-shadow|backdrop-filter/);
   assert.match(styles, /max-width:\s*1232px/);
   assert.match(styles, /--league-masthead-height:\s*124px/);
   assert.match(styles, /min-height:\s*49px/);

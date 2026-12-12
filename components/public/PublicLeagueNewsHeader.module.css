@@ -220,6 +220,15 @@
   color: var(--league-header-ink, #ffffff);
 }
 
+/* Extend only the paint into the gutters. Each band follows its own height. */
+.topStack[data-competition="liga-portugal"] :global(.public-site-topbar) {
+  border-image: linear-gradient(#003379, #002a6a 70%, #002662) 0 fill / 0 / 0 50vw;
+}
+
+.topStack[data-competition="liga-portugal"] :global(.public-season-nav-bar) {
+  border-image: linear-gradient(#001c4a, #00235a 12%, #002153) 0 fill / 0 / 0 50vw;
+}
+
 .topStack :global(.public-season-nav-inner) {
   box-sizing: border-box;
   grid-template-columns: max-content minmax(0, 1fr);
