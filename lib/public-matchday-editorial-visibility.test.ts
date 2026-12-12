@@ -217,10 +217,12 @@ test("a classificação pública respeita 1200 px e a faixa clara reserva a cor 
     publicTopNavigationStylesSource,
     /\.public-season-nav-bar \{[\s\S]*?background:\s*#ffffff;[\s\S]*?color:\s*#202428;/
   );
-  assert.match(publicMatchdayPageSource, /competitionSlug === "liga-portugal"\) return "#00235a";/);
-  assert.match(publicMatchdayPageSource, /competitionSlug === "premier-league"\) return "#3d195b";/);
-  assert.match(publicMatchdayPageSource, /competitionSlug === "la-liga"\) return "#1d2230";/);
-  assert.match(publicMatchdayPageSource, /style=\{\{ "--public-season-accent": competitionBarColor \} as CSSProperties\}/);
+  const headerModel = readFileSync(new URL("./public-matchday-header.ts", import.meta.url), "utf8");
+  const header = readFileSync(new URL("../components/public/PublicMatchdayHeader.tsx", import.meta.url), "utf8");
+  assert.match(headerModel, /competitionSlug === "liga-portugal"\) return "#00235a";/);
+  assert.match(headerModel, /competitionSlug === "premier-league"\) return "#3d195b";/);
+  assert.match(headerModel, /competitionSlug === "la-liga"\) return "#1d2230";/);
+  assert.match(header, /style=\{\{ "--public-season-accent": competitionBarColor \} as CSSProperties\}/);
   assert.match(
     publicTopNavigationStylesSource,
     /\.public-matchday-leg-nav a\[aria-current="true"\],[\s\S]*?\.public-matchday-nav-compact a\[aria-current="page"\] \{[\s\S]*?border-bottom-color:\s*var\(--public-season-accent, #b51220\);[\s\S]*?color:\s*#202428;/

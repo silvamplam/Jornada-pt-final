@@ -1,0 +1,362 @@
+.sheet {
+  --ink: #122c4e;
+  --navy: #052d65;
+  --muted: #52657a;
+  --rule: #bfccda;
+  --position: 40px;
+  --club: 172px;
+  --form: 144px;
+  --points: 44px;
+  --difference: 39px;
+  color: var(--ink);
+  border-top: 2px solid var(--navy);
+}
+
+.heading,
+.note {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+  color: var(--muted);
+}
+
+.heading {
+  padding: 14px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.heading h2 {
+  margin: 0;
+  color: var(--ink);
+  font: bold 26px/1.1 Georgia, "Times New Roman", serif;
+  letter-spacing: -0.02em;
+}
+
+.note {
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.note b {
+  color: var(--ink);
+}
+
+.choice,
+.tab,
+.guide {
+  display: none;
+}
+
+.scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.scroll:focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
+}
+
+.table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.table .rank { width: var(--position); }
+.table .club { width: var(--club); text-align: left; }
+.table .formColumn { width: var(--form); }
+.table col[data-stat="points"] { width: var(--points); }
+.table col[data-stat="goalDifference"] { width: var(--difference); }
+
+.table tr > th,
+.table tr > td {
+  display: table-cell;
+  padding: 1px 2px;
+  border: 0;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.table thead th {
+  height: 26px;
+  background: #f2f5f8;
+  color: var(--muted);
+  border-bottom: 1px solid var(--rule);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.table thead tr:first-child th {
+  height: 29px;
+  background: #e8eef5;
+  color: var(--ink);
+  letter-spacing: 0.06em;
+}
+
+.table thead th[scope="colgroup"] {
+  font-size: 12px;
+}
+
+.table thead tr:first-child th[data-split="total"] {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: white;
+}
+
+.table tr > [data-stat="points"],
+.table tr > [scope="colgroup"],
+.table tr > .formColumn {
+  border-inline-start: 1px solid var(--rule);
+}
+
+.table thead th[rowspan],
+.table thead tr:last-child th {
+  border-bottom: 2px solid #9aafc4;
+}
+
+.table tbody tr {
+  --row: #fff;
+  --home: #f6f8fb;
+  --score: #e6eff9;
+}
+
+.table tbody tr:nth-child(even) {
+  --row: #f6f8fa;
+  --home: #edf2f7;
+  --score: #dce8f6;
+}
+
+.table tbody td,
+.table tbody th {
+  height: 30px;
+  background: var(--row);
+  color: #27394e;
+}
+
+.table tbody [data-split="home"] {
+  background: var(--home);
+}
+
+.table tbody .rank {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.table tbody .club {
+  text-transform: none;
+  color: #14283e;
+  font-size: inherit;
+  font-weight: 700;
+}
+
+.identity,
+.badge {
+  display: flex;
+  align-items: center;
+}
+
+.identity {
+  gap: 4px;
+}
+
+.badge {
+  justify-content: center;
+  height: 28px;
+  flex: none;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.table [data-stat="points"] {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.table [data-split="total"][data-stat="points"] {
+  background: var(--score, #dae7f6);
+  color: var(--navy);
+}
+
+.table tbody [data-split="total"][data-stat="points"] {
+  font-size: 15px;
+}
+
+.table tbody [data-stat="goalDifference"] {
+  font-weight: 600;
+}
+
+.form {
+  display: inline-flex;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.form small {
+  margin-left: 1px;
+  font-size: 10px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.table td[data-sign="1"],
+.form [data-result="V"] {
+  color: #116540;
+}
+
+.table td[data-sign="-1"],
+.form [data-result="D"] {
+  color: #aa2632;
+}
+
+@media (hover: hover) {
+  .table tbody tr:hover {
+    --row: #e8f1fc;
+    --home: #e1edf9;
+    --score: #c9def6;
+  }
+}
+
+/* Narrow layouts switch the visible split, never the order or the rows. */
+@media (max-width: 1151px) {
+  .sheet {
+    position: relative;
+    --club: clamp(150px, 22vw, 230px);
+    --form: clamp(144px, 19vw, 200px);
+    --points: clamp(42px, 7vw, 72px);
+    --difference: clamp(36px, 7vw, 72px);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .heading,
+  .scroll,
+  .guide,
+  .note {
+    grid-column: 1 / -1;
+  }
+
+  .choice {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    margin: 0;
+  }
+
+  .tab {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    border-bottom: 2px solid var(--rule);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .choice:checked + .tab {
+    color: var(--navy);
+    background: #e6eff9;
+    border-color: var(--navy);
+  }
+
+  .choice:focus-visible + .tab {
+    outline: 2px solid var(--navy);
+    outline-offset: -3px;
+  }
+
+  .guide {
+    display: block;
+    font-size: 12px;
+    margin: 9px 0;
+    color: var(--muted);
+  }
+
+  .guide span { display: none; }
+
+  .choice[value="total"]:checked ~ .scroll [data-split]:not([data-split="total"]),
+  .choice[value="home"]:checked ~ .scroll [data-split]:not([data-split="home"]),
+  .choice[value="away"]:checked ~ .scroll [data-split]:not([data-split="away"]) {
+    display: none;
+  }
+
+  .table {
+    min-width: calc(var(--position) + var(--club) + var(--points) + 168px + var(--difference) + var(--form));
+  }
+
+  .table thead tr:first-child th[scope="colgroup"] {
+    background: var(--navy);
+    border-color: var(--navy);
+    color: #fff;
+  }
+
+  .table tbody [data-stat="points"] {
+    background: var(--score);
+    color: var(--navy);
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 639px) {
+  .sheet {
+    --position: 28px;
+    --club: clamp(114px, 33vw, 160px);
+    --form: 134px;
+    --points: 38px;
+    --difference: 36px;
+  }
+
+  .heading h2 { font-size: 22px; }
+  .heading { font-size: 12px; }
+
+  .table { font-size: 12px; }
+  .form { gap: 6px; }
+
+  .table tr > .rank,
+  .table tr > .club {
+    position: sticky;
+    z-index: 1;
+    left: 0;
+  }
+
+  .table tr > .club {
+    left: var(--position);
+    box-shadow: inset -1px 0 var(--rule);
+    padding-right: 5px;
+  }
+
+  .badge :global([data-public-team-badge]),
+  .badge img {
+    max-width: 30px;
+  }
+
+  .identity { gap: 3px; }
+
+  .name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
+  }
+}
+
+@media (max-width: 595px) {
+  .guide span { display: inline; }
+}

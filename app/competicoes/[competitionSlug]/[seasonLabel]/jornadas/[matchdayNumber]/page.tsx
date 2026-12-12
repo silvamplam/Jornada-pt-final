@@ -6,7 +6,8 @@ import PublicEditorialColumnRunLayout from "@/components/public/PublicEditorialC
 import PublicMatchdayHeader from "@/components/public/PublicMatchdayHeader";
 import PublicHorizontalAdvertisement from "@/components/public/PublicHorizontalAdvertisement";
 import { renderPublicAdvertisingBoundary } from "@/components/public/renderPublicAdvertisingBoundary";
-import { buildAccumulatedClassification, totalClassificationStats, type ClassificationSplit } from "@/lib/classification";
+import { buildAccumulatedClassification } from "@/lib/classification";
+import PublicMatchdayClassification from "@/components/public/PublicMatchdayClassification";
 import { getPublicLiveMinute } from "@/lib/live-match-clock";
 import { getPublicMatchdayDiagnostic, seasonLabelToUrlSegment, type PublicMatchdayContext, type PublicMatchdayDiagnostic, type PublicReferenceCompositionItem, type PublicSeasonMatch } from "@/lib/public-matchday";
 import {
@@ -80,17 +81,6 @@ type PublicMatchdayPageProps = {
     debug_logos?: string;
   }>;
 };
-
-const PUBLIC_STAT_COLUMNS: Array<{ key: keyof ClassificationSplit; label: string }> = [
-  { key: "played", label: "J" },
-  { key: "wins", label: "V" },
-  { key: "draws", label: "E" },
-  { key: "losses", label: "D" },
-  { key: "goalsFor", label: "GM" },
-  { key: "goalsAgainst", label: "GS" },
-  { key: "goalDifference", label: "DG" },
-  { key: "points", label: "PTS" }
-];
 
 type HistoricalDynamicZoneVisualFamily =
   | "six_news"
@@ -228,6 +218,7 @@ const publicMatchdayStyles = `
     max-width: 1200px;
     margin-left: auto;
     margin-right: auto;
+    margin-top: 28px;
   }
 
   .public-matchday-hero,
@@ -1775,318 +1766,6 @@ const publicMatchdayStyles = `
     font-size: 11px;
   }
 
-  .public-table-wrap {
-    overflow-x: auto;
-    padding: 20px;
-  }
-
-  .public-table {
-    width: 100%;
-    min-width: 1080px;
-    border-collapse: collapse;
-    font-size: 13px;
-  }
-
-  .public-table th,
-  .public-table td {
-    padding: 10px 4px;
-    border-bottom: 1px solid #e6ebf1;
-    text-align: right;
-    vertical-align: middle;
-    white-space: nowrap;
-  }
-
-  .public-table th {
-    color: #506075;
-    font-size: 11px;
-    font-weight: 900;
-    text-transform: uppercase;
-  }
-
-  .public-table-position {
-    width: 56px;
-    min-width: 56px;
-    padding-left: 0 !important;
-    padding-right: 0 !important;
-    text-align: center !important;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .public-table-position-value {
-    display: inline-flex;
-    width: 100%;
-    min-height: 24px;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
-  }
-
-  .public-table-club {
-    min-width: 300px;
-  }
-
-  .public-table th.public-table-club {
-    text-align: left;
-  }
-
-  .public-table th[colspan] {
-    text-align: center;
-  }
-
-  .public-club-cell {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    width: 100%;
-    transform: translateY(10px);
-  }
-
-  .public-club-identity {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
-  }
-
-  .public-classification-team-badge {
-    display: inline-flex;
-    flex: 0 0 50px;
-    align-items: center;
-    justify-content: center;
-    width: 50px;
-    height: 28px;
-  }
-
-  .public-club-name {
-    min-width: 0;
-    overflow: hidden;
-    font-weight: 900;
-    text-overflow: ellipsis;
-  }
-
-  .public-club-form {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 6px;
-    margin-left: auto;
-    color: #66717f;
-    font-size: 11px;
-    font-weight: 800;
-    text-align: right;
-    white-space: nowrap;
-  }
-
-  .public-table-divider {
-    padding-left: 6px !important;
-    border-left: 2px solid #91a0b2;
-  }
-
-  .public-table-group-total {
-    background: #ffffff;
-  }
-
-  .public-table-group-home {
-    background: #f3f6fa;
-  }
-
-  .public-table-group-away {
-    background: #f8fafc;
-  }
-
-  .public-table-goal-difference-column {
-    border-left: 1px solid #d8e1ea;
-    background: #f4f7fa;
-  }
-
-  .public-table-group-home.public-table-goal-difference-column,
-  .public-table-group-away.public-table-goal-difference-column {
-    background: #f7f9fb;
-  }
-
-  .public-table-points-column {
-    border-left: 1px solid #c1ccd8;
-    background: #e8eef4;
-    color: #203347;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .public-table-points-column-total {
-    background: #d5dee8;
-    color: #10253d;
-  }
-
-  .public-table-group-home.public-table-points-column,
-  .public-table-group-away.public-table-points-column {
-    background: #eaf0f5;
-  }
-
-  .public-table th.public-table-points-column {
-    color: #2c4157;
-  }
-
-  .public-table tbody td.public-table-points-column {
-    font-weight: 900;
-  }
-
-  .public-points {
-    font-weight: 900;
-  }
-
-  .public-gd-positive {
-    color: #137a3a;
-    font-weight: 900;
-  }
-
-  .public-gd-negative {
-    color: #b4232b;
-    font-weight: 900;
-  }
-
-  .public-gd-neutral {
-    color: #607086;
-    font-weight: 900;
-  }
-
-  .public-form-list {
-    display: inline-flex;
-    gap: 4px;
-  }
-
-  .public-form-list span {
-    padding: 3px 5px;
-    border-radius: 999px;
-    background: #eef2f6;
-    font-size: 11px;
-    font-weight: 900;
-  }
-
-  .public-form-win {
-    color: #137a3a;
-  }
-
-  .public-form-draw {
-    color: #607086;
-  }
-
-  .public-form-loss {
-    color: #b4232b;
-  }
-
-  /* JORNADA-CLASSIFICACAO-COMPACTA-INICIO */
-
-  #classificacao .public-table-wrap {
-    padding-top: 10px;
-    padding-bottom: 12px;
-  }
-
-  #classificacao .public-table th {
-    padding-top: 5px;
-    padding-bottom: 5px;
-  }
-
-  #classificacao .public-table td {
-    padding-top: 1px;
-    padding-bottom: 1px;
-    border-bottom: 0;
-  }
-
-  #classificacao .public-table-position-value {
-    min-height: 28px;
-  }
-
-  #classificacao .public-club-cell {
-    gap: 8px;
-    transform: none;
-  }
-
-  #classificacao .public-classification-team-badge {
-    height: 28px;
-  }
-
-  #classificacao .public-form-list span {
-    padding-top: 2px;
-    padding-bottom: 2px;
-  }
-
-  /* JORNADA-CLASSIFICACAO-COMPACTA-FIM */
-
-  /* JORNADA-CLASSIFICACAO-ORIENTACAO-INICIO */
-
-  #classificacao {
-    overflow: hidden;
-  }
-
-  #classificacao::before {
-    content: "CLASSIFICAÇÃO";
-    display: block;
-    box-sizing: border-box;
-    margin: 0 20px;
-    padding: 11px 0 9px;
-    border-bottom: 1px solid #c8d3df;
-    color: #30465e;
-    font-family: "Segoe UI", Arial, Helvetica, sans-serif;
-    font-size: 15px;
-    font-weight: 900;
-    line-height: 1;
-    letter-spacing: 0.025em;
-    text-transform: uppercase;
-  }
-
-  #classificacao .public-table thead tr:first-child th {
-    padding-top: 7px;
-    padding-bottom: 7px;
-    border-bottom: 1px solid #bdc9d5;
-    background: #e9eef4;
-    color: #40536a;
-  }
-
-  #classificacao .public-table thead tr:nth-child(2) th {
-    padding-top: 5px;
-    padding-bottom: 5px;
-    border-bottom: 2px solid #9dabb9;
-    background: #f4f7fa;
-  }
-
-  #classificacao .public-table thead .public-table-group-total {
-    background: #e4eaf1;
-  }
-
-  #classificacao .public-table thead .public-table-group-home {
-    background: #edf2f6;
-  }
-
-  #classificacao .public-table thead .public-table-group-away {
-    background: #f3f6f9;
-  }
-
-  #classificacao .public-table tbody tr td {
-    transition:
-      box-shadow 120ms ease,
-      color 120ms ease;
-  }
-
-  #classificacao .public-table tbody tr:nth-child(even) td {
-    box-shadow:
-      inset 0 0 0 9999px rgba(42, 67, 94, 0.024);
-  }
-
-  #classificacao .public-table tbody tr:hover td {
-    box-shadow:
-      inset 0 0 0 9999px rgba(26, 72, 119, 0.065);
-  }
-
-  #classificacao .public-table tbody tr:hover .public-club-name {
-    color: #003f8f;
-  }
-
-  #classificacao .public-table tbody td {
-    border-bottom: 0;
-  }
-
-  /* JORNADA-CLASSIFICACAO-ORIENTACAO-FIM */
-
   .public-diagnostic {
     margin-top: 18px;
     padding: 18px 20px;
@@ -2257,35 +1936,6 @@ const publicMatchdayStyles = `
       grid-template-columns: minmax(0, 300px) minmax(0, 330px);
       gap: 12px;
     }
-
-    .public-table-wrap {
-      max-width: 100%;
-      -webkit-overflow-scrolling: touch;
-    }
-
-    .public-table {
-      min-width: 900px;
-      font-size: 12px;
-    }
-
-    .public-table-position {
-      width: 40px;
-      min-width: 40px;
-    }
-
-    .public-table-club {
-      min-width: 0;
-    }
-
-    #classificacao .public-club-cell {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 2px;
-    }
-
-    .public-club-form {
-      margin-left: 0;
-    }
   }
 
   @media (max-width: 1080px) {
@@ -2351,10 +2001,6 @@ const publicMatchdayStyles = `
 
     .public-matchday-main-lower:has(.public-roundup-video-panel) .public-matchday-roundup {
       padding: 0;
-    }
-
-    .public-table-wrap {
-      padding: 14px;
     }
   }
   .public-matchday-cover[data-editorial-layout="feature-main"],
@@ -2434,14 +2080,6 @@ const publicMatchdayStyles = `
     box-shadow: none !important;
   }
 `;
-
-function signedNumber(value: number) {
-  return value > 0 ? `+${value}` : `${value}`;
-}
-
-function goalDifferenceClass(value: number) {
-  return value > 0 ? "public-gd-positive" : value < 0 ? "public-gd-negative" : "public-gd-neutral";
-}
 
 const civilMonthNames = [
   "janeiro",
@@ -2733,54 +2371,6 @@ function isWinner(match: PublicSeasonMatch, side: "home" | "away") {
   }
 
   return side === "home" ? match.home_score > match.away_score : match.away_score > match.home_score;
-}
-
-function renderStatsCells(stats: ClassificationSplit, options: { divider?: boolean; emphasizePoints?: boolean; group?: string } = {}) {
-  return PUBLIC_STAT_COLUMNS.map((column, index) => {
-    const value = stats[column.key];
-    const className = [
-      options.divider && index === 0 ? "public-table-divider" : "",
-      options.group ? `public-table-group-${options.group}` : "",
-      column.key === "goalDifference" ? "public-table-goal-difference-column" : "",
-      column.key === "points" ? "public-table-points-column" : "",
-      column.key === "points" && options.group === "total" ? "public-table-points-column-total" : "",
-      column.key === "goalDifference" ? goalDifferenceClass(value) : ""
-    ]
-      .filter(Boolean)
-      .join(" ");
-
-    return (
-      <td className={className || undefined} key={`${options.group ?? "stats"}-${column.key}`}>
-        {column.key === "points" ? (
-          <b className={options.emphasizePoints ? "public-points" : undefined}>{value}</b>
-        ) : column.key === "goalDifference" ? (
-          signedNumber(value)
-        ) : (
-          value
-        )}
-      </td>
-    );
-  });
-}
-
-function renderStatHeaders(group: string) {
-  return PUBLIC_STAT_COLUMNS.map((column, index) => {
-    const className = [
-      index === 0 ? "public-table-divider" : "",
-      `public-table-group-${group}`,
-      column.key === "goalDifference" ? "public-table-goal-difference-column" : "",
-      column.key === "points" ? "public-table-points-column" : "",
-      column.key === "points" && group === "total" ? "public-table-points-column-total" : ""
-    ]
-      .filter(Boolean)
-      .join(" ");
-
-    return (
-      <th className={className} key={`${group}-${column.key}`}>
-        {column.label}
-      </th>
-    );
-  });
 }
 
 function TeamBadge({ team, variant = "default" }: { team?: PublicSeasonMatch["homeTeam"]; variant?: PublicTeamBadgeVariant }) {
@@ -3087,7 +2677,7 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
 
     return {
       ...row,
-      team,
+      badge: <TeamBadge team={team} variant="compact" />,
       publicName: getPublicTeamName(nameInput, "compact"),
       fullName: getPublicTeamName(nameInput, "full")
     };
@@ -4507,69 +4097,8 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
         </PublicMatchdayEditorialSectionFrame>
       ) : null}
 
-      <section className="public-matchday-panel" id="classificacao" aria-label="Classificacao acumulada">
-        <div className="public-table-wrap">
-          <table className="public-table">
-            <thead>
-              <tr>
-                <th className="public-table-position" rowSpan={2}>Pos</th>
-                <th className="public-table-club" rowSpan={2}>Clube</th>
-                <th className="public-table-divider public-table-group-total" colSpan={PUBLIC_STAT_COLUMNS.length}>Total</th>
-                <th className="public-table-divider public-table-group-home" colSpan={PUBLIC_STAT_COLUMNS.length}>Casa</th>
-                <th className="public-table-divider public-table-group-away" colSpan={PUBLIC_STAT_COLUMNS.length}>Fora</th>
-              </tr>
-              <tr>
-                {renderStatHeaders("total")}
-                {renderStatHeaders("home")}
-                {renderStatHeaders("away")}
-              </tr>
-            </thead>
-            <tbody>
-              {publicClassificationRows.map((row, index) => (
-                <tr key={row.teamId}>
-                  <td className="public-table-position"><span className="public-table-position-value">{index + 1}</span></td>
-                  <td className="public-table-club">
-                    <span className="public-club-cell">
-                      <span className="public-club-identity">
-                        <span className="public-classification-team-badge">
-                          <TeamBadge team={row.team} variant="compact" />
-                        </span>
-                        <span className="public-club-name" title={row.fullName}>{row.publicName}</span>
-                      </span>
-                    <span className="public-club-form">
-                      <span>Últimos:</span>
-                      {row.recentForm.length > 0 ? (
-                        <span className="public-form-list">
-                          {row.recentForm.map((result, resultIndex) => (
-                            <span
-                              className={
-                                result.label.startsWith("V")
-                                  ? "public-form-win"
-                                  : result.label.startsWith("D")
-                                    ? "public-form-loss"
-                                    : "public-form-draw"
-                              }
-                              key={`${row.teamId}-${resultIndex}-${result.label}`}
-                              title={result.title}
-                            >
-                              {result.label}
-                            </span>
-                          ))}
-                        </span>
-                      ) : (
-                        "—"
-                      )}
-                    </span>
-                    </span>
-                  </td>
-                  {renderStatsCells(totalClassificationStats(row), { divider: true, emphasizePoints: true, group: "total" })}
-                  {renderStatsCells(row.home, { divider: true, group: "home" })}
-                  {renderStatsCells(row.away, { divider: true, group: "away" })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <section id="classificacao" aria-labelledby="classification-title classification-round">
+        <PublicMatchdayClassification matchday={context.matchday.number} rows={publicClassificationRows} />
       </section>
     </main>
   );
