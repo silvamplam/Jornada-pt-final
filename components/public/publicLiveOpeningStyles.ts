@@ -2,6 +2,7 @@
 // retain their existing presentation and editorial fields.
 const opening = '.public-editorial-layout-panel[data-editorial-scope="matchday"] .public-matchday-lead-grid[data-live-opening="true"]';
 const balancedOpening = `${opening}[data-top-columns="2"][data-has-latest="false"][data-has-context="true"]`;
+const photoOpening = `${balancedOpening}:has(.public-editorial-main-image > img):has(> .public-side-editorial-block .public-side-editorial-image)`;
 
 export const publicLiveOpeningStyles = `
   ${opening} .public-below-headline-highlights .public-cover-story-strip {
@@ -23,6 +24,7 @@ export const publicLiveOpeningStyles = `
     /* Reuse the space released by the three summaries inside the original
        opening footprint; long headlines can still grow naturally. */
     ${balancedOpening} {
+      --opening-photo-height: 312px;
       grid-template-columns: minmax(0, 1fr) 260px;
       column-gap: 32px;
     }
@@ -50,7 +52,7 @@ export const publicLiveOpeningStyles = `
     }
 
     ${balancedOpening} .public-editorial-main-image {
-      height: 312px;
+      height: var(--opening-photo-height);
       max-height: none;
     }
 
@@ -78,8 +80,9 @@ export const publicLiveOpeningStyles = `
 
   @media (min-width: 1181px) {
     ${balancedOpening} {
+      --opening-column-gap: 48px;
       grid-template-columns: minmax(0, 1fr) 310px;
-      column-gap: 48px;
+      column-gap: var(--opening-column-gap);
     }
 
     ${balancedOpening} .public-cover-headline {
@@ -91,6 +94,32 @@ export const publicLiveOpeningStyles = `
 
     ${balancedOpening} .public-matchday-main-column {
       gap: 24px;
+    }
+
+    /* At 1200px the copy keeps 307px and the centre photograph gets 538px. */
+    ${photoOpening} {
+      grid-template-columns: minmax(0, 1fr) 275px;
+    }
+
+    ${photoOpening} .public-cover-headline {
+      grid-template-columns: minmax(0, 35%) minmax(0, 1fr);
+    }
+
+    ${photoOpening} > .public-side-editorial-block .public-side-editorial-inner {
+      position: relative;
+      grid-template-rows: var(--opening-photo-height) auto;
+      align-content: start;
+    }
+
+    ${photoOpening} > .public-side-editorial-block .public-side-editorial-inner::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: calc(var(--opening-column-gap) / -2);
+      width: 1px;
+      height: var(--opening-photo-height);
+      background: #c7cfd5;
+      pointer-events: none;
     }
   }
 
