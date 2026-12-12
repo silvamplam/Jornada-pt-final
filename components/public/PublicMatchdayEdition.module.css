@@ -55,8 +55,9 @@
 .edition {
   --edition-ink: #123457;
   --edition-rule: #b6c3ce;
-  --edition-fade-height: calc(var(--edition-strip-height) + min(378px, 30vw));
-  --edition-fade-angle: 151deg;
+  --edition-fade-height: min(38vw, calc(var(--edition-strip-height) + 378px));
+  --edition-fade-angle: 153deg;
+  --edition-fade-width: 109%;
   --edition-live-fade: linear-gradient(
     var(--edition-fade-angle),
     #ede8de 0%,
@@ -236,27 +237,27 @@
   :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"])::before {
   background-image: var(--edition-live-fade);
   background-repeat: no-repeat;
-  background-size: 100% var(--edition-fade-height);
+  background-size: var(--edition-fade-width) var(--edition-fade-height);
 }
 
 .edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening])::before {
   background-image: var(--edition-live-fade), var(--edition-opening-paper);
   background-repeat: no-repeat;
-  background-size: 100% var(--edition-fade-height), 100% 100%;
+  background-size: var(--edition-fade-width) var(--edition-fade-height), 100% 100%;
   background-position: left calc(-1 * var(--edition-strip-height)), left top;
 }
 
 /* Keep the fade to the left on narrower layouts. */
 @media (max-width: 760px) {
   .edition {
-    --edition-fade-angle: 138deg;
+    --edition-fade-angle: 140.5deg;
     --edition-fade-height: 62vw;
   }
 }
 
 @media (max-width: 520px) {
   .edition {
-    --edition-fade-angle: 125deg;
+    --edition-fade-angle: 127.25deg;
     --edition-fade-height: 100vw;
   }
 }
