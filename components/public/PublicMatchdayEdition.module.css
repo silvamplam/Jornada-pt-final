@@ -47,9 +47,26 @@
   --edition-opening-gap: 12px;
 }
 
+.edition,
+.matchStrip {
+  --edition-strip-height: 120px;
+}
+
 .edition {
   --edition-ink: #123457;
   --edition-rule: #b6c3ce;
+  --edition-fade-height: calc(var(--edition-strip-height) + min(378px, 30vw));
+  --edition-fade-angle: 151deg;
+  --edition-live-fade: linear-gradient(
+    var(--edition-fade-angle),
+    #ede8de 0%,
+    #eee9df 15%,
+    #efeae0 22%,
+    rgb(239 234 224 / 74%) 26%,
+    rgb(239 234 224 / 29%) 32%,
+    rgb(239 234 224 / 7%) 36%,
+    rgb(239 234 224 / 0%) 39.5%
+  );
   --edition-opening-paper: linear-gradient(110deg, #f5f1e9, #fbfaf6 64%, #f7f4ed);
 }
 
@@ -69,7 +86,6 @@
   --edition-strip-divider: #d3ccbf;
   --edition-strip-top: 6px;
   --edition-strip-inner-rule: 81.6px;
-  --edition-strip-height: 120px;
   position: relative;
   isolation: isolate;
   height: calc(var(--edition-strip-height) - var(--edition-strip-trailing-gap, 0px));
@@ -212,6 +228,37 @@
 .edition :global(.composition-interpretive-opening)::after {
   border-top: var(--edition-opening-rule, 1px solid #cbd5e2);
   background: var(--edition-opening-paper);
+}
+
+/* Continue the strip's paper behind the live headline. Both backgrounds share
+   one gradient, with its second slice starting below the strip's bottom rule. */
+.edition :global(.public-league-match-strip-scroll):has(+ section [data-live-opening])
+  :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"])::before {
+  background-image: var(--edition-live-fade);
+  background-repeat: no-repeat;
+  background-size: 100% var(--edition-fade-height);
+}
+
+.edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening])::before {
+  background-image: var(--edition-live-fade), var(--edition-opening-paper);
+  background-repeat: no-repeat;
+  background-size: 100% var(--edition-fade-height), 100% 100%;
+  background-position: left calc(-1 * var(--edition-strip-height)), left top;
+}
+
+/* Keep the fade to the left on narrower layouts. */
+@media (max-width: 760px) {
+  .edition {
+    --edition-fade-angle: 138deg;
+    --edition-fade-height: 62vw;
+  }
+}
+
+@media (max-width: 520px) {
+  .edition {
+    --edition-fade-angle: 125deg;
+    --edition-fade-height: 100vw;
+  }
 }
 
 .edition :global(.public-matchday-cover) > [data-live-opening],
