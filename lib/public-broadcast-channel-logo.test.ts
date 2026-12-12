@@ -617,6 +617,7 @@ test("a barra de jogos triplica a folga dos logótipos curtos e preserva a Sport
   const shortLogoRule = metaStyles.split(selector + " > span:has(> [data-public-broadcast-logo-visual]) {")[1]?.split("}")[0] ?? "";
   assert.match(shortLogoRule, /--divider-gap: calc\(var\(--match-card-inline-padding\) - 1px\);/);
   assert.match(shortLogoRule, /margin-inline-end: calc\(3 \* var\(--channel-slot-gap\) \+ 2 \* var\(--divider-gap\)\);/);
+  assert.match(shortLogoRule, /translate: 0 -1\.2px;/);
   assert.doesNotMatch(shortLogoRule, /\b(?:width|height|transform|scale):/);
   for (const name of ["Sport TV 1", "Sport TV 2", "Sport TV 3", "Sport TV 4", "Sport TV 5", "Sport TV 6", "Sport TV 7", "Sport TV+"]) {
     assert.equal(isSportTvBroadcastChannel(name), true);

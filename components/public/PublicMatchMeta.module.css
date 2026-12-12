@@ -128,10 +128,11 @@
   transform-origin: right center;
 }
 
-/* Triple the visible gap to the 1px divider for short logos only. */
+/* Keep the triple gap and align short logos with the Sport TV lettering. */
 :global([data-public-match-broadcast]) .compact:not([data-public-match-channel-family="sport-tv"]) .channel > span:has(> [data-public-broadcast-logo-visual]) {
   --divider-gap: calc(var(--match-card-inline-padding) - 1px);
   margin-inline-end: calc(3 * var(--channel-slot-gap) + 2 * var(--divider-gap));
+  translate: 0 -1.2px;
 }
 
 :global([data-public-match-broadcast]) .compact:not([data-public-match-channel-family="sport-tv"]) .channel img {
