@@ -118,6 +118,32 @@ test("a variante Liga + Notícias não atravessa a fronteira da barra branca", (
   assert.match(matchdayPage, /public-league-match-strip-scroll \$\{styles\.matchStrip\}/);
 });
 
+test("na Liga Portugal só a jornada ativa conserva o fundo azul na faixa da época", () => {
+  const styles = readFileSync(leagueNewsStylesPath, "utf8");
+  function rule(selector: string, pseudo = "") {
+    const start = `.topStack[data-competition="liga-portugal"] :global(${selector})${pseudo}`;
+    const block = styles.split(`${start} {`)[1]?.split("}")[0];
+    assert.ok(block, start);
+    return block;
+  }
+
+  const season = rule(".public-season-select");
+  assert.match(season, /border-color:\s*#688db3;/);
+  assert.match(season, /background:\s*transparent;/);
+  const divider = rule(".public-matchday-leg-nav", "::before");
+  assert.match(divider, /background:\s*#466589;/);
+  assert.match(divider, /pointer-events:\s*none;/);
+  const legs = rule(".public-matchday-leg-nav a");
+  assert.match(legs, /border-color:\s*transparent;/);
+  assert.match(legs, /background:\s*transparent;/);
+  assert.match(legs, /color:\s*#cfdeef;/);
+  const current = rule('.public-matchday-leg-nav a[aria-current="true"]');
+  assert.match(current, /font-weight:\s*700;/);
+  assert.match(current, /text-decoration:\s*underline 1\.6px;/);
+  assert.match(rule(".public-matchday-leg-nav a:focus-visible"), /color:\s*#ffffff;/);
+  assert.match(styles, /\.public-matchday-nav-compact a\[aria-current="page"\]\) \{\s*background: var\(--league-header-active, #00518e\);/);
+});
+
 test("o módulo congelado da Home mantém o seu scoping anterior", () => {
   const styles = readFileSync(homeStylesPath, "utf8");
   assert.match(styles, /\.topStack:global\(\.public-top-stack\)\s*\{/);

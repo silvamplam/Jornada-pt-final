@@ -342,6 +342,48 @@
   outline-offset: -3px;
 }
 
+/* Keep the blue fill for the selected matchday and the existing hit areas for both legs. */
+.topStack[data-competition="liga-portugal"] :global(.public-season-select) {
+  border-color: #688db3;
+  background: transparent;
+  color: #eef5fc;
+  font-weight: 400;
+}
+
+.topStack[data-competition="liga-portugal"] :global(.public-matchday-leg-nav) {
+  position: relative;
+}
+
+.topStack[data-competition="liga-portugal"] :global(.public-matchday-leg-nav)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 0.8px;
+  height: 16.8px;
+  margin: auto;
+  background: #466589;
+  pointer-events: none;
+}
+
+.topStack[data-competition="liga-portugal"] :global(.public-matchday-leg-nav a) {
+  border-color: transparent;
+  background: transparent;
+  color: #cfdeef;
+  font-weight: 400;
+}
+
+.topStack[data-competition="liga-portugal"] :global(.public-matchday-leg-nav a:hover),
+.topStack[data-competition="liga-portugal"] :global(.public-matchday-leg-nav a:focus-visible) {
+  color: #ffffff;
+}
+
+.topStack[data-competition="liga-portugal"] :global(.public-matchday-leg-nav a[aria-current="true"]) {
+  color: #ffffff;
+  font-weight: 700;
+  text-decoration: underline 1.6px;
+  text-underline-offset: 0.625em;
+}
+
 .topStack[data-competition="la-liga"] .matchdayBrand,
 .topStack[data-competition="la-liga"] :global(.public-season-select),
 .topStack[data-competition="la-liga"] :global(nav[aria-label="Navegação pública"] a[aria-current="page"]),
