@@ -223,7 +223,7 @@
 /* Keep the paper flat through the lead photo. The photo can move down when
    the copy stacks above it, so follow its bottom edge instead of the title. */
 .edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening]) {
-  --edition-opening-paper: #f2eee6;
+  --edition-opening-paper: #f9f8f5;
   anchor-scope: --edition-lead-photo;
 }
 
@@ -260,6 +260,10 @@
 
 .edition [data-live-opening] :global(.public-cover-headline) {
   border-bottom-color: var(--edition-rule);
+}
+
+.edition [data-live-opening] :global(.public-cover-headline-copy) > :is(:global(.public-headline-author), p) {
+  color: #526277;
 }
 
 /* Let a nested story grid show the paper of its own editorial section. */
