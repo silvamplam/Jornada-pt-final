@@ -90,7 +90,7 @@ export default function PublicMatchdayClassification({ matchday, rows }: { match
                   {columns.map(column => <col key={column.key} data-stat={column.key} />)}
                 </colgroup>
               ))}
-              <colgroup><col className={styles.formColumn} /></colgroup>
+              <colgroup className={styles.formColumn}><col /></colgroup>
               <thead>
                 <tr>
                   <th scope="col" rowSpan={2} className={styles.rank} aria-label="Posição geral">Pos</th>

@@ -60,3 +60,13 @@ test("a vista estreita seleciona um grupo na mesma tabela, sem alterar a classif
   }
   assert.match(narrow, /\.choice:focus-visible \+ \.tab/);
 });
+
+test("a coluna dos últimos quatro deixa de reservar espaço e a diferença de golos cabe a partir de 320px", () => {
+  const phone = css.split("@media (max-width: 595px)")[1];
+  // Hiding only the col leaves an empty colgroup, which still takes up one track.
+  assert.match(component, /<colgroup className=\{styles.formColumn\}><col \/><\/colgroup>/);
+  assert.match(phone, /\.table \.formColumn \{ display: none; \}/);
+  const minWidth = Number(phone.match(/\.table \{ min-width: (\d+)px;/)?.[1]);
+  assert.ok(minWidth <= 320 - 2 * 16);
+  assert.match(phone, /@media \(max-width: 319px\) \{\s*\.guide span \{ display: inline;/);
+});

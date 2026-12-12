@@ -381,11 +381,24 @@
 
 @media (max-width: 595px) {
   .sheet {
-    --club: clamp(124px, 34vw, 160px);
+    --position: clamp(23px, 6.6vw, 28px);
+    --club: clamp(100px, 32vw, 160px);
+    --points: clamp(29px, 8.5vw, 38px);
+    --difference: clamp(28px, 8vw, 36px);
     --form: 0px;
   }
 
+  /* At 320px the matchday shell leaves 288px for all eight statistics. */
+  .table { min-width: 288px; }
   .table .formColumn { display: none; }
+  .table tr > [data-stat],
+  .table tr > .rank { padding-inline: 0; }
+  .table tr > .club { padding-inline: 1px 3px; }
+  .table thead tr:first-child .rank { letter-spacing: 0; }
+
+  .identity { gap: 5px; }
+  .badge :global([data-public-team-badge]) { width: clamp(22px, 6.8vw, 30px); }
+  .identity .badge img { max-width: 100%; max-height: 23px; }
 
   .mobileForm {
     display: flex;
@@ -396,11 +409,23 @@
 
   .table thead .club { text-align: center; }
   .table thead .mobileForm { padding: 3px 0 0; font-size: 10px; }
-  .form { width: 116px; }
-  .form [data-result] { gap: 1px; }
-  .form b { width: 18px; height: 18px; font-size: 12px; }
+  .form { width: min(100%, 116px); gap: 0; }
+  .form [data-result] { flex: 0 0 25%; justify-content: center; gap: 1px; }
+  .form b {
+    width: clamp(14px, 4.35vw, 18px);
+    aspect-ratio: 1;
+    height: auto;
+    font-size: 11px;
+  }
 }
 
-@media (max-width: 461px) {
+@media (max-width: 359px) {
+  .table thead th { font-size: 10px; }
+  .table tbody td { font-size: 11px; }
+  .table col[data-stat="goalsFor"],
+  .table col[data-stat="goalsAgainst"] { width: 21px; }
+}
+
+@media (max-width: 319px) {
   .guide span { display: inline; }
 }
