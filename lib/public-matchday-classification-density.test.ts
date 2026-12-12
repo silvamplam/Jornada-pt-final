@@ -18,12 +18,11 @@ test("a classificação ocupa a largura editorial e mantém as linhas compactas 
   assert.doesNotMatch(css, /translateY/);
 });
 
-test("posição e clube mantêm os mesmos recuos ao percorrer a tabela no telemóvel", () => {
+test("no telemóvel a posição e o clube deslocam-se com a linha sem cobrir os números", () => {
   const mobile = css.slice(css.indexOf("@media (max-width: 639px)"));
   assert.match(css, /\.scroll \{[^}]*overflow-x: auto/);
   assert.match(css, /\.table \.rank \{ width: var\(--position\)/);
-  assert.match(mobile, /\.rank,\s*\.table tr > \.club \{[^}]*position: sticky;[^}]*left: 0;/);
-  assert.match(mobile, /\.table tr > \.club \{\s*left: var\(--position\)/);
+  assert.doesNotMatch(mobile, /position:\s*(sticky|fixed)|touch-action:\s*(none|pan-x|pan-y)/);
   assert.match(mobile, /\.name \{[^}]*white-space: normal/);
 });
 

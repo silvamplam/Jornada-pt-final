@@ -37,15 +37,15 @@ test("os últimos resultados mantêm a letra, o recinto e o detalhe, com três f
   assert.equal(new Set(fills.map(match => match[2])).size, 3);
 });
 
-test("no telemóvel os quatro resultados passam da última coluna para junto do clube fixo", () => {
-  assert.match(component, /className=\{styles.mobileForm\}>Últimos 4/);
-  assert.match(component, /className=\{styles.mobileForm\}><RecentForm results=\{row.recentForm\}/);
-  assert.match(component, /<td className=\{styles.formColumn\}><RecentForm results=\{row.recentForm\}/);
+test("os últimos quatro jogos têm coluna própria, com o clube identificado ao deslizar", () => {
   const [desktop, phone] = css.split("@media (max-width: 595px)");
-  assert.match(desktop, /\.mobileForm \{ display: none; \}/);
-  assert.match(phone, /\.table \.formColumn \{ display: none; \}/);
-  assert.match(phone, /\.mobileForm \{\s*display: flex;/);
-  assert.match(phone, /--form: 0px;/);
+  assert.doesNotMatch(component, /mobileForm/);
+  assert.equal(component.match(/<RecentForm results=\{row.recentForm\}/g)?.length, 1);
+  assert.match(component, /<td className=\{styles.formColumn\}>[\s\S]*?styles.formClub[\s\S]*?row.publicName[\s\S]*?<RecentForm/);
+  assert.match(desktop, /\.formClub \{ display: none; \}/);
+  assert.doesNotMatch(phone, /\.formColumn \{[^}]*display: none/);
+  assert.match(phone, /\.formClub \{\s*display: flex;/);
+  assert.match(phone, /\.scroll \{ scroll-snap-type: x proximity; \}/);
 });
 
 test("a vista estreita seleciona um grupo na mesma tabela, sem alterar a classificação", () => {
@@ -61,12 +61,13 @@ test("a vista estreita seleciona um grupo na mesma tabela, sem alterar a classif
   assert.match(narrow, /\.choice:focus-visible \+ \.tab/);
 });
 
-test("a coluna dos últimos quatro deixa de reservar espaço e a diferença de golos cabe a partir de 320px", () => {
+test("a primeira vista inclui a diferença de golos até aos 320px e a segunda contém a forma recente", () => {
   const phone = css.split("@media (max-width: 595px)")[1];
-  // Hiding only the col leaves an empty colgroup, which still takes up one track.
   assert.match(component, /<colgroup className=\{styles.formColumn\}><col \/><\/colgroup>/);
-  assert.match(phone, /\.table \.formColumn \{ display: none; \}/);
-  const minWidth = Number(phone.match(/\.table \{ min-width: (\d+)px;/)?.[1]);
-  assert.ok(minWidth <= 320 - 2 * 16);
-  assert.match(phone, /@media \(max-width: 319px\) \{\s*\.guide span \{ display: inline;/);
+  assert.match(phone, /--form: 50%;/);
+  const widths = phone.match(/\.table \{\s*width: (\d+)%;\s*min-width: (\d+)px;/);
+  assert.ok(widths);
+  assert.equal(Number(widths[1]) / 2, 100);
+  assert.ok(Number(widths[2]) / 2 <= 320 - 2 * 16);
+  assert.match(phone, /\.guide span \{ display: inline;/);
 });

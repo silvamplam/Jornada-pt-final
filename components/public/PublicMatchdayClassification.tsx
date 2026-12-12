@@ -72,7 +72,7 @@ export default function PublicMatchdayClassification({ matchday, rows }: { match
             </Fragment>
           ))}
           <p className={styles.guide}>
-            Posições da geral.<span> Deslize para ver todas as colunas.</span>
+            Posições da geral.<span> Deslize entre a tabela e os últimos 4 jogos.</span>
           </p>
           <div
             className={styles.scroll}
@@ -95,12 +95,17 @@ export default function PublicMatchdayClassification({ matchday, rows }: { match
                 <tr>
                   <th scope="col" rowSpan={2} className={styles.rank} aria-label="Posição geral">Pos</th>
                   <th scope="col" rowSpan={2} className={styles.club}>
-                    Clube<span className={styles.mobileForm}>Últimos 4</span>
+                    Clube
                   </th>
                   {splits.map(({ key, label }) => (
                     <th scope="colgroup" key={key} data-split={key} colSpan={columns.length}>{label}</th>
                   ))}
-                  <th scope="col" rowSpan={2} className={styles.formColumn}>Últimos 4</th>
+                  <th scope="col" rowSpan={2} className={styles.formColumn}>
+                    <span className={styles.formLine}>
+                      <span className={styles.formClub} aria-hidden="true">Clube</span>
+                      Últimos 4
+                    </span>
+                  </th>
                 </tr>
                 <tr>
                   {splits.map(split => columns.map(({ key, label, description }) => (
@@ -126,7 +131,6 @@ export default function PublicMatchdayClassification({ matchday, rows }: { match
                         <span className={styles.badge} aria-hidden="true">{row.badge}</span>
                         <span className={styles.name} title={row.fullName}>{row.publicName}</span>
                       </span>
-                      <span className={styles.mobileForm}><RecentForm results={row.recentForm} /></span>
                     </th>
                     {splits.map(({ key: split }) => {
                       const stats = split === "total" ? totalClassificationStats(row) : row[split];
@@ -145,7 +149,14 @@ export default function PublicMatchdayClassification({ matchday, rows }: { match
                         );
                       });
                     })}
-                    <td className={styles.formColumn}><RecentForm results={row.recentForm} /></td>
+                    <td className={styles.formColumn}>
+                      <span className={styles.formLine}>
+                        <span className={styles.formClub} aria-hidden="true">
+                          <span>{index + 1}</span>{row.publicName}
+                        </span>
+                        <RecentForm results={row.recentForm} />
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>

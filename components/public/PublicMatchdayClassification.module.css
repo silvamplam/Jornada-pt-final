@@ -208,7 +208,7 @@
   color: #aa2632;
 }
 
-.mobileForm { display: none; }
+.formClub { display: none; }
 
 .form {
   display: inline-flex;
@@ -352,19 +352,6 @@
 
   .table { font-size: 12px; }
 
-  .table tr > .rank,
-  .table tr > .club {
-    position: sticky;
-    z-index: 1;
-    left: 0;
-  }
-
-  .table tr > .club {
-    left: var(--position);
-    box-shadow: inset -1px 0 var(--rule);
-    padding-right: 5px;
-  }
-
   .badge :global([data-public-team-badge]),
   .badge img {
     max-width: 30px;
@@ -385,38 +372,58 @@
     --club: clamp(100px, 32vw, 160px);
     --points: clamp(29px, 8.5vw, 38px);
     --difference: clamp(28px, 8vw, 36px);
-    --form: 0px;
+    --form: 50%;
   }
 
-  /* At 320px the matchday shell leaves 288px for all eight statistics. */
-  .table { min-width: 288px; }
-  .table .formColumn { display: none; }
+  /* Two adjacent views in a single table. No floating cells over the scores. */
+  .scroll { scroll-snap-type: x proximity; }
+  .table { width: 200%; min-width: 576px; }
+  .table thead .rank,
+  .table thead .formColumn { scroll-snap-align: start; }
   .table tr > [data-stat],
   .table tr > .rank { padding-inline: 0; }
   .table tr > .club { padding-inline: 1px 3px; }
   .table thead tr:first-child .rank { letter-spacing: 0; }
+  .table thead tr:first-child .club { text-align: center; }
+  .table tbody tr > th { height: 38px; }
 
   .identity { gap: 5px; }
   .badge :global([data-public-team-badge]) { width: clamp(22px, 6.8vw, 30px); }
   .identity .badge img { max-width: 100%; max-height: 23px; }
+  .guide span { display: inline; }
 
-  .mobileForm {
+  .formLine {
+    display: grid;
+    grid-template-columns: calc(var(--position) + var(--club)) 1fr;
+    align-items: center;
+  }
+
+  .formClub {
     display: flex;
-    justify-content: center;
-    padding-bottom: 4px;
-    color: var(--muted);
+    align-items: center;
+    font-weight: 700;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
-  .table thead .club { text-align: center; }
-  .table thead .mobileForm { padding: 3px 0 0; font-size: 10px; }
-  .form { width: min(100%, 116px); gap: 0; }
-  .form [data-result] { flex: 0 0 25%; justify-content: center; gap: 1px; }
-  .form b {
-    width: clamp(14px, 4.35vw, 18px);
-    aspect-ratio: 1;
-    height: auto;
-    font-size: 11px;
+  .table thead .formClub { padding-left: var(--position); }
+  .formClub span {
+    flex: none;
+    width: var(--position);
+    text-align: center;
+    color: var(--muted);
+    font-weight: 600;
   }
+
+  .form {
+    justify-self: center;
+    justify-content: flex-end;
+    gap: 0;
+    width: min(100%, 220px);
+  }
+
+  .form [data-result] { flex: 0 0 25%; justify-content: center; }
 }
 
 @media (max-width: 359px) {
@@ -424,8 +431,4 @@
   .table tbody td { font-size: 11px; }
   .table col[data-stat="goalsFor"],
   .table col[data-stat="goalsAgainst"] { width: 21px; }
-}
-
-@media (max-width: 319px) {
-  .guide span { display: inline; }
 }
