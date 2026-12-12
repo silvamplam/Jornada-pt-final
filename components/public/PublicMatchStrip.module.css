@@ -1194,16 +1194,24 @@
 .panel[data-visual-variant="clean"] .cleanScheduleHeader {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 6px;
-  width: 100%;
+  padding-inline-start: 3px;
   height: 16px;
+  letter-spacing: 0;
 }
 
 .panel[data-visual-variant="clean"] .cleanScheduleHeader > :global(.public-matchday-mini-time) {
   color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
+  font-size: 10.4px;
+  font-weight: 400;
+  letter-spacing: -0.15px;
+}
+
+.panel[data-visual-variant="clean"] .cleanScheduleSeparator {
+  color: #77808a;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .panel[data-visual-variant="clean"] .cleanScheduleTime {

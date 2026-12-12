@@ -159,6 +159,9 @@ function toCardDisplayCase(value: string) {
     .replace(/\s+/g, " ")
     .replace(/\s*-\s*/g, "-");
 
+  if (/^FC Porto$/i.test(source)) return "Porto";
+  if (/^Vitória SC$/i.test(source)) return "Vitória SC";
+
   return source
     .split(" ")
     .map((word, wordIndex) => {
@@ -435,6 +438,7 @@ function CompactMatchCard({
   const cleanScheduledHeader = hasScheduledHeaderTime ? (
     <span className={styles.cleanScheduleHeader}>
       {scheduleDateOnlyContent}
+      <span className={styles.cleanScheduleSeparator} aria-hidden="true">·</span>
       <span className={styles.cleanScheduleTime} aria-hidden="true">
         {scheduleTimeVisual}
       </span>

@@ -24,13 +24,17 @@ test("a barra neutra usa branco contínuo e divisórias discretas entre jogos", 
 });
 
 
-test("a hora e o canal alinham pela grelha sem deslocamentos locais", () => {
+test("o dia e a hora ficam juntos sobre as equipas e o canal mantém o alinhamento à direita", () => {
+  const component = readFileSync("components/public/PublicMatchStrip.tsx", "utf8");
   const css = readFileSync("components/public/PublicMatchStrip.module.css", "utf8");
   const cleanCss = css.slice(css.indexOf('.panel[data-visual-variant="clean"]'));
   const scheduleRule = cleanCss.match(/\.cleanScheduleHeader\s*\{([^}]*)\}/)?.[1] ?? "";
   const footerRule = cleanCss.match(/> \.broadcast\s*\{([^}]*)\}/)?.[1] ?? "";
 
-  assert.match(scheduleRule, /justify-content:\s*space-between;/);
+  assert.match(scheduleRule, /justify-content:\s*flex-start;/);
+  assert.match(scheduleRule, /gap:\s*6px;/);
+  assert.match(scheduleRule, /padding-inline-start:\s*3px;/);
+  assert.match(component, /\{scheduleDateOnlyContent\}\s*<span[^>]*aria-hidden="true"[^>]*>·<\/span>\s*<span className=\{styles\.cleanScheduleTime\}/);
   assert.match(footerRule, /grid-row:\s*4;/);
   assert.match(footerRule, /justify-content:\s*flex-end;/);
   assert.doesNotMatch(cleanCss, /translate:|translate(?:X|Y)?\(/);
