@@ -218,9 +218,26 @@
   background: var(--edition-opening-paper);
 }
 
-/* One continuous colour across each row, from the strip rule to the end of the live opening. */
+/* Keep the paper flat through the lead photo. The photo can move down when
+   the copy stacks above it, so follow its bottom edge instead of the title. */
 .edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening]) {
-  --edition-opening-paper: linear-gradient(to bottom, #f2eee6, #fcfbf8);
+  --edition-opening-paper: #f2eee6;
+  anchor-scope: --edition-lead-photo;
+}
+
+.edition [data-live-opening] :global(.public-cover-headline .public-editorial-main-image) {
+  anchor-name: --edition-lead-photo;
+}
+
+.edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening])::after {
+  content: "";
+  position: absolute;
+  /* Older engines approximate the stacked layout without measuring it in script. */
+  inset: max(343px, 30%) calc(-1 * var(--edition-bleed)) 0;
+  top: anchor(--edition-lead-photo bottom, 0px);
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--edition-opening-paper), #fcfbf8);
 }
 
 .edition :global(.public-matchday-cover) > [data-live-opening],
