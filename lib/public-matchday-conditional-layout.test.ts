@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { publicLiveOpeningStyles } from "../components/public/publicLiveOpeningStyles";
 
 const layout = readFileSync("components/public/PublicEditorialLayout.tsx", "utf8");
 const sharedStyles = readFileSync("components/public/publicEditorialStyles.ts", "utf8");
@@ -89,6 +90,23 @@ test("o Contexto fecha a coluna pelo crescimento da imagem sem deformação", ()
   assert.doesNotMatch(layout, /data-top-columns="3"[^}]*?grid-template-rows: minmax\(0, 1fr\)/);
 });
 
+test("a abertura viva alinha a entrada lateral com os títulos dos destaques, sem incluir a margem inferior", () => {
+  const withHighlights = ":has(.public-below-headline-highlights)";
+  const rules = publicLiveOpeningStyles.replace(/\s+/g, " ").split("@media (min-width: 841px)")[1];
+  const [columns, desktop] = rules.split("@media (min-width: 1181px)");
+  assert.ok(columns.includes(withHighlights + " .public-below-headline-highlights { padding-bottom: 0;"));
+  assert.ok(columns.includes(withHighlights + " > .public-side-editorial-block .public-side-editorial-image { contain: size;"));
+  assert.ok(columns.includes(withHighlights + " { margin-bottom: 14px;"));
+  assert.ok(desktop.includes(withHighlights + " { margin-bottom: 16px;"));
+
+  const side = " > .public-side-editorial-block .public-side-editorial-inner";
+  const flexible = desktop.indexOf(withHighlights + side + " {");
+  assert.ok(flexible > desktop.indexOf(side + " {"));
+  const lastRule = desktop.slice(flexible).split("}")[0];
+  assert.match(lastRule, /grid-template-rows: minmax\(var\(--opening-photo-height\), 1fr\) auto;/);
+  assert.doesNotMatch(publicLiveOpeningStyles.split("@media (max-width: 760px)")[1], /contain: size/);
+});
+
 test("as variantes são só da Jornada desktop e preservam os três breakpoints", () => {
   assert.match(layout, /@media \(min-width: 1181px\)/);
   assert.match(layout, /data-editorial-scope="matchday"/);
@@ -100,6 +118,8 @@ test("as variantes são só da Jornada desktop e preservam os três breakpoints"
 
 test("PublicContextPostTitle mantém o limite visual dos Destaques", () => {
   assert.match(contextPostTitle, /data-editorial-slot="destaques-da-manchete"/);
+  const sync = contextPostTitle.slice(contextPostTitle.indexOf("const syncClamp"), contextPostTitle.indexOf("const observer"));
+  assert.ok(sync.indexOf("resetClamp();") >= 0 && sync.indexOf("resetClamp();") < sync.indexOf("getBoundingClientRect()"));
   assert.match(contextPostTitle, /editorialBoundary\.getBoundingClientRect\(\)\.bottom - paragraph\.getBoundingClientRect\(\)\.top/);
   assert.match(contextPostTitle, /paragraph\.style\.setProperty\("-webkit-line-clamp"/);
   assert.match(contextPostTitle, /window\.matchMedia\("\(max-width: 1180px\)"\)/);
