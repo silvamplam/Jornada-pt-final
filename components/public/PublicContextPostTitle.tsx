@@ -28,8 +28,14 @@ export default function PublicContextPostTitle({
     };
 
     const syncClamp = () => {
+      // The photo fills any unused space. Measure the text before the previous
+      // line limit can make the photo grow and keep that limit in place.
+      resetClamp();
       if (window.matchMedia("(max-width: 1180px)").matches) {
-        resetClamp();
+        return;
+      }
+
+      if (paragraph.getBoundingClientRect().bottom <= editorialBoundary.getBoundingClientRect().bottom + 0.5) {
         return;
       }
 

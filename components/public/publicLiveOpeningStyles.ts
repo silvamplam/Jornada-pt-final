@@ -3,6 +3,7 @@
 const opening = '.public-editorial-layout-panel[data-editorial-scope="matchday"] .public-matchday-lead-grid[data-live-opening="true"]';
 const balancedOpening = `${opening}[data-top-columns="2"][data-has-latest="false"][data-has-context="true"]`;
 const photoOpening = `${balancedOpening}:has(.public-editorial-main-image > img):has(> .public-side-editorial-block .public-side-editorial-image)`;
+const photoOpeningWithHighlights = `${photoOpening}:has(.public-below-headline-highlights)`;
 
 export const publicLiveOpeningStyles = `
   ${opening} .public-below-headline-highlights .public-cover-story-strip {
@@ -76,6 +77,21 @@ export const publicLiveOpeningStyles = `
       min-height: 0;
       aspect-ratio: auto;
     }
+
+    /* Put the roundup's bottom padding outside both columns. The last line
+       of the side story now shares the bottom edge of the tallest title. */
+    ${photoOpeningWithHighlights} {
+      margin-bottom: 14px;
+    }
+
+    ${photoOpeningWithHighlights} .public-below-headline-highlights {
+      padding-bottom: 0;
+    }
+
+    /* The original image dimensions must not enlarge the grid row. */
+    ${photoOpeningWithHighlights} > .public-side-editorial-block .public-side-editorial-image {
+      contain: size;
+    }
   }
 
   @media (min-width: 1181px) {
@@ -106,20 +122,18 @@ export const publicLiveOpeningStyles = `
     }
 
     ${photoOpening} > .public-side-editorial-block .public-side-editorial-inner {
-      position: relative;
       grid-template-rows: var(--opening-photo-height) auto;
       align-content: start;
     }
 
-    ${photoOpening} > .public-side-editorial-block .public-side-editorial-inner::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      left: calc(var(--opening-column-gap) / -2);
-      width: 1px;
-      height: var(--opening-photo-height);
-      background: #c7cfd5;
-      pointer-events: none;
+    ${photoOpeningWithHighlights} > .public-side-editorial-block .public-side-editorial-inner {
+      grid-template-rows: minmax(var(--opening-photo-height), 1fr) auto;
+    }
+  }
+
+  @media (min-width: 1201px) {
+    ${photoOpeningWithHighlights} {
+      margin-bottom: 16px;
     }
   }
 
