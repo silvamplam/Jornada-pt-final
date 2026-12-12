@@ -9,7 +9,7 @@ import {
   mergePublicMatchStripLiveUpdates,
   type PublicMatchStripLiveUpdate
 } from "@/lib/public-match-strip-live-refresh";
-import { getPublicMatchStripPresentation } from "@/lib/public-match-strip-presentation";
+import { getPublicMatchStripLivePhase, getPublicMatchStripPresentation } from "@/lib/public-match-strip-presentation";
 import type { PublicMatchSummary } from "@/lib/public-match-summary-links";
 import { getPublicMatchStripTheme } from "@/lib/public-match-strip-theme";
 import { getPublicTeamName } from "@/lib/public-team-name";
@@ -409,8 +409,9 @@ function CompactMatchCard({
   ) : presentation.status.kind === "label" ? (
     <span className={styles.stateLabel}>{presentation.status.label}</span>
   ) : scheduleContent;
-  const cleanStateLabel = kind === "live"
-    ? "AGORA"
+  const livePhase = kind === "live" ? getPublicMatchStripLivePhase(match) : null;
+  const cleanStateLabel = livePhase
+    ? livePhase.toUpperCase()
     : kind === "halftime"
       ? "INTERVALO"
       : kind === "postponed"
@@ -427,13 +428,15 @@ function CompactMatchCard({
     : typeof halftimeMinuteSource === "string" && halftimeMinuteSource.trim()
       ? Number(halftimeMinuteSource)
       : null;
-  const cleanMinute = presentation.status.kind === "live"
-    ? presentation.status.minute
-    : kind === "halftime"
-      && halftimeMinuteValue !== null
-      && Number.isFinite(halftimeMinuteValue)
-      ? Math.max(0, Math.floor(halftimeMinuteValue))
-      : null;
+  // A base, por si só, identifica a parte sem simular um relógio em curso.
+  const phaseOnly = match.minute == null && !match.is_clock_running;
+  const cleanMinute = phaseOnly
+    ? null
+    : presentation.status.kind === "live"
+      ? presentation.status.minute
+      : kind === "halftime" && halftimeMinuteValue !== null && Number.isFinite(halftimeMinuteValue)
+        ? Math.max(0, Math.floor(halftimeMinuteValue))
+        : null;
   const cleanHeaderLead = cleanMinute !== null ? `${cleanMinute}'` : null;
   const cleanScheduledHeader = hasScheduledHeaderTime ? (
     <span className={styles.cleanScheduleHeader}>
@@ -449,7 +452,7 @@ function CompactMatchCard({
   ) : cleanStateLabel ? (
     <span
       aria-label={kind === "live"
-        ? `${cleanMinute !== null ? `Minuto ${cleanMinute}. ` : ""}Agora`
+        ? `${cleanMinute !== null ? `Minuto ${cleanMinute}. ` : ""}${livePhase}`
         : kind === "halftime"
           ? `${cleanMinute !== null ? `Minuto ${cleanMinute}. ` : ""}Intervalo`
           : "Adiado"}
@@ -459,9 +462,7 @@ function CompactMatchCard({
         <strong className={styles.cleanStatusLead} aria-hidden="true">
           {cleanHeaderLead}
         </strong>
-      ) : (
-        <span aria-hidden="true" />
-      )}
+      ) : null}
       <span
         aria-hidden="true"
         className={`${styles.cleanStateBadge} ${cleanStateLabelClass}`}

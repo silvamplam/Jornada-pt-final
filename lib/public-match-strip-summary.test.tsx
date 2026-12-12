@@ -57,3 +57,27 @@ test("Crónica abre o artigo do jogo e pode coexistir com o resumo ou aparecer s
   assert.equal(cards.eq(1).find("button").length, 0);
   assert.equal(cards.eq(2).find("a, button").length, 0);
 });
+
+test("cada jogo tem a sua fase, sem confundir uma base parada com o minuto atual", () => {
+  const game: PublicMatchStripMatch = {
+    id: "primeiro", status: "live", matchdayNumber: 14, scheduled_date: null,
+    home_score: 1, away_score: 1, homeTeam: { name: "Casa" }, awayTeam: { name: "Fora" }
+  };
+  const games = [
+    { ...game, minute: 22 },
+    { ...game, id: "segundo", live_base_minute: 63, is_clock_running: false },
+    { ...game, id: "sem-fase" },
+    { ...game, id: "pausa", status: "halftime", live_base_minute: 1 },
+    { ...game, id: "fim", status: "finished" }
+  ];
+  const $ = load(renderToStaticMarkup(<PublicMatchStrip matches={games} />));
+  const cards = $("[data-public-match-card]");
+  const labels = cards.find("[data-public-match-schedule]");
+  assert.deepEqual(labels.map((_, el) => $(el).text()).get(),
+    ["22'1.ª PARTE", "2.ª PARTE", "EM DIRETO", "INTERVALO", "FINAL"]);
+  assert.equal(labels.eq(0).children().attr("aria-label"), "Minuto 22. 1.ª parte");
+  assert.equal(labels.eq(1).children().attr("aria-label"), "2.ª parte");
+  assert.equal(labels.eq(2).children().attr("aria-label"), "Em direto");
+  assert.equal(cards.filter(".public-matchday-mini-card-live").length, 3);
+  assert.equal(cards.find("[data-public-match-team-score]").length, 10);
+});

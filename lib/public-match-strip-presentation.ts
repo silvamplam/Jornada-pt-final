@@ -54,6 +54,20 @@ export type PublicMatchStripPresentation = {
   showChannel: boolean;
 };
 
+// Só a referência gravada pode mudar a parte. O relógio local passa dos 45
+// também nos descontos, antes de o árbitro apitar para o intervalo.
+export function getPublicMatchStripLivePhase(match: LiveMatchClockInput) {
+  const reference = match.live_base_minute ?? match.minute;
+  const minute = typeof reference === "string" && /^\d+$/.test(reference.trim())
+    ? Number(reference)
+    : reference;
+  if (typeof minute !== "number" || !Number.isInteger(minute) || minute < 0 || minute > 90) {
+    return "Em direto";
+  }
+
+  return minute <= 45 ? "1.ª parte" : "2.ª parte";
+}
+
 function statusKind(
   status?: string | null
 ): PublicMatchStripPresentationKind {

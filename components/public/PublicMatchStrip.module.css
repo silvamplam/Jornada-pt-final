@@ -1244,19 +1244,37 @@
   letter-spacing: 0.05em;
 }
 
+.panel[data-visual-variant="clean"] .row > .card:global(.public-matchday-mini-card-live) :is(.teamName, .cleanTeamScore, .cleanStatusLine) {
+  color: #14673b;
+}
+
 .panel[data-visual-variant="clean"] .cleanStateBadgeLive {
-  color: #187043;
+  color: inherit;
+  font-size: 10px;
+  letter-spacing: 0.03em;
 }
 
 .panel[data-visual-variant="clean"] .cleanStateBadgeLive::before {
   display: inline-block;
-  width: 5px;
-  height: 5px;
+  width: 7px;
+  height: 7px;
   margin-right: 5px;
   border-radius: 50%;
-  background: currentColor;
+  background: #098345;
   content: "";
   vertical-align: 1px;
+  animation: matchStripLiveBall 1.45s ease-in-out infinite;
+}
+
+@keyframes matchStripLiveBall {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.32; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel[data-visual-variant="clean"] .cleanStateBadgeLive::before {
+    animation: none;
+  }
 }
 
 .panel[data-visual-variant="clean"] .cleanStateBadgeHalftime {

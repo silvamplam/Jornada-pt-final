@@ -4,6 +4,7 @@ import test from "node:test";
 
 import {
   formatPublicMatchStripScore,
+  getPublicMatchStripLivePhase,
   getPublicMatchStripPresentation,
   type PublicMatchStripPresentationInput
 } from "@/lib/public-match-strip-presentation";
@@ -391,7 +392,7 @@ test("a barra partilhada permanece nos contextos validos e o separador Jogos man
   assert.match(componentSource, /window\.setInterval\([\s\S]*?PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS/);
   assert.match(componentSource, /fetch\(\s*`\/api\/public\/matches\/live\?ids=/);
   assert.match(componentSource, /document\.visibilityState !== "visible"/);
-  assert.match(componentSource, /cleanStateLabel = kind === "live"[\s\S]*?"AGORA"[\s\S]*?kind === "halftime"[\s\S]*?"INTERVALO"[\s\S]*?: null/);
+  assert.match(componentSource, /cleanStateLabel = livePhase[\s\S]*?livePhase\.toUpperCase\(\)[\s\S]*?kind === "halftime"[\s\S]*?"INTERVALO"[\s\S]*?: null/);
   assert.match(componentSource, /const cleanHeaderLead = cleanMinute !== null \? `\$\{cleanMinute\}'` : null/);
   assert.doesNotMatch(componentSource, /const cleanKickoffLabel|cleanHeaderLead = kind === "finished" \? schedule\.visual/);
   assert.match(componentSource, /kind === "finished" \? \(\s*<span className="public-matchday-mini-time" aria-label="Finalizado">FINAL<\/span>/);
@@ -419,4 +420,36 @@ test("a barra partilhada permanece nos contextos validos e o separador Jogos man
   assert.doesNotMatch(componentSource, /public-matchday-live-label/);
   assert.doesNotMatch(componentSource, /finishedLabel|finishedSideScore|finishedScoreSeparator/);
   assert.match(componentSource, /presentation\.center\.kind === "placeholder"/);
+});
+
+test("a fase segue a referência confirmada de cada jogo", () => {
+  for (const minute of [0, "1", 23, " 45 "]) {
+    assert.equal(getPublicMatchStripLivePhase({ minute }), "1.ª parte");
+  }
+  for (const live_base_minute of [46, "63", 90]) {
+    assert.equal(getPublicMatchStripLivePhase({ live_base_minute, minute: 45 }), "2.ª parte");
+  }
+  for (const minute of [null, undefined, "", " ", "inválido", -1, 0.5, 131, NaN]) {
+    assert.equal(getPublicMatchStripLivePhase({ minute }), "Em direto");
+  }
+});
+
+test("os descontos da primeira parte não provocam um recomeço automático", () => {
+  const first = match({
+    status: "live", live_base_minute: 44, is_clock_running: true,
+    live_started_at: "2026-07-26T20:00:00.000Z"
+  });
+  const state = getPublicMatchStripPresentation(first, NOW).status;
+  assert.ok(state.kind === "live");
+  assert.equal(state.minute, 49);
+  assert.equal(getPublicMatchStripLivePhase(first), "1.ª parte");
+  assert.equal(getPublicMatchStripLivePhase({ ...first, live_base_minute: 46 }), "2.ª parte");
+});
+
+test("o verde segue todos os cartões em direto e só a bola pulsa", async () => {
+  const style = await readFile(new URL("../components/public/PublicMatchStrip.module.css", import.meta.url), "utf8");
+  assert.match(style, /\.public-matchday-mini-card-live\) :is\(\.teamName, \.cleanTeamScore, \.cleanStatusLine\)\s*\{\s*color: #14673b;/);
+  assert.match(style, /\.cleanStateBadgeLive::before\s*\{[^}]*animation: matchStripLiveBall/);
+  assert.match(style, /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.cleanStateBadgeLive::before\s*\{\s*animation: none;/);
+  assert.equal(style.match(/animation: matchStripLiveBall/g)?.length, 1);
 });
