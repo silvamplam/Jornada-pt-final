@@ -218,32 +218,9 @@
   background: var(--edition-opening-paper);
 }
 
-/* Only soften the gap above the live lead. Keep one flat shade behind the copy
-   and let the existing paper show through towards the side column. */
-.edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover)
-  > [data-live-opening] :global(.public-cover-headline)::before {
-  --edition-live-fade: calc(18px + var(--edition-opening-extra, 0px));
-  content: "";
-  position: absolute;
-  inset: calc(-1 * var(--edition-live-fade)) 0 0 calc(-1 * var(--edition-bleed));
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    #ede8de,
-    #f8f6f0 var(--edition-live-fade),
-    #f8f6f0 calc(100% - 16px),
-    rgb(248 246 240 / 0%)
-  );
-  mask-image: linear-gradient(to right, #000 54%, transparent);
-}
-
-@media (max-width: 680px) {
-  .edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover)
-    > [data-live-opening] :global(.public-cover-headline)::before {
-    right: calc(-1 * var(--edition-bleed));
-    mask-image: none;
-  }
+/* One continuous colour across each row, from the strip rule to the end of the live opening. */
+.edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening]) {
+  --edition-opening-paper: linear-gradient(to bottom, #f2eee6, #fcfbf8);
 }
 
 .edition :global(.public-matchday-cover) > [data-live-opening],
