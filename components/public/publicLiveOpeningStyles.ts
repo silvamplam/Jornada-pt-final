@@ -20,13 +20,30 @@ export const publicLiveOpeningStyles = `
     line-height: 1.25;
   }
 
+  /* Paint behind the side story without changing its size or image crop.
+     When stacked, start at the story itself and use both paper gutters. */
+  ${balancedOpening} > .public-side-editorial-block {
+    position: relative;
+    isolation: isolate;
+  }
+
+  ${balancedOpening} > .public-side-editorial-block::before {
+    content: "";
+    position: absolute;
+    inset: 0 calc(-1 * var(--edition-bleed, 0px)) -22px;
+    z-index: -1;
+    background: #eef3f8;
+    pointer-events: none;
+  }
+
   @media (min-width: 841px) {
     /* Reuse the space released by the three summaries inside the original
        opening footprint; long headlines can still grow naturally. */
     ${balancedOpening} {
       --opening-photo-height: 312px;
+      --opening-column-gap: 32px;
       grid-template-columns: minmax(0, 1fr) 260px;
-      column-gap: 32px;
+      column-gap: var(--opening-column-gap);
     }
 
     ${balancedOpening} .public-matchday-main-column {
@@ -62,6 +79,12 @@ export const publicLiveOpeningStyles = `
       align-content: stretch;
     }
 
+    /* Match the cover's 18px top padding and the extra space after the games. */
+    ${balancedOpening} > .public-side-editorial-block::before {
+      top: calc(-18px - var(--edition-opening-extra, 0px));
+      left: calc(var(--opening-column-gap) / -2);
+    }
+
     ${balancedOpening} > .public-side-editorial-block .public-side-editorial-inner:has(> .public-side-editorial-image) {
       height: auto;
       min-height: 0;
@@ -82,7 +105,6 @@ export const publicLiveOpeningStyles = `
     ${balancedOpening} {
       --opening-column-gap: 48px;
       grid-template-columns: minmax(0, 1fr) 310px;
-      column-gap: var(--opening-column-gap);
     }
 
     ${balancedOpening} .public-cover-headline {
@@ -106,20 +128,8 @@ export const publicLiveOpeningStyles = `
     }
 
     ${photoOpening} > .public-side-editorial-block .public-side-editorial-inner {
-      position: relative;
       grid-template-rows: var(--opening-photo-height) auto;
       align-content: start;
-    }
-
-    ${photoOpening} > .public-side-editorial-block .public-side-editorial-inner::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      left: calc(var(--opening-column-gap) / -2);
-      width: 1px;
-      height: var(--opening-photo-height);
-      background: #c7cfd5;
-      pointer-events: none;
     }
   }
 
