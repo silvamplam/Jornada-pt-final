@@ -120,12 +120,18 @@
   object-position: left center;
 }
 
-/* Sport TV occupies the first 61.56px of a 64px slot. Keep its right edge
-   fixed as the other channels scale to their own widths in the match strip. */
+/* Sport TV occupies the first 61.56px of a 64px slot. */
 :global([data-public-match-broadcast]) .compact:not([data-public-match-channel-family="sport-tv"]) .channel > span {
-  margin-inline-end: calc(64px - 61.56px);
+  --channel-slot-gap: calc(64px - 61.56px);
+  margin-inline-end: var(--channel-slot-gap);
   justify-content: flex-end;
   transform-origin: right center;
+}
+
+/* Triple the visible gap to the 1px divider for short logos only. */
+:global([data-public-match-broadcast]) .compact:not([data-public-match-channel-family="sport-tv"]) .channel > span:has(> [data-public-broadcast-logo-visual]) {
+  --divider-gap: calc(var(--match-card-inline-padding) - 1px);
+  margin-inline-end: calc(3 * var(--channel-slot-gap) + 2 * var(--divider-gap));
 }
 
 :global([data-public-match-broadcast]) .compact:not([data-public-match-channel-family="sport-tv"]) .channel img {

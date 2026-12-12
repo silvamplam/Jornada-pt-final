@@ -592,7 +592,7 @@ test("a faixa partilhada mantém o canal no rodapé sem redimensionamento local 
   assert.doesNotMatch(cleanStyles, /\.broadcast[^}]*img\s*\{/);
 });
 
-test("a barra de jogos alinha a TVI e a BTV pela direita da Sport TV sem alterar as escalas", async () => {
+test("a barra de jogos triplica a folga dos logótipos curtos e preserva a Sport TV e o texto de substituição", async () => {
   const [componentSource, metaStyles, helperSource] = await Promise.all([
     readFile(matchMetaComponentUrl, "utf8"),
     readFile(matchMetaStylesUrl, "utf8"),
@@ -612,7 +612,12 @@ test("a barra de jogos alinha a TVI e a BTV pela direita da Sport TV sem alterar
   const sport = resolveBroadcastChannelLogoPresentation("Sport TV 1", "https://cdn.example.test/sport-tv-1.svg");
   assert.ok(sport.kind === "image");
   const referenceWidth = Number((54 * sport.opticalScale).toFixed(2));
-  assert.ok(logoRule.includes('margin-inline-end: calc(' + sport.slotMinWidth + 'px - ' + referenceWidth + 'px);'));
+  assert.ok(logoRule.includes('--channel-slot-gap: calc(' + sport.slotMinWidth + 'px - ' + referenceWidth + 'px);'));
+  assert.match(logoRule, /margin-inline-end: var\(--channel-slot-gap\);/);
+  const shortLogoRule = metaStyles.split(selector + " > span:has(> [data-public-broadcast-logo-visual]) {")[1]?.split("}")[0] ?? "";
+  assert.match(shortLogoRule, /--divider-gap: calc\(var\(--match-card-inline-padding\) - 1px\);/);
+  assert.match(shortLogoRule, /margin-inline-end: calc\(3 \* var\(--channel-slot-gap\) \+ 2 \* var\(--divider-gap\)\);/);
+  assert.doesNotMatch(shortLogoRule, /\b(?:width|height|transform|scale):/);
   for (const name of ["Sport TV 1", "Sport TV 2", "Sport TV 3", "Sport TV 4", "Sport TV 5", "Sport TV 6", "Sport TV 7", "Sport TV+"]) {
     assert.equal(isSportTvBroadcastChannel(name), true);
   }
