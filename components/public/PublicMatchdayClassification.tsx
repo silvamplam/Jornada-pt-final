@@ -25,16 +25,23 @@ const columns = [
   { key: "goalDifference", label: "DG", description: "Diferença de golos" },
 ] as const satisfies readonly { key: keyof ClassificationSplit; label: string; description: string }[];
 
+const outcomes: Record<string, string> = { V: "Vitória", E: "Empate", D: "Derrota" };
+const venues: Record<string, string> = { C: "em casa", F: "fora" };
+
 function RecentForm({ results }: { results: ClassificationRow["recentForm"] }) {
   if (!results.length) return <span aria-label="Sem jogos concluídos">—</span>;
 
   return (
     <span className={styles.form}>
-      {results.map(({ label, title }, index) => (
-        <span key={index} data-result={label[0]} title={title} role="img" aria-label={title}>
-          {label[0]}<small>{label.slice(1)}</small>
-        </span>
-      ))}
+      {results.map(({ label, title }, index) => {
+        const [result, , venue] = label;
+        const description = title.replace(label, `${outcomes[result]} ${venues[venue]}`);
+        return (
+          <span key={index} data-result={result} title={description} role="img" aria-label={description}>
+            <b>{result}</b><small>{venue}</small>
+          </span>
+        );
+      })}
     </span>
   );
 }
@@ -87,7 +94,9 @@ export default function PublicMatchdayClassification({ matchday, rows }: { match
               <thead>
                 <tr>
                   <th scope="col" rowSpan={2} className={styles.rank} aria-label="Posição geral">Pos</th>
-                  <th scope="col" rowSpan={2} className={styles.club}>Clube</th>
+                  <th scope="col" rowSpan={2} className={styles.club}>
+                    Clube<span className={styles.mobileForm}>Últimos 4</span>
+                  </th>
                   {splits.map(({ key, label }) => (
                     <th scope="colgroup" key={key} data-split={key} colSpan={columns.length}>{label}</th>
                   ))}
@@ -117,6 +126,7 @@ export default function PublicMatchdayClassification({ matchday, rows }: { match
                         <span className={styles.badge} aria-hidden="true">{row.badge}</span>
                         <span className={styles.name} title={row.fullName}>{row.publicName}</span>
                       </span>
+                      <span className={styles.mobileForm}><RecentForm results={row.recentForm} /></span>
                     </th>
                     {splits.map(({ key: split }) => {
                       const stats = split === "total" ? totalClassificationStats(row) : row[split];
