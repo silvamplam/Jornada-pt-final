@@ -10,6 +10,7 @@ import {
   type EditorialArticlePublishedLiveSnapshotSyncInput,
   type EditorialArticleServiceTransport,
   type EditorialArticleUpdatePayload,
+  type EditorialChronicleChange,
 } from "@/lib/editorial-article-service-internal";
 
 const ARTICLE_ID = "11111111-1111-1111-1111-111111111111";
@@ -80,6 +81,7 @@ function fixture() {
     seasons: new Map<string, { id: string; competition_id: string | null }>(),
     matchdays: new Map<string, { id: string; season_id: string | null }>(),
     inserted: [] as EditorialArticleInsertPayload[],
+    chronicleChanges: [] as (EditorialChronicleChange | undefined)[],
     updated: [] as Array<{
       articleId: string;
       payload: EditorialArticleUpdatePayload;
@@ -113,11 +115,13 @@ function fixture() {
     async readMatchday(matchdayId) {
       return state.matchdays.get(matchdayId) ?? null;
     },
-    async insertArticle(payload) {
+    async insertArticle(payload, chronicle) {
+      state.chronicleChanges.push(chronicle);
       state.inserted.push(payload);
       return [{ id: ARTICLE_ID, slug: payload.slug ?? null }];
     },
-    async updateArticle(articleId, payload) {
+    async updateArticle(articleId, payload, chronicle) {
+      state.chronicleChanges.push(chronicle);
       if (state.persistedArticle) state.persistedArticle = { ...state.persistedArticle, ...payload };
       state.updated.push({ articleId, payload });
       state.updateEvents.push("article-updated");
@@ -157,6 +161,29 @@ function addMatchdayContext(state: ReturnType<typeof fixture>["state"]) {
     season_id: SEASON_ID,
   });
 }
+
+test("a crónica acompanha a gravação, separada da jornada de publicação e da colocação", async () => {
+  const { state, service } = fixture();
+  addMatchdayContext(state);
+  const input = completeInput({ matchday_id: MATCHDAY_ID });
+  const draft = { matchId: "game", gameDayId: "previous-round", expectedMatchId: null, replaceArticleId: null };
+  await service.createArticle(input, { action: "save", chronicle: draft, initialPlacement: "none" });
+  state.currentArticle = { id: ARTICLE_ID, status: "draft", matchday_id: MATCHDAY_ID };
+  const linked = { ...draft, expectedMatchId: draft.matchId };
+  const result = await service.updateArticle(ARTICLE_ID, input, {
+    action: "publish", chronicle: linked, initialPlacement: "headline",
+  });
+  assert.equal(result.matchdayId, MATCHDAY_ID);
+  assert.equal(state.placements[0].placement, "headline");
+  assert.equal(state.placements[0].matchdayId, MATCHDAY_ID);
+  state.currentArticle.status = "published";
+  const clear = { ...linked, gameDayId: null, matchId: null };
+  await service.updateArticle(ARTICLE_ID, input, { action: "save", chronicle: clear, initialPlacement: "none" });
+  await service.updateArticle(ARTICLE_ID, input, { action: "save", initialPlacement: "none" });
+  assert.deepEqual(state.chronicleChanges, [draft, linked, clear, undefined]);
+  assert.equal(state.placements.length, 1);
+  assert.equal(state.snapshotSyncs.length, 2);
+});
 
 async function expectServiceError(
   action: () => Promise<unknown>,

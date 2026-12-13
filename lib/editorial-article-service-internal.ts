@@ -89,9 +89,17 @@ export type EditorialArticlePublishedLiveSnapshotSyncInput = Readonly<{
   article: EditorialArticleUpdatePayload;
 }>;
 
+export type EditorialChronicleChange = Readonly<{
+  matchId: string | null;
+  gameDayId: string | null;
+  expectedMatchId: string | null;
+  replaceArticleId: string | null;
+}>;
+
 export type EditorialArticleWriteOptions = Readonly<{
   action: EditorialArticleAction;
   initialPlacement: EditorialInitialPlacement;
+  chronicle?: EditorialChronicleChange;
 }>;
 
 export type EditorialArticlePlacementFailure = Readonly<{
@@ -146,8 +154,8 @@ export interface EditorialArticleServiceTransport {
   readCompetition(competitionId: string): Promise<CompetitionContextRow | null>;
   readSeason(seasonId: string): Promise<SeasonContextRow | null>;
   readMatchday(matchdayId: string): Promise<MatchdayContextRow | null>;
-  insertArticle(payload: EditorialArticleInsertPayload): Promise<readonly CreatedArticleRow[]>;
-  updateArticle(articleId: string, payload: EditorialArticleUpdatePayload): Promise<void>;
+  insertArticle(payload: EditorialArticleInsertPayload, chronicle?: EditorialChronicleChange): Promise<readonly CreatedArticleRow[]>;
+  updateArticle(articleId: string, payload: EditorialArticleUpdatePayload, chronicle?: EditorialChronicleChange): Promise<void>;
   syncPublishedArticleLiveSnapshots?(
     input: EditorialArticlePublishedLiveSnapshotSyncInput,
   ): Promise<void>;
@@ -429,7 +437,7 @@ export function createEditorialArticleService(
         assertEditorialImageAuthority(payload.image_url);
         await transport.requireImage?.(payload.image_url);
       }
-      const rows = await transport.insertArticle(createInsertPayload(payload, transport));
+      const rows = await transport.insertArticle(createInsertPayload(payload, transport), options.chronicle);
       const created = rows[0];
 
       if (!created?.id || !isEditorialArticleUuid(created.id)) {
@@ -484,7 +492,7 @@ export function createEditorialArticleService(
         ...payload,
         updated_at: transport.now(),
       };
-      await transport.updateArticle(articleId, updatePayload);
+      await transport.updateArticle(articleId, updatePayload, options.chronicle);
       if (currentArticle.status === "published" && targetStatus === "published") {
         await transport.syncPublishedArticleLiveSnapshots?.({
           articleId,

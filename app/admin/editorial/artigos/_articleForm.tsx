@@ -7,9 +7,12 @@ import {
 
 import ExternalArticleImport from "./_externalArticleImport";
 import FreezeArticleImage from "./_freezeArticleImage";
+import ChroniclePicker from "./_chroniclePicker";
+import { singleLink, type ArticleChronicle } from "@/lib/editorial-chronicle";
 
 export type EditorialArticle = {
   id: string;
+  chronicle?: ArticleChronicle | ArticleChronicle[] | null;
   slug: string | null;
   title: string | null;
   subtitle: string | null;
@@ -445,6 +448,7 @@ export function ArticleEditorForm({
   const showSeason = showCompetition && Boolean(initialCompetitionId);
   const showMatchday = currentScope === "matchday" && Boolean(initialSeasonId);
   const allowInitialPlacement = currentStatus !== "published";
+  const chronicle = singleLink(article?.chronicle ?? null);
   const competitionBySeasonId = new Map(seasons.map((season) => [season.id, season.competition_id ?? ""]));
 
   return (
@@ -553,7 +557,7 @@ export function ArticleEditorForm({
       </section>
 
       <details className="article-admin-publication-options">
-        <summary>Onde publicar</summary>
+        <summary>Onde publicar{chronicle ? currentStatus === "published" ? " · Crónica ligada ao jogo" : " · Jogo selecionado" : ""}</summary>
         <p className="article-admin-context-note">
           Ao publicar uma notícia de Jornada, escolhe a colocação inicial. Últimas é opcional e mantém sempre a ordem cronológica, com a notícia mais recente no topo.
         </p>
@@ -624,6 +628,16 @@ export function ArticleEditorForm({
             </select>
           </label>
 
+          <ChroniclePicker
+            articleId={article?.id}
+            current={chronicle}
+            seasonId={initialSeasonId}
+            matchdayId={article?.matchday_id ?? ""}
+            draft={allowInitialPlacement}
+            days={matchdays.map(({ id, season_id, number, label }) => ({
+              id, seasonId: season_id, name: number ? `J${String(number).padStart(2, "0")}` : label || id,
+            }))}
+          />
           {allowInitialPlacement ? (
             <label data-article-initial-placement-field hidden={!showMatchday}>
               <span>Colocação inicial</span>
@@ -1173,6 +1187,34 @@ export const editorialArticleAdminStyles = `
 
   .article-admin-grid label[hidden] {
     display: none !important;
+  }
+
+  .article-admin-grid .article-chronicle {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(96px, 1fr);
+    gap: 8px 12px;
+    margin-top: 14px;
+    align-items: end;
+  }
+  .article-admin-grid .article-chronicle label {
+    max-width: none;
+    margin: 0;
+    min-width: 0;
+  }
+  .article-admin-grid .article-chronicle select { min-width: 0; text-overflow: ellipsis; }
+  .article-admin-grid .article-chronicle small { color: #475569; font-size: 13px; }
+  .article-admin-grid .article-chronicle .article-chronicle-replace {
+    display: flex;
+    align-items: center;
+    color: #92400e;
+  }
+  .article-admin-grid .article-chronicle input[type="checkbox"] {
+    width: 18px;
+    min-height: 18px;
+    flex-shrink: 0;
+  }
+  @media (max-width: 580px) {
+    .article-admin-grid .article-chronicle { grid-template-columns: minmax(0, 1fr); }
   }
 
   .article-admin-grid label > span {

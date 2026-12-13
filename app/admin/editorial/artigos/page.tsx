@@ -1,4 +1,5 @@
 import { fetchSupabaseAdminTable } from "@/lib/supabase";
+import { singleLink } from "@/lib/editorial-chronicle";
 import { getEditorialArticleEditorData } from "@/lib/redacao-automatica/editorial-article-editor-repository-internal";
 import { getEditorialArticleById } from "@/lib/redacao-automatica/editorial-article-editor-repository";
 
@@ -156,6 +157,9 @@ function pageMessage(params: Awaited<NonNullable<PageProps["searchParams"]>>) {
     "missing-slug": "Indica um endereço ou deixa que seja gerado a partir do título.",
     "duplicate-slug": "Já existe um artigo com esse endereço.",
     "invalid-context": "A competição, época e jornada escolhidas não pertencem ao mesmo contexto.",
+    "invalid-chronicle": "Confirma o jogo, a competição e a época em «Onde publicar». Nada foi guardado.",
+    "chronicle-changed": "A ligação ao jogo mudou entretanto. Nada foi guardado. Revê a crónica do cartão em «Onde publicar».",
+    "chronicle-draft-replace": "Só podes substituir outra crónica ao publicar. Para guardar o rascunho escolhe «Sem jogo associado».",
     "invalid-published-at": "A data de publicação não é válida.",
     "missing-ante-title": "O artigo precisa de antetítulo antes de poder ser publicado.",
     "missing-author": "O artigo precisa de autor antes de poder ser publicado.",
@@ -171,7 +175,7 @@ function pageMessage(params: Awaited<NonNullable<PageProps["searchParams"]>>) {
     "missing-link-target": "A ligação pedida já não existe.",
     "link-mismatch": "A ligação atual já não aponta para este artigo.",
     "link-removed": "Ligação removida.",
-    "article-has-links": "Este artigo ainda está ligado a zonas editoriais. Remova primeiro as ligações em Ligado em antes de apagar.",
+    "article-has-links": "Desvincula primeiro o artigo das zonas editoriais e do cartão do jogo em «Onde publicar».",
     "required-field": "Falta preencher um campo obrigatório.",
     constraint: "Os dados introduzidos não cumprem uma regra editorial.",
     permission: "Não existem permissões para concluir esta ação.",
@@ -1040,6 +1044,7 @@ export default async function AdminEditorialArticlesPage({ searchParams }: PageP
   const requestedArticleState = editorData.state;
   const isEditing = Boolean(selectedArticle);
   const canCreate = editorData.request.kind === "absent";
+  const hasChronicle = Boolean(singleLink(selectedArticle?.chronicle ?? null));
   const message = pageMessage(params);
   const technicalDetail = params.error && params.detail ? params.detail : null;
   const selectedLinkData = selectedArticle ? await readArticleLinkPlacements(selectedArticle, context) : { publicPath: null, placements: [] as LinkPlacement[] };
@@ -1109,7 +1114,9 @@ export default async function AdminEditorialArticlesPage({ searchParams }: PageP
           </nav>
         </header>
 
-        {message ? <p className="article-admin-alert">{message}</p> : null}
+        {message ? <p className="article-admin-alert">{message}{hasChronicle && (params.created || params.saved || params.published)
+          ? selectedArticle?.status === "published" ? " Crónica ligada ao cartão do jogo." : " Jogo guardado para publicação."
+          : null}</p> : null}
         {technicalDetail ? (
           <details className="article-admin-error-technical">
             <summary>Detalhes técnicos do erro</summary>
@@ -1229,11 +1236,14 @@ export default async function AdminEditorialArticlesPage({ searchParams }: PageP
               />
             ) : null}
             {selectedArticle ? (
-              selectedLinkData.placements.length > 0 ? (
+              hasChronicle || selectedLinkData.placements.length > 0 ? (
                 <div className="article-admin-delete-form article-admin-linked-removal">
                   <div className="article-admin-linked-removal-copy">
                     <strong>Remover artigo bloqueado</strong>
-                    <p>Este artigo está ligado em:</p>
+                    {hasChronicle ? (
+                      <p>Para retirar a ligação ao cartão, escolhe «Sem jogo associado» em «Onde publicar» e guarda o artigo.</p>
+                    ) : null}
+                    {selectedLinkData.placements.length > 0 ? <p>Este artigo está ligado em:</p> : null}
 
                     <ul className="article-admin-link-list article-admin-linked-removal-list">
                       {selectedLinkData.placements.map((placement, index) => (
@@ -1279,7 +1289,7 @@ export default async function AdminEditorialArticlesPage({ searchParams }: PageP
                     </ul>
 
                     <p className="article-admin-linked-removal-note">
-                      Depois de desvincular todas as zonas editoriais, a remoção do artigo fica disponível.
+                      Depois de retirar todas as ligações, podes remover o artigo.
                     </p>
                   </div>
                 </div>
