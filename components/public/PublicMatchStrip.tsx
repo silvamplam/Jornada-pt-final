@@ -9,7 +9,7 @@ import {
   mergePublicMatchStripLiveUpdates,
   type PublicMatchStripLiveUpdate
 } from "@/lib/public-match-strip-live-refresh";
-import { getPublicMatchStripLivePhase, getPublicMatchStripPresentation } from "@/lib/public-match-strip-presentation";
+import { getPublicMatchStripFocus, getPublicMatchStripLivePhase, getPublicMatchStripPresentation } from "@/lib/public-match-strip-presentation";
 import type { PublicMatchSummary } from "@/lib/public-match-summary-links";
 import { getPublicMatchStripTheme } from "@/lib/public-match-strip-theme";
 import { getPublicTeamName } from "@/lib/public-team-name";
@@ -485,7 +485,8 @@ function CompactMatchCard({
   return (
     <article
       className={`${styles.card} public-matchday-mini-card public-matchday-mini-card-${kind}`}
-      data-live-focus={focus ? "true" : undefined}
+      data-live-focus={focus && (kind === "live" || kind === "halftime") ? "true" : undefined}
+      data-upcoming-focus={focus && kind === "scheduled" ? "true" : undefined}
       data-public-match-card
       data-has-team-scores={cleanTeamScores ? "true" : undefined}
       data-visual-variant={visualVariant}
@@ -625,10 +626,7 @@ export default function PublicMatchStrip({
   );
   const competitionTheme = getPublicMatchStripTheme(competitionSlug);
   const now = new Date(nowMs);
-  const focusedMatch = currentMatches.find((match) => {
-    const kind = getPublicMatchStripPresentation(match, now).kind;
-    return kind === "live" || kind === "halftime";
-  }) ?? null;
+  const focusedMatch = getPublicMatchStripFocus(currentMatches, now);
 
   useEffect(() => {
     setCurrentMatches(matches);

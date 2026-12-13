@@ -95,6 +95,26 @@ function isScheduledStatus(status?: string | null) {
   return !normalized || normalized === "scheduled";
 }
 
+// O estado confirmado prevalece sobre a hora prevista. Não alterar a ordem da barra.
+export function getPublicMatchStripFocus<T extends {
+  status?: string | null;
+  kickoff_at?: string | null;
+}>(matches: readonly T[], now: Date): T | null {
+  let next: T | null = null;
+  let nextTime = Infinity;
+  for (const match of matches) {
+    const kind = statusKind(match.status);
+    if (kind === "live" || kind === "halftime") return match;
+    if (!isScheduledStatus(match.status) || !match.kickoff_at) continue;
+    const time = Date.parse(match.kickoff_at);
+    if (time >= now.getTime() && time < nextTime) {
+      next = match;
+      nextTime = time;
+    }
+  }
+  return next;
+}
+
 export function formatPublicMatchStripScore(
   homeScore?: number | null,
   awayScore?: number | null
