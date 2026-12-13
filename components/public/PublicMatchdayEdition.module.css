@@ -223,7 +223,7 @@
 /* Keep the paper flat through the lead photo. The photo can move down when
    the copy stacks above it, so follow its bottom edge instead of the title. */
 .edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening]) {
-  --edition-opening-paper: #f5f2ec;
+  --edition-opening-paper: #f1ede5;
   anchor-scope: --edition-lead-photo;
 }
 
