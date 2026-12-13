@@ -7,6 +7,8 @@ import { placePublishedArticleInitially } from "@/lib/editorial-matchday-news-fl
 import { syncEditorialArticleLiveSnapshots } from "@/lib/editorial-article-live-snapshot-sync";
 import {
   createEditorialArticleService,
+  EditorialArticleServiceError,
+  type EditorialChronicleChange,
   type EditorialArticleContextInput,
   type EditorialArticleInput,
   type EditorialArticleInsertPayload,
@@ -30,6 +32,7 @@ export {
   type EditorialArticleStatus,
   type EditorialArticleWriteOptions,
   type EditorialArticleWriteResult,
+  type EditorialChronicleChange,
   normalizeEditorialArticleSlug,
 } from "@/lib/editorial-article-service-internal";
 
@@ -63,6 +66,30 @@ type MatchdayContextRow = {
   id: string;
   season_id: string | null;
 };
+
+async function writeChronicle(
+  article: EditorialArticleInsertPayload | (EditorialArticleUpdatePayload & { id: string }),
+  selection: EditorialChronicleChange,
+) {
+  const rows = await writeSupabaseAdminReturning<CreatedArticleRow>(
+    "rpc/save_editorial_match_chronicle",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        p_article: article,
+        p_create: "created_at" in article,
+        p_match_id: selection.matchId,
+        p_game_day_id: selection.gameDayId,
+        p_expected_match_id: selection.expectedMatchId,
+        p_replace_article_id: selection.replaceArticleId,
+      }),
+    },
+  );
+  if (rows.length !== 1 || rows[0].id !== article.id) {
+    throw new EditorialArticleServiceError("save-failed");
+  }
+  return rows;
+}
 
 const service = createEditorialArticleService({
   requireImage: requirePublishableEditorialImage,
@@ -100,7 +127,8 @@ const service = createEditorialArticleService({
     return rows[0] ?? null;
   },
 
-  insertArticle(payload: EditorialArticleInsertPayload) {
+  insertArticle(payload, chronicle) {
+    if (chronicle) return writeChronicle(payload, chronicle);
     return writeSupabaseAdminReturning<CreatedArticleRow>(
       "editorial_articles?select=id,slug",
       {
@@ -110,8 +138,12 @@ const service = createEditorialArticleService({
     );
   },
 
-  updateArticle(articleId: string, payload: EditorialArticleUpdatePayload) {
-    return writeSupabaseAdmin(
+  async updateArticle(articleId, payload, chronicle) {
+    if (chronicle) {
+      await writeChronicle({ ...payload, id: articleId }, chronicle);
+      return;
+    }
+    await writeSupabaseAdmin(
       `editorial_articles?id=eq.${encodeURIComponent(articleId)}`,
       {
         method: "PATCH",

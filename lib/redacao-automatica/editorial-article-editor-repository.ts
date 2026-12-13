@@ -12,7 +12,7 @@ export async function getEditorialArticleById(
 ): Promise<EditorialArticleByIdResult> {
   try {
     const rows = await fetchSupabaseAdminTable<EditorialArticle>(
-      "editorial_articles?select=*"
+      "editorial_articles?select=*,chronicle:match_chronicles(match_id,game:matches(matchday_id))"
       + `&id=eq.${encodeURIComponent(articleId)}&limit=1`,
     );
 

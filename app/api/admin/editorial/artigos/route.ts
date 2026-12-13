@@ -11,6 +11,7 @@ import {
   updateEditorialArticle,
   type EditorialArticleInput,
   type EditorialArticlePlacementFailure,
+  type EditorialChronicleChange,
 } from "@/lib/editorial-article-service";
 import type { EditorialInitialPlacement } from "@/lib/editorial-matchday-news-flow";
 import { syncLatestFourNewsProjection } from "@/lib/editorial-matchday-latest-four-projection";
@@ -135,6 +136,27 @@ function formText(value: FormDataEntryValue | null) {
   return typeof value === "string" ? value : null;
 }
 
+function chronicleFromForm(form: FormData): EditorialChronicleChange | undefined {
+  // Existing clients and ordinary articles never change a match association.
+  if (!form.has("chronicle_match_id")) return;
+  function id(field: string) {
+    const values = form.getAll(field);
+    if (!values.length || (values.length === 1 && values[0] === "")) return null;
+    const value = cleanText(values[0]);
+    if (values.length !== 1 || !isArticleAdminUuid(value)) throw new ArticleAdminError("invalid-chronicle");
+    return value;
+  }
+  const matchId = id("chronicle_match_id");
+  const expectedMatchId = id("chronicle_previous_match_id");
+  const gameDayId = id("chronicle_matchday_id");
+  const replaceArticleId = id("chronicle_replace_article_id");
+  if (!matchId && !expectedMatchId) return;
+  if ((matchId && (!gameDayId || !id("matchday_id"))) || (!matchId && replaceArticleId)) {
+    throw new ArticleAdminError("invalid-chronicle");
+  }
+  return { matchId, expectedMatchId, gameDayId, replaceArticleId };
+}
+
 function articleInputFromFormData(formData: FormData): EditorialArticleInput {
   return {
     label: formText(formData.get("label")),
@@ -194,6 +216,9 @@ function parseSupabaseError(error: unknown): ParsedSupabaseError {
 }
 
 function classifySupabaseError(error: ParsedSupabaseError) {
+  if (["invalid-chronicle", "chronicle-changed", "chronicle-draft-replace"].includes(error.message)) {
+    return error.message;
+  }
   if (error.code === "23505" || /duplicate|unique/i.test(error.message)) {
     return "duplicate-slug";
   }
@@ -303,6 +328,7 @@ async function articleHasActiveLinks(articleId: string, slug: string) {
   const expectedUrl = publicArticlePath(slug);
   const encodedUrl = encodeURIComponent(expectedUrl);
   const queries = [
+    `match_chronicles?select=match_id&article_id=eq.${encodeURIComponent(articleId)}&limit=1`,
     `matchday_editorials?select=id&headline_link_url=eq.${encodedUrl}&limit=1`,
     `matchday_editorials?select=id&complementary_link_url=eq.${encodedUrl}&limit=1`,
     `matchday_editorials?select=id&side_block_link_url=eq.${encodedUrl}&limit=1`,
@@ -370,6 +396,7 @@ async function createArticle(formData: FormData) {
   const result = await createEditorialArticle(articleInputFromFormData(formData), {
     action: editorialAction,
     initialPlacement: cleanInitialPlacement(formData.get("initial_placement")),
+    chronicle: chronicleFromForm(formData),
   });
   const placementError = placementErrorMessage(result.placementFailure);
 
@@ -399,6 +426,7 @@ async function updateArticle(formData: FormData) {
     {
       action: editorialAction,
       initialPlacement: cleanInitialPlacement(formData.get("initial_placement")),
+      chronicle: chronicleFromForm(formData),
     },
   );
   const placementError = placementErrorMessage(result.placementFailure);
