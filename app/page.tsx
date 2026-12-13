@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import PublicCompetitionNavigation from "@/components/public/PublicCompetitionNavigation";
-import homeNewsHeaderStyles from "@/components/public/PublicHomeNewsHeader.module.css";
+import PublicMasthead from "@/components/public/PublicMasthead";
 import { PublicEditorialLayout, type PublicEditorialHighlight, type PublicEditorialLatestNews } from "@/components/public/PublicEditorialLayout";
 import PublicHorizontalNewsStrip from "@/components/public/PublicHorizontalNewsStrip";
 import { readMatchSummariesForDays } from "@/lib/public-match-strip-summaries.server";
@@ -554,22 +553,17 @@ export default async function HomePage() {
   return (
     <main className="public-matchday-shell">
       <style>{publicEditorialStyles}</style>
-      <div className={`public-top-stack ${homeNewsHeaderStyles.topStack} ${homeNewsHeaderStyles.simpleTopStack}`}>
-        <header className="public-site-topbar" aria-label="Topo do Jornada.pt">
-          <Link className={`public-site-brand ${homeNewsHeaderStyles.siteIdentity}`} href="/" aria-label="Jornada.pt">
-            Jornada<span>.pt</span>
-          </Link>
-          <PublicCompetitionNavigation competitions={competitionLinks} showMessageTicker={false} />
-          <div className={homeNewsHeaderStyles.matchdayBrand}>
-            <span>a Jornada</span>
-          </div>
-          <div className="public-site-actions" aria-label="Acoes">
+      <PublicMasthead
+        competitions={competitionLinks}
+        actions={
+          <>
             <span className="public-site-search" aria-label="Pesquisar">Pesquisar</span>
             <Link href="/admin/login">Entrar</Link>
-          </div>
-        </header>
+          </>
+        }
+      >
         <div aria-hidden="true" className="public-home-games-transition-bar" />
-      </div>
+      </PublicMasthead>
 
       <div className={`public-home-match-strip-static ${editionStyles.matchStrip}`}>
         <PublicMatchStrip

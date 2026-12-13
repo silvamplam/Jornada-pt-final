@@ -1,3 +1,4 @@
+import { publicTopNavigationStyles } from "@/components/public/publicEditorialStyles";
 import PublicEditorialImage from "@/components/public/PublicEditorialImage";
 import { getPublicCompetitionMenu } from "@/lib/public-competition-menu";
 import { buildPublicMatchdayLegNavigation } from "@/lib/public-matchday-leg-navigation";
@@ -9,7 +10,8 @@ import {
 } from "@/lib/public-matchday";
 import { getPublicTeamName } from "@/lib/public-team-name";
 import { editorialImageFramingProps } from "@/lib/editorial-image-framing";
-import PublicCompetitionNavigation from "@/components/public/PublicCompetitionNavigation";
+import PublicSeasonNavigation from "@/components/public/PublicSeasonNavigation";
+import PublicMasthead from "@/components/public/PublicMasthead";
 import PublicMatchdayNavigation from "@/components/public/PublicMatchdayNavigation";
 import PublicMatchMeta from "@/components/public/PublicMatchMeta";
 import PublicTeamBadge from "@/components/public/PublicTeamBadge";
@@ -39,238 +41,10 @@ const gamesPageStyles = `
     padding: 0 24px 32px;
   }
 
-  .public-top-stack {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    margin: 0 -24px;
-    padding: 0 24px;
-    border-bottom: 1px solid #d8dee6;
-    background: rgba(255, 255, 255, 0.98);
-    box-shadow: 0 10px 24px rgba(12, 22, 34, 0.08);
-  }
+  ${publicTopNavigationStyles}
 
-  .public-site-topbar {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 22px;
-    align-items: center;
-    min-height: 56px;
-    max-width: 1512px;
-    margin: 0 auto;
-    padding: 0;
-    border-bottom: 1px solid #dfe5ec;
-  }
-
-  .public-site-brand {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 2px;
-    color: #2f343b;
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 29px;
-    font-weight: 900;
-    line-height: 1;
-    text-decoration: none;
-    letter-spacing: -0.02em;
-  }
-
-  .public-site-brand span {
-    color: #6b7480;
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 13px;
-    font-weight: 900;
-    letter-spacing: 0;
-  }
-
-  .public-site-menu {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 18px;
-    align-items: center;
-    font-size: 13px;
-    font-weight: 900;
-    text-transform: uppercase;
-  }
-
-  .public-site-menu a,
-  .public-site-actions a {
-    color: #10151b;
-    text-decoration: none;
-  }
-
-  .public-site-menu a[aria-current="page"] {
-    color: #c40012;
-  }
-
-  .public-site-actions {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    font-size: 13px;
-    font-weight: 900;
-  }
-
-  .public-site-search {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 170px;
-    padding: 6px 11px;
-    border: 1px solid #d8dee6;
-    border-radius: 999px;
-    background: #ffffff;
-    color: #66717f;
-    font-size: 12px;
-    font-weight: 900;
-  }
-
-  .public-site-search::before {
-    content: "⌕";
-    display: grid;
-    place-items: center;
-    width: 20px;
-    height: 20px;
-    border-radius: 999px;
-    background: #ffe04f;
-    color: #10151b;
-    font-size: 13px;
-  }
-
-  .public-season-nav-bar {
-    margin: 0;
-    padding: 0;
-    border-top: 1px solid #dbe4ee;
-    border-bottom: 1px solid #d4deea;
-    background: linear-gradient(180deg, #ffffff 0%, #f4f7fb 100%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 10px 22px rgba(15, 23, 42, 0.045);
-  }
-
-  .public-hidden-heading {
-    display: none;
-  }
-
-  .public-season-nav-inner {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 8px 12px;
-    align-items: center;
-    min-height: 46px;
-    max-width: 1512px;
-    margin: 0 auto;
-    padding: 0;
-    overflow: hidden;
-  }
-
-  .public-season-select-wrap {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 8px;
-    border: 1px solid #ccd8e5;
-    background: linear-gradient(180deg, #ffffff 0%, #f4f7fb 100%);
-    color: #263241;
-    font-size: 10.5px;
-    font-weight: 900;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .public-season-select {
-    min-width: 118px;
-    border: 0;
-    background: transparent;
-    color: #10151b;
-    font: inherit;
-    outline: none;
-    cursor: pointer;
-  }
-
-  .public-matchday-nav {
-    display: flex;
-    flex: 1 1 auto;
-    flex-wrap: nowrap;
-    gap: 0;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-    padding: 0;
-    border-top: 2px solid #10151b;
-    background: #ffffff;
-    white-space: nowrap;
-  }
-
-  .public-matchday-nav::-webkit-scrollbar {
-    display: none;
-  }
-
-  .public-matchday-nav a {
-    display: inline-block;
-    flex: 0 0 auto;
-    padding: 7px 12px;
-    border: 0;
-    border-right: 1px solid #dfe5ec;
-    border-radius: 0;
-    background: #ffffff;
-    color: #263241;
-    font-size: 10.5px;
-    font-weight: 900;
-    text-decoration: none;
-    text-transform: uppercase;
-  }
-
-  .public-matchday-nav a[aria-current="page"] {
-    border-color: #c40012;
-    background: #c40012;
-    color: #ffffff;
-  }
-
-  .public-matchday-leg-nav {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    gap: 0;
-    border-top: 2px solid #10151b;
-    background: #ffffff;
-    white-space: nowrap;
-  }
-
-  .public-matchday-leg-nav a {
-    display: inline-block;
-    padding: 7px 10px;
-    border-right: 1px solid #dfe5ec;
-    background: #ffffff;
-    color: #263241;
-    font-size: 10.5px;
-    font-weight: 900;
-    text-decoration: none;
-    text-transform: uppercase;
-  }
-
-  .public-matchday-leg-nav a[aria-current="true"] {
-    background: #10151b;
-    color: #ffffff;
-  }
-
-  .public-matchday-date-row {
-    display: flex;
-    flex: 0 0 auto;
-    justify-content: flex-end;
-    min-width: 0;
-    margin-left: auto;
-  }
-
-  .public-matchday-date-context {
-    display: inline-flex;
-    align-items: center;
-    max-width: 100%;
-    color: #66717f;
-    font-size: 11px;
-    font-weight: 800;
-    line-height: 1;
-    text-align: right;
-    white-space: nowrap;
+  .public-games-shell {
+    --public-top-gutter: 24px;
   }
 
   .public-games-wrap {
@@ -690,34 +464,12 @@ const gamesPageStyles = `
       padding: 0 14px 26px;
     }
 
-    .public-top-stack {
-      margin: 0 -14px;
-      padding: 0 14px;
+    .public-games-shell {
+      --public-top-gutter: 14px;
     }
 
-    .public-site-topbar,
     .public-games-layout {
       grid-template-columns: 1fr;
-    }
-
-    .public-season-nav-inner {
-      gap: 8px;
-      padding: 8px 16px 9px;
-      overflow-x: auto;
-    }
-
-    .public-site-menu,
-    .public-site-actions {
-      justify-content: flex-start;
-    }
-
-    .public-matchday-date-row {
-      justify-content: flex-start;
-      margin-left: 0;
-    }
-
-    .public-matchday-date-context {
-      text-align: left;
     }
 
     .public-games-card {
@@ -731,10 +483,6 @@ const gamesPageStyles = `
   }
 
   @media (max-width: 640px) {
-    .public-site-search {
-      min-width: 0;
-    }
-
     .public-games-page-title strong {
       font-size: 16px;
     }
@@ -742,201 +490,6 @@ const gamesPageStyles = `
   }
 
 
-  /* JORNADA-CABECALHO-COMPETITIVO-INICIO */
-  .public-season-nav-bar {
-    border-top: 1px solid #e1e6ec;
-    border-bottom: 1px solid #d7dee7;
-    background: #ffffff;
-  }
-
-  .public-season-nav-inner {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr) max-content;
-    gap: 18px;
-    align-items: end;
-    min-height: 78px;
-    max-width: 1512px;
-    margin: 0 auto;
-    padding: 6px 0 0;
-    overflow: hidden;
-  }
-
-  .public-season-context-card {
-    display: grid;
-    align-self: stretch;
-    align-content: end;
-    gap: 6px;
-    min-width: 220px;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .public-season-context-card .public-season-select-wrap {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    width: max-content;
-    max-width: 100%;
-    min-height: 30px;
-    padding: 5px 8px 5px 10px;
-    border: 1px solid #cfd7e1;
-    background: #f8fafc;
-    color: #263241;
-    font-size: 11px;
-    font-weight: 900;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .public-season-context-card .public-season-select {
-    width: auto;
-    min-width: 112px;
-    max-width: 138px;
-    border: 0;
-    background: transparent;
-    color: #10151b;
-    font: inherit;
-    outline: none;
-    cursor: pointer;
-  }
-
-  .public-season-context-card .public-matchday-leg-nav {
-    display: flex;
-    width: max-content;
-    max-width: 100%;
-    align-items: center;
-    gap: 0;
-    padding: 0;
-    border-top: 2px solid #10151b;
-    background: #ffffff;
-    white-space: nowrap;
-  }
-
-  .public-season-context-card .public-matchday-leg-nav a {
-    display: inline-block;
-    min-width: 0;
-    padding: 8px 11px;
-    border: 0;
-    border-right: 1px solid #dfe5ec;
-    border-radius: 0;
-    background: #ffffff;
-    color: #263241;
-    font-size: 11px;
-    font-weight: 900;
-    text-align: center;
-    text-decoration: none;
-    text-transform: uppercase;
-  }
-
-  .public-season-context-card .public-matchday-leg-nav a[aria-current="true"] {
-    background: #10151b;
-    color: #ffffff;
-  }
-
-  .public-matchday-date-row {
-    display: flex;
-    align-self: end;
-    align-items: center;
-    justify-content: flex-end;
-    min-height: 32px;
-    padding: 0 2px 8px 0;
-    border: 0;
-    background: transparent;
-    white-space: nowrap;
-  }
-
-  .public-matchday-date-row .public-matchday-date-context {
-    display: inline;
-    color: #607086;
-    font-size: 10px;
-    font-weight: 700;
-    line-height: 1.25;
-    text-align: right;
-  }
-
-  .public-matchday-date-row .public-matchday-date-context strong {
-    color: #263241;
-    font-weight: 900;
-  }
-
-  @media (max-width: 1180px) {
-    .public-season-nav-inner {
-      grid-template-columns: minmax(194px, max-content) minmax(0, 1fr) max-content;
-      gap: 10px;
-    }
-
-    .public-season-context-card {
-      min-width: 194px;
-    }
-
-    .public-season-context-card .public-season-select-wrap {
-      gap: 6px;
-      padding: 5px 7px;
-    }
-
-    .public-season-context-card .public-season-select {
-      min-width: 96px;
-    }
-
-    .public-season-context-card .public-matchday-leg-nav a {
-      padding: 7px 10px;
-      font-size: 10.5px;
-    }
-
-    .public-matchday-date-row .public-matchday-date-context {
-      font-size: 9.5px;
-    }
-  }
-
-  @media (max-width: 900px) {
-    .public-season-nav-inner {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 8px;
-      align-items: stretch;
-      min-height: 0;
-      padding: 8px 16px 9px;
-      overflow: visible;
-    }
-
-    .public-season-context-card {
-      align-content: start;
-      min-width: 0;
-    }
-
-    .public-matchday-date-row {
-      justify-content: flex-start;
-      min-height: 0;
-      padding: 0;
-    }
-
-    .public-matchday-date-row .public-matchday-date-context {
-      text-align: left;
-    }
-  }
-
-  @media (max-width: 620px) {
-    .public-season-context-card .public-season-select-wrap,
-    .public-season-context-card .public-matchday-leg-nav {
-      width: 100%;
-    }
-
-    .public-season-context-card .public-season-select {
-      flex: 1 1 auto;
-      min-width: 0;
-    }
-
-    .public-season-context-card .public-matchday-leg-nav a {
-      flex: 1 1 50%;
-    }
-
-    .public-matchday-date-row {
-      white-space: normal;
-    }
-  }
-  /* JORNADA-CABECALHO-COMPETITIVO-FIM */
 `;
 
 const civilMonthNames = [
@@ -1399,27 +952,25 @@ export default async function PublicMatchdayGamesPage({ params }: PublicMatchday
   return (
     <main className="public-games-shell">
       <style>{gamesPageStyles}</style>
-      <div className="public-top-stack">
-        <header className="public-site-topbar" aria-label="Topo do Jornada.pt">
-          <a className="public-site-brand" href="/">
-            Jornada<span>.pt</span>
-          </a>
-          <PublicCompetitionNavigation
-            competitions={publicCompetitionMenu}
-            activeCompetitionSlug={context.competition.slug}
-            classificationHref={classificationHref}
-          />
-          <div className="public-site-actions" aria-label="Ações">
+      <PublicMasthead
+        competitions={publicCompetitionMenu}
+        activeCompetitionSlug={context.competition.slug}
+        classificationHref={classificationHref}
+        matchdayNumber={context.matchday.number}
+        dateLabel={selectedMatchdayDateContext}
+        actions={
+          <>
             <span className="public-site-search" aria-label="Pesquisar">Pesquisar</span>
             <a href="/admin/gestor">Entrar</a>
-          </div>
-        </header>
-        <section className="public-season-nav-bar" aria-label="Navegação de jornadas">
+          </>
+        }
+      >
+        <section className="public-season-nav-bar public-games-season-nav" aria-label="Navegação de jornadas">
           <div className="public-hidden-heading">
             <h2>Jornadas</h2>
             <p>Navegação principal da época {context.season.label}.</p>
           </div>
-          <div className="public-season-nav-inner">
+          <PublicSeasonNavigation matchdayNumber={context.matchday.number}>
             <div className="public-season-context-card" aria-label="Contexto da competição">
               <label className="public-season-select-wrap">
                 <span>Época</span>
@@ -1443,6 +994,7 @@ export default async function PublicMatchdayGamesPage({ params }: PublicMatchday
               ) : null}
             </div>
             <PublicMatchdayNavigation
+              className="public-matchday-nav-compact"
               ariaLabel="Jornadas"
               items={visibleMatchdays.map((matchday) => ({
                 id: matchday.id,
@@ -1452,27 +1004,9 @@ export default async function PublicMatchdayGamesPage({ params }: PublicMatchday
               }))}
               storageKey={`public-matchday-nav:${context.competition.slug}:${context.season.label}:games`}
             />
-            <div className="public-matchday-date-row">
-              <span className="public-matchday-date-context">
-                <strong>Data:</strong> {selectedMatchdayDateContext}
-              </span>
-            </div>
-          </div>
+          </PublicSeasonNavigation>
         </section>
-      </div>
-      <script
-        dangerouslySetInnerHTML={{
-          __html: `
-            document.addEventListener("DOMContentLoaded", function () {
-              var select = document.querySelector("[data-season-select]");
-              if (!select) return;
-              select.addEventListener("change", function () {
-                if (select.value) window.location.href = select.value;
-              });
-            });
-          `
-        }}
-      />
+      </PublicMasthead>
 
       <div className="public-games-wrap">
         <section className="public-games-page-head" aria-label="Cabeçalho dos jogos da jornada">

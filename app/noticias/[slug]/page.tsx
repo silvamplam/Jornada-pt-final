@@ -1,23 +1,20 @@
 import PublicEditorialImage from "@/components/public/PublicEditorialImage";
 import { publicTopNavigationStyles } from "@/components/public/publicEditorialStyles";
 import { notFound } from "next/navigation";
-import type { CSSProperties } from "react";
 
 import { publicArticleParagraphs } from "@/lib/public-article-paragraphs";
 import { selectPublicMoreArticles } from "@/lib/public-article-more";
 import { editorialImageFramingProps } from "@/lib/editorial-image-framing";
-import PublicCompetitionNavigation from "@/components/public/PublicCompetitionNavigation";
-import headerStyles from "@/components/public/PublicLeagueNewsHeader.module.css";
+import PublicMasthead from "@/components/public/PublicMasthead";
+import PublicMatchdayHeader from "@/components/public/PublicMatchdayHeader";
 import { readMatchSummariesForDays } from "@/lib/public-match-strip-summaries.server";
 import { readPublicMatchChronicleLinks } from "@/lib/public-match-chronicles";
 import editionStyles from "@/components/public/PublicMatchdayEdition.module.css";
 import PublicMatchStrip from "@/components/public/PublicMatchStrip";
 import PublicSideAdvertisement from "@/components/public/PublicSideAdvertisement";
 import { getPublicCompetitionMenu } from "@/lib/public-competition-menu";
-import { resolvePublicCompetitionMastheadLogoPresentation } from "@/lib/public-competition-navigation";
-import { buildPublicMatchdayLegNavigation } from "@/lib/public-matchday-leg-navigation";
 import { seasonLabelToUrlSegment } from "@/lib/public-matchday";
-import { readPublicArticleMatchdayContext, type PublicArticleMatch } from "@/lib/public-article-matchday-context";
+import { readPublicArticleMatchdayContext } from "@/lib/public-article-matchday-context";
 import { fetchSupabaseAdminTable } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -45,16 +42,7 @@ type PageProps = {
   }>;
 };
 
-function publicCompetitionBarColor(competitionSlug: string) {
-  if (competitionSlug === "liga-portugal") return "#00235a";
-  if (competitionSlug === "premier-league") return "#3d195b";
-  if (competitionSlug === "la-liga") return "#1d2230";
-  return "#262626";
-}
-
 const articlePageStyles = `
-  ${publicTopNavigationStyles}
-
   body {
     margin: 0;
     overflow-x: hidden;
@@ -346,129 +334,6 @@ function publicArticleHref(article: EditorialArticle) {
   return `/noticias/${encodeURIComponent(article.slug)}`;
 }
 
-const civilMonthNames = [
-  "janeiro",
-  "fevereiro",
-  "março",
-  "abril",
-  "maio",
-  "junho",
-  "julho",
-  "agosto",
-  "setembro",
-  "outubro",
-  "novembro",
-  "dezembro"
-];
-
-function parseCivilDate(value: string | null | undefined) {
-  const cleanValue = value ?? "";
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(cleanValue);
-  if (!match) return null;
-
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const validationDate = new Date(Date.UTC(year, month - 1, day));
-  if (
-    validationDate.getUTCFullYear() !== year ||
-    validationDate.getUTCMonth() !== month - 1 ||
-    validationDate.getUTCDate() !== day
-  ) {
-    return null;
-  }
-
-  return { day, month, year, key: cleanValue };
-}
-
-function formatKickoffTime(value: string | null) {
-  if (!value) return "Hora por definir";
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Hora por definir";
-
-  return new Intl.DateTimeFormat("pt-PT", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Europe/Lisbon"
-  }).format(date);
-}
-
-function formatMiniCardKickoff(scheduledDate: string, value: string | null) {
-  if (!value) {
-    const date = parseCivilDate(scheduledDate);
-    return date
-      ? `${String(date.day).padStart(2, "0")}/${String(date.month).padStart(2, "0")} · Hora por definir`
-      : "Hora por definir";
-  }
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return formatMiniCardKickoff(scheduledDate, null);
-
-  const dayMonth = new Intl.DateTimeFormat("pt-PT", {
-    day: "2-digit",
-    month: "2-digit",
-    timeZone: "Europe/Lisbon"
-  }).format(date);
-
-  return `${dayMonth} · ${formatKickoffTime(value)}`;
-}
-
-function formatMatchdayDateContext(matches: PublicArticleMatch[]) {
-  const scheduledDates = matches
-    .map((match) => parseCivilDate(match.scheduled_date))
-    .filter((date): date is NonNullable<typeof date> => date !== null)
-    .sort((firstDate, secondDate) => firstDate.key.localeCompare(secondDate.key));
-
-  if (scheduledDates.length === 0) return "Data por definir";
-
-  const firstDate = scheduledDates[0];
-  const lastDate = scheduledDates[scheduledDates.length - 1];
-  const firstLabel = `${firstDate.day} ${civilMonthNames[firstDate.month - 1]}`;
-  const lastLabel = `${lastDate.day} ${civilMonthNames[lastDate.month - 1]}`;
-  if (firstDate.key === lastDate.key) return firstLabel;
-
-  if (firstDate.year === lastDate.year && firstDate.month === lastDate.month) {
-    return `${firstDate.day}–${lastDate.day} ${civilMonthNames[lastDate.month - 1]}`;
-  }
-
-  return `${firstLabel} – ${lastLabel}`;
-}
-
-function validKickoffTime(value: string | null) {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat("pt-PT", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Europe/Lisbon"
-  }).format(date);
-}
-
-function formatCivilDateRange(firstDate: NonNullable<ReturnType<typeof parseCivilDate>>, lastDate: NonNullable<ReturnType<typeof parseCivilDate>>) {
-  if (firstDate.key === lastDate.key) return `${firstDate.day} de ${civilMonthNames[firstDate.month - 1]} de ${firstDate.year}`;
-  if (firstDate.year === lastDate.year && firstDate.month === lastDate.month) {
-    return `${firstDate.day}–${lastDate.day} de ${civilMonthNames[lastDate.month - 1]} de ${lastDate.year}`;
-  }
-  if (firstDate.year === lastDate.year) {
-    return `${firstDate.day} de ${civilMonthNames[firstDate.month - 1]} – ${lastDate.day} de ${civilMonthNames[lastDate.month - 1]} de ${lastDate.year}`;
-  }
-  return `${firstDate.day} de ${civilMonthNames[firstDate.month - 1]} de ${firstDate.year} – ${lastDate.day} de ${civilMonthNames[lastDate.month - 1]} de ${lastDate.year}`;
-}
-
-function formatPreferredMatchdayDateContext(matches: PublicArticleMatch[], startsOn: string | null, endsOn: string | null) {
-  const startsDate = parseCivilDate(startsOn);
-  const endsDate = parseCivilDate(endsOn);
-  if (startsDate && endsDate) return formatCivilDateRange(startsDate, endsDate);
-  const scheduledDates = matches
-    .map((match) => parseCivilDate(match.scheduled_date))
-    .filter((date): date is NonNullable<typeof date> => date !== null)
-    .sort((firstDate, secondDate) => firstDate.key.localeCompare(secondDate.key));
-  if (scheduledDates.length === 0) return "Data por definir";
-  return formatCivilDateRange(scheduledDates[0], scheduledDates[scheduledDates.length - 1]);
-}
-
 async function readArticle(slug: string) {
   const rows = await fetchSupabaseAdminTable<EditorialArticle>(
     `editorial_articles?select=id,slug,title,subtitle,body,image_url,image_caption,label,author,competition_id,season_id,matchday_id,published_at,created_at&slug=eq.${encodeURIComponent(slug)}&status=eq.published&limit=1`
@@ -510,56 +375,9 @@ export default async function NewsArticlePage({ params }: PageProps) {
   const publishedAt = formatDate(article.published_at ?? article.created_at);
   const paragraphs = publicArticleParagraphs(article.body);
   const articleMatches = articleContext?.matchesForMatchday ?? [];
-  const seasonSegment = articleContext ? seasonLabelToUrlSegment(articleContext.season.label) : null;
-  const matchdayHref = (matchdayNumber: number) =>
-    articleContext && seasonSegment
-      ? `/competicoes/${articleContext.competition.slug}/${seasonSegment}/jornadas/${matchdayNumber}`
-      : "/";
-  const classificationHref = articleContext ? `${matchdayHref(articleContext.matchday.number)}#classificacao` : null;
-  const currentCompetitionMenuItem =
-    articleContext && seasonSegment
-      ? {
-          label: articleContext.competition.name,
-          slug: articleContext.competition.slug,
-          href: matchdayHref(articleContext.matchday.number),
-          logoUrl: articleContext.competition.logo_url
-        }
-      : null;
-  const competitionLogo = resolvePublicCompetitionMastheadLogoPresentation(currentCompetitionMenuItem);
-  const publicCompetitionMenu = currentCompetitionMenuItem
-    ? publicCompetitionMenuBase.map((item) => (item.slug === currentCompetitionMenuItem.slug ? currentCompetitionMenuItem : item))
-    : publicCompetitionMenuBase;
-  const seasonOptions =
-    articleContext && seasonSegment
-      ? articleContext.seasons.map((season) => ({
-          id: season.id,
-          label: season.label,
-          href: `/competicoes/${articleContext.competition.slug}/${seasonLabelToUrlSegment(season.label)}/jornadas/1`
-        }))
-      : [];
-  const currentSeasonHref = articleContext && seasonSegment ? `/competicoes/${articleContext.competition.slug}/${seasonSegment}/jornadas/1` : "/";
-  const matchdayLegNavigation = buildPublicMatchdayLegNavigation(
-    articleContext?.matchdays ?? [],
-    articleContext?.activeParticipantCount,
-    articleContext?.matchday.id
-  );
-  const shouldSplitMatchdayNav = matchdayLegNavigation.applies;
-  const activeMatchdayLeg = matchdayLegNavigation.activeLeg;
-  const visibleMatchdays = matchdayLegNavigation.visibleMatchdays;
-  const firstLegHref = matchdayLegNavigation.firstLegTarget
-    ? matchdayHref(matchdayLegNavigation.firstLegTarget.number)
-    : currentSeasonHref;
-  const secondLegHref = matchdayLegNavigation.secondLegTarget
-    ? matchdayHref(matchdayLegNavigation.secondLegTarget.number)
-    : currentSeasonHref;
-  const selectedMatchdayDateContext = formatPreferredMatchdayDateContext(
-    articleMatches,
-    articleContext?.matchday.starts_on ?? null,
-    articleContext?.matchday.ends_on ?? null
-  );
-  const competitionBarColor = articleContext
-    ? publicCompetitionBarColor(articleContext.competition.slug)
-    : "#262626";
+  const classificationHref = articleContext
+    ? `/competicoes/${articleContext.competition.slug}/${seasonLabelToUrlSegment(articleContext.season.label)}/jornadas/${articleContext.matchday.number}#classificacao`
+    : undefined;
 
   const [sideAdvertisement, chronicleLinks, matchSummaries] = await Promise.all([
     PublicSideAdvertisement({ className: "news-article-ad news-article-ad-link" }),
@@ -570,111 +388,18 @@ export default async function NewsArticlePage({ params }: PageProps) {
   return (
     <div className="news-article-shell">
       <style>{articlePageStyles}</style>
-      <div
-        data-competition={articleContext?.competition.slug}
-        className={`public-top-stack ${headerStyles.topStack} ${
-          articleContext ? "" : headerStyles.simpleTopStack
-        }`}
-      >
-        <header className="public-site-topbar" aria-label="Topo do Jornada.pt">
-          {articleContext && currentCompetitionMenuItem ? (
-            <a className={headerStyles.competitionIdentity} href={currentCompetitionMenuItem.href}>
-              {competitionLogo ? (
-                <img
-                  alt=""
-                  data-variant={competitionLogo.variant}
-                  height={competitionLogo.intrinsicHeight}
-                  src={competitionLogo.logoUrl}
-                  width={competitionLogo.intrinsicWidth}
-                />
-              ) : null}
-              <span>{articleContext.competition.name}</span>
-            </a>
-          ) : (
-            <a className={`public-site-brand ${headerStyles.siteIdentity}`} href="/">
-              Jornada<span>.pt</span>
-            </a>
-          )}
-          <PublicCompetitionNavigation
-            competitions={publicCompetitionMenu}
-            activeCompetitionSlug={articleContext?.competition.slug}
-            classificationHref={classificationHref}
-            showMessageTicker={false}
-          />
-          <a
-            className={headerStyles.matchdayBrand}
-            href="/"
-            aria-label={articleContext ? `Jornada.pt — Jornada ${articleContext.matchday.number}` : "A Jornada"}
-          >
-            <span>a Jornada</span>
-            {articleContext ? <strong>{String(articleContext.matchday.number).padStart(2, "0")}</strong> : null}
-          </a>
-          {articleContext ? (
-            <div className="public-matchday-date-row">
-              <span className="public-matchday-date-context">
-                {selectedMatchdayDateContext}
-              </span>
-            </div>
-          ) : null}
-        </header>
-        {articleContext ? (
-          <section className="public-season-nav-bar" aria-label="Navegação de jornadas" style={{ "--public-season-accent": competitionBarColor } as CSSProperties}>
-            <div className="public-hidden-heading">
-              <h2>Jornadas</h2>
-              <p>Navegação principal da época {articleContext.season.label}.</p>
-            </div>
-            <div className="public-season-nav-inner">
-              <div className="public-season-context-card" aria-label="Contexto da competição">
-                <label className="public-season-select-wrap">
-                  <span>Época</span>
-                  <select className="public-season-select" data-season-select defaultValue={currentSeasonHref}>
-                    {seasonOptions.map((season) => (
-                      <option key={season.id} value={season.href}>
-                        {season.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {shouldSplitMatchdayNav ? (
-                  <nav className="public-matchday-leg-nav" aria-label="Voltas da época">
-                    <a aria-current={activeMatchdayLeg === "first" ? "true" : undefined} href={firstLegHref}>
-                      1.ª volta
-                    </a>
-                    <a aria-current={activeMatchdayLeg === "second" ? "true" : undefined} href={secondLegHref}>
-                      2.ª volta
-                    </a>
-                  </nav>
-                ) : null}
-              </div>
-              <nav className="public-matchday-nav-compact" aria-label="Jornadas da época">
-                {visibleMatchdays.map((matchday) => (
-                  <a
-                    aria-current={matchday.id === articleContext.matchday.id ? "page" : undefined}
-                    href={matchdayHref(matchday.number)}
-                    key={matchday.id}
-                  >
-                    J{String(matchday.number).padStart(2, "0")}
-                  </a>
-                ))}
-              </nav>
-            </div>
-          </section>
-        ) : null}
-      </div>
-      <script
-        dangerouslySetInnerHTML={{
-          __html: `
-            document.addEventListener("DOMContentLoaded", function () {
-              var select = document.querySelector("[data-season-select]");
-              if (select) {
-                select.addEventListener("change", function () {
-                  if (select.value) window.location.href = select.value;
-                });
-              }
-            });
-          `
-        }}
-      />
+      {articleContext ? (
+        <PublicMatchdayHeader
+          context={articleContext}
+          competitions={publicCompetitionMenuBase}
+          classificationHref={classificationHref}
+        />
+      ) : (
+        <>
+          <style>{publicTopNavigationStyles}</style>
+          <PublicMasthead competitions={publicCompetitionMenuBase} />
+        </>
+      )}
       {articleMatches.length > 0 ? (
         <section
           className={`public-league-match-strip-scroll ${editionStyles.articleStrip}`}

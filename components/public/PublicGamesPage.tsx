@@ -1,5 +1,6 @@
 import Link from "next/link";
-import PublicCompetitionNavigation from "@/components/public/PublicCompetitionNavigation";
+import PublicSeasonNavigation from "@/components/public/PublicSeasonNavigation";
+import PublicMasthead from "@/components/public/PublicMasthead";
 import PublicMatchdayNavigation from "@/components/public/PublicMatchdayNavigation";
 import PublicMatchMeta from "@/components/public/PublicMatchMeta";
 import PublicTeamBadge from "@/components/public/PublicTeamBadge";
@@ -88,31 +89,6 @@ type PublicGamesPageContentProps = {
 };
 
 const gamesPageStyles = `
-  .public-games-season-nav [data-phase] {
-    grid-template-rows: auto;
-    min-width: 0;
-  }
-
-  .public-games-season-nav [data-phase] > [aria-hidden="true"] {
-    display: none;
-  }
-
-  .public-games-season-nav [data-phase] .public-matchday-nav {
-    grid-column: auto;
-    grid-row: auto;
-  }
-
-  .public-games-season-nav [data-phase] .public-matchday-nav a[data-active="true"] {
-    color: #202428;
-  }
-
-  @media (max-width: 980px) {
-    .public-games-season-nav [data-phase] {
-      grid-column: 1 / -1;
-      grid-row: 2;
-    }
-  }
-
   .public-games-page {
     max-width: 1180px;
     margin: 26px auto 72px;
@@ -1092,28 +1068,26 @@ export default async function PublicGamesPageContent({ competitionSlug, seasonLa
     <main className="public-matchday-shell">
       <style>{publicEditorialStyles}</style>
       <style>{gamesPageStyles}</style>
-      <div className="public-top-stack">
-        <header className="public-site-topbar" aria-label="Topo do Jornada.pt">
-          <Link className="public-site-brand" href="/" aria-label="Jornada.pt">
-            Jornada<span>.pt</span>
-          </Link>
-          <PublicCompetitionNavigation
-            competitions={competitionLinks}
-            activeCompetitionSlug={competition?.slug}
-            classificationHref={classificacaoHref}
-          />
-          <div className="public-site-actions" aria-label="Acoes">
+      <PublicMasthead
+        competitions={competitionLinks}
+        activeCompetitionSlug={navigationCompetitionSlug}
+        classificationHref={classificacaoHref}
+        matchdayNumber={navigationMatchdayNumber}
+        dateLabel={hasSeasonNavigation ? navigationDateContext : null}
+        actions={
+          <>
             <span className="public-site-search" aria-label="Pesquisar">Pesquisar</span>
             <Link href="/admin/login">Entrar</Link>
-          </div>
-        </header>
+          </>
+        }
+      >
         {hasSeasonNavigation ? (
           <section className="public-season-nav-bar public-games-season-nav" aria-label="Navegacao de jornadas">
             <div className="public-hidden-heading">
               <h2>Jornadas</h2>
               <p>Navegacao principal da epoca {navigationSeasonLabel}.</p>
             </div>
-            <div className="public-season-nav-inner">
+            <PublicSeasonNavigation matchdayNumber={navigationMatchdayNumber}>
               <div className="public-season-context-card" aria-label="Contexto da competição">
                 <label className="public-season-select-wrap">
                   <span>Época</span>
@@ -1137,6 +1111,7 @@ export default async function PublicGamesPageContent({ competitionSlug, seasonLa
                 ) : null}
               </div>
               <PublicMatchdayNavigation
+                className="public-matchday-nav-compact"
                 ariaLabel="Jornadas"
                 items={visibleMatchdays.flatMap((item) => (
                   item.number
@@ -1150,28 +1125,10 @@ export default async function PublicGamesPageContent({ competitionSlug, seasonLa
                 ))}
                 storageKey={`public-matchday-nav:${activeCompetitionSlug ?? "global"}:${season?.label ?? "sem-epoca"}:games-index`}
               />
-              <div className="public-matchday-date-row">
-                <span className="public-matchday-date-context">
-                  <strong>Data:</strong> {navigationDateContext}
-                </span>
-              </div>
-            </div>
+            </PublicSeasonNavigation>
           </section>
         ) : null}
-      </div>
-      <script
-        dangerouslySetInnerHTML={{
-          __html: `
-            document.addEventListener("DOMContentLoaded", function () {
-              var select = document.querySelector("[data-games-season-select]");
-              if (!select) return;
-              select.addEventListener("change", function () {
-                if (select.value) window.location.href = select.value;
-              });
-            });
-          `
-        }}
-      />
+      </PublicMasthead>
 
       <div className="public-games-page">
         <div className="public-games-layout">

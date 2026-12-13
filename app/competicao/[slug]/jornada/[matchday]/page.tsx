@@ -5,7 +5,6 @@ import { SiteHeader } from "@/components/SiteHeader";
 import {
   applyBroadcastOverridesToCompetitionContext,
   getCompetitionContext,
-  getCompetitions,
   getMatchdayStaticParams
 } from "@/lib/jornada";
 import { getPublicBroadcastOverrides } from "@/lib/supabase";
@@ -36,7 +35,7 @@ export default async function MatchdayPage({ params }: MatchdayPageProps) {
 
   return (
     <>
-      <SiteHeader competitions={getCompetitions()} activeSlug={context.competition.slug} />
+      <SiteHeader context={context} />
       <div className="page-shell">
         <ContextHeader mode="competition" context={context} />
         <ContextDashboard context={context} />

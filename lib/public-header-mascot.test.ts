@@ -41,35 +41,59 @@ test("mantem o boneco com gravata e resposta imediata", async () => {
   assert.match(stylesSource, /a\[data-active="true"\][\s\S]*?color:\s*#ffffff/);
 });
 
-test("a jornada usa faixa compacta sem boneco e os restantes contextos preservam a navegação partilhada", async () => {
-  const sources = await Promise.all(integrationUrls.map((url) => readFile(url, "utf8")));
-  const competitionSource = sources[0];
-  const sharedStylesSource = await readFile(sharedStylesUrl, "utf8");
+test("a jornada e a notícia contextual usam a faixa compacta sem boneco", async () => {
+  const [competitionSource, newsSource, header, masthead, sharedStylesSource] = await Promise.all([
+    readFile(integrationUrls[0], "utf8"),
+    readFile(integrationUrls[2], "utf8"),
+    readFile(new URL("../components/public/PublicMatchdayHeader.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../components/public/PublicMasthead.tsx", import.meta.url), "utf8"),
+    readFile(sharedStylesUrl, "utf8")
+  ]);
 
-  assert.match(competitionSource, /public-season-context-card/);
-  assert.match(competitionSource, /public-matchday-date-row/);
-  assert.match(competitionSource, /<strong>Data:<\/strong>/);
-  assert.match(competitionSource, /className="public-matchday-nav-compact"/);
-  assert.match(competitionSource, /publicTopNavigationStyles/);
+  for (const source of [competitionSource, newsSource]) {
+    assert.match(source, /<PublicMatchdayHeader\b/);
+    assert.doesNotMatch(source, /PublicMatchdayNavigation|public-matchday-status-card|Jornada selecionada/);
+  }
+  assert.match(header, /<PublicMasthead\b/);
+  assert.match(header, /public-season-context-card/);
+  assert.match(header, /className="public-matchday-nav-compact"/);
+  assert.match(header, /href=\{matchdayHref\(matchday\.number\)\}/);
+  assert.match(header, /publicTopNavigationStyles/);
+  assert.match(header, /dateLabel=\{selectedMatchdayDateContext\}/);
+  assert.doesNotMatch(header, /PublicMatchdayNavigation|public-season-competition-emblem/);
+  assert.match(masthead, /<PublicCompetitionNavigation\b/);
+  assert.match(masthead, /showMessageTicker=\{false\}/);
+  assert.match(masthead, /className=\{headerStyles\.date\}/);
+  assert.doesNotMatch(masthead, /PublicMatchdayNavigation|public-season-competition-emblem/);
   assert.match(
     sharedStylesSource,
     /\.public-season-nav-bar\s*\{[\s\S]*?background:\s*#ffffff;[\s\S]*?color:\s*#202428/
   );
-  assert.match(competitionSource, /showMessageTicker=\{false\}/);
   assert.match(
     sharedStylesSource,
     /\.public-matchday-nav,[\s\S]*?\.public-matchday-nav-compact \{[\s\S]*?overflow-x:\s*auto/
   );
   assert.doesNotMatch(competitionSource, /public-season-competition-emblem/);
-  assert.match(competitionSource, /<PublicCompetitionNavigation/);
-  assert.doesNotMatch(competitionSource, /import PublicMatchdayNavigation|<PublicMatchdayNavigation/);
-  assert.doesNotMatch(competitionSource, /public-matchday-status-card|Jornada selecionada/);
   assert.match(competitionSource, /<PublicMatchStrip/);
   assert.doesNotMatch(competitionSource, />Jogos<\/a>/);
+});
 
-  for (const source of sources.slice(1)) {
+test("as duas páginas de jogos mantêm o boneco, os destinos e a posição por competição e época", async () => {
+  const [games, index] = await Promise.all([
+    readFile(integrationUrls[1], "utf8"),
+    readFile(integrationUrls[3], "utf8")
+  ]);
+  for (const source of [games, index]) {
+    assert.match(source, /<PublicMasthead\b[\s\S]*?<PublicMatchdayNavigation\b[\s\S]*?<\/PublicMasthead>/);
     assert.match(source, /public-season-context-card/);
-    assert.match(source, /public-matchday-date-row/);
+    assert.match(source, /href=\{firstLegHref\}/);
+    assert.match(source, /href=\{secondLegHref\}/);
     assert.doesNotMatch(source, /public-matchday-status-card|Jornada selecionada/);
   }
+  assert.match(games, /href: gamesPageHref\(matchday\.number\)/);
+  assert.match(games, /dateLabel=\{selectedMatchdayDateContext\}/);
+  assert.match(games, /storageKey=\{`public-matchday-nav:\$\{context\.competition\.slug\}:\$\{context\.season\.label\}:games`\}/);
+  assert.match(index, /href: navigationMatchdayHref\(item\.number\)/);
+  assert.match(index, /dateLabel=\{[^}]*navigationDateContext/);
+  assert.match(index, /storageKey=\{`public-matchday-nav:\$\{activeCompetitionSlug \?\? "global"\}:\$\{season\?\.label \?\? "sem-epoca"\}:games-index`\}/);
 });

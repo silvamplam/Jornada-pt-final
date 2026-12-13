@@ -67,8 +67,10 @@ test("capa e Editorial completo partilham o cabeçalho e a faixa aprovados", () 
     assert.match(page, /getPublicCompetitionMenu/);
     assert.match(page, /public-league-match-strip-scroll/);
   }
-  assert.match(header, /PublicLeagueNewsHeader\.module\.css/);
-  assert.match(header, /PublicCompetitionNavigation/);
+  assert.match(header, /<PublicMasthead/);
+  const masthead = source("components/public/PublicMasthead.tsx");
+  assert.match(masthead, /PublicLeagueNewsHeader\.module\.css/);
+  assert.match(masthead, /<PublicCompetitionNavigation/);
   assert.match(model, /buildPublicMatchdayLegNavigation/);
   assert.match(fullPage, /classificationHref=\{classificationHref\}/);
   assert.match(fullPage, /PublicSideAdvertisement/);

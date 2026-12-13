@@ -16,6 +16,7 @@ type PublicCompetitionNavigationProps = {
   activeCompetitionSlug?: string | null;
   classificationHref?: string | null;
   showMessageTicker?: boolean;
+  showCompetitionEmblem?: boolean;
 };
 
 function isCurrentClassificationHash(href: string | null | undefined) {
@@ -36,7 +37,8 @@ export default function PublicCompetitionNavigation({
   competitions,
   activeCompetitionSlug,
   classificationHref,
-  showMessageTicker = true
+  showMessageTicker = true,
+  showCompetitionEmblem = true
 }: PublicCompetitionNavigationProps) {
   const [classificationHashIsActive, setClassificationHashIsActive] = useState(false);
 
@@ -115,7 +117,7 @@ export default function PublicCompetitionNavigation({
           className={`${styles.link} ${styles.classificationLink}`}
           href={classificationHref}
         >
-          {activeCompetitionLogo ? (
+          {showCompetitionEmblem && activeCompetitionLogo ? (
             <img
               alt=""
               aria-hidden="true"

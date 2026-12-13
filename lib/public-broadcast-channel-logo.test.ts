@@ -13,11 +13,12 @@ import {
 async function readHeaderIntegration(url: URL) {
   const source = await readFile(url, "utf8");
   if (!source.includes("<PublicMatchdayHeader")) return source;
-  const [header, model] = await Promise.all([
+  const [header, masthead, model] = await Promise.all([
+    readFile(new URL("../components/public/PublicMasthead.tsx", import.meta.url), "utf8"),
     readFile(new URL("../components/public/PublicMatchdayHeader.tsx", import.meta.url), "utf8"),
     readFile(new URL("./public-matchday-header.ts", import.meta.url), "utf8"),
   ]);
-  return source + "\n" + header + "\n" + model;
+  return source + "\n" + header + "\n" + masthead + "\n" + model;
 }
 
 const componentUrl = new URL("../components/public/BroadcastChannelLogo.tsx", import.meta.url);

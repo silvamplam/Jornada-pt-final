@@ -45,22 +45,12 @@ test("mobile masthead contains both season rows and stays in document flow above
   assert.doesNotMatch(header, /@media \(max-width: 520px\)/);
 });
 
-test("mobile hides only redundant lockup names and preserves the accessible link label", () => {
-  const mobile = mediaBlock(header, 760);
-  const selector = '.competitionIdentity img:is([data-variant="laliga-horizontal"], [data-variant="premier-league-lockup"]) + span';
-  const hiddenLabel = rule(mobile, selector);
-  assert.match(hiddenLabel, /clip-path:\s*inset\(50%\)/);
-  assert.match(hiddenLabel, /position:\s*absolute/);
-  assert.doesNotMatch(hiddenLabel, /display:\s*none|visibility:\s*hidden/);
-  for (const variant of ["laliga-horizontal", "premier-league-lockup", "liga-portugal-horizontal", "fallback", null]) {
-    const logo = variant ? `<img alt="" data-variant="${variant}">` : "";
-    const $ = load(`<a class="competitionIdentity">${logo}<span>Competition name</span></a>`);
-    const incorporatesName = variant === "laliga-horizontal" || variant === "premier-league-lockup";
-    assert.equal($(selector).length, incorporatesName ? 1 : 0, String(variant));
-    assert.equal($("a").text(), "Competition name");
-  }
-  const desktop = header.slice(0, header.indexOf("@media (max-width: 760px)"));
-  assert.equal(desktop.includes(selector), false);
+test("the small league logo keeps an accessible label at every width, with text fallback", () => {
+  const component = readFileSync("components/public/PublicMasthead.tsx", "utf8");
+  assert.match(component, /className=\{headerStyles\.competitionIdentity\}[^>]*aria-label=\{competition\.label\}/);
+  assert.match(component, /competitionLogo \? \(\s*<img\s+alt=""[^>]*\/>\s*\) : competition\.label/);
+  assert.match(rule(header, ".competitionIdentity img"), /width:\s*80px/);
+  assert.match(rule(mediaBlock(header, 760), ".competitionIdentity img"), /width:\s*72px/);
 });
 
 test("one-column mobile highlight rule reaches three stories without affecting the Home scope", () => {

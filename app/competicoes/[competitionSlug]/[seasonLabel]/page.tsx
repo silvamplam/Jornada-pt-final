@@ -1,5 +1,5 @@
 import Link from "next/link";
-import PublicCompetitionNavigation from "@/components/public/PublicCompetitionNavigation";
+import PublicMasthead from "@/components/public/PublicMasthead";
 import { publicEditorialStyles } from "@/components/public/publicEditorialStyles";
 import { readPublicCompetitionMenu } from "@/lib/public-competition-menu";
 import { selectPublicCompetitionEntryMatchday } from "@/lib/public-competition-matchday-entry";
@@ -187,21 +187,16 @@ export default async function PublicSeasonLandingPage({ params }: SeasonLandingP
           line-height: 1.45;
         }
       `}</style>
-      <div className="public-top-stack">
-        <header className="public-site-topbar" aria-label="Topo do Jornada.pt">
-          <Link className="public-site-brand" href="/">
-            Jornada<span>.pt</span>
-          </Link>
-          <PublicCompetitionNavigation
-            competitions={publicCompetitionMenu}
-            activeCompetitionSlug={competitionSlug}
-          />
-          <div className="public-site-actions" aria-label="Acoes">
+      <PublicMasthead
+        competitions={publicCompetitionMenu}
+        activeCompetitionSlug={competitionSlug}
+        actions={
+          <>
             <span className="public-site-search" aria-label="Pesquisar">Pesquisar</span>
             <Link href="/admin/gestor">Entrar</Link>
-          </div>
-        </header>
-      </div>
+          </>
+        }
+      />
       <section className="public-season-empty" aria-label="Epoca sem jornadas">
         <p>{competitionName} / {cleanText(context?.season.label) || seasonLabel.replace(/-/g, "/")}</p>
         <h1>Sem jornadas disponiveis</h1>
