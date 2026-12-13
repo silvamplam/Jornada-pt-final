@@ -222,7 +222,7 @@
 
 /* The bottom rule belongs to the whole headline, including its padding. */
 .edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening]) {
-  --edition-opening-paper: #f1ede5;
+  --edition-opening-paper: #f3f0e9;
   anchor-scope: --edition-headline;
 }
 
@@ -260,6 +260,10 @@
 
 .edition [data-live-opening] :global(.public-cover-headline-copy) > :is(:global(.public-headline-author), p) {
   color: #526277;
+}
+
+.edition [data-live-opening] :global(.public-side-editorial-label) {
+  color: var(--edition-ink);
 }
 
 /* Let a nested story grid show the paper of its own editorial section. */
