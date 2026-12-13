@@ -452,15 +452,15 @@ function jsonLdAuthors(
 
 function domAuthors($: CheerioRoot, titleArea: CheerioSelection): readonly string[] {
   const names: string[] = [];
-  titleArea
-    .children(".bloco_journalists")
-    .find(".journalist p.name")
-    .each((_index, element) => {
-      const name = normalizeArticleText($(element).text());
-      if (name) {
-        names.push(name);
-      }
-    });
+  const authors = titleArea.hasClass("news-entrance__info-wrapper")
+    ? titleArea.children(".journalists").find(".journalists__name")
+    : titleArea.children(".bloco_journalists").find(".journalist p.name");
+  authors.each((_index, element) => {
+    const name = normalizeArticleText($(element).text());
+    if (name) {
+      names.push(name);
+    }
+  });
   return uniqueNames(names);
 }
 
@@ -565,7 +565,9 @@ function combineLisbonCalendarDateAndClock(
 }
 
 function domPublishedClock(titleArea: CheerioSelection): string | null {
-  const clone = titleArea.clone();
+  const clone = titleArea.hasClass("news-entrance__info-wrapper")
+    ? titleArea.find(".news-entrance__date").clone()
+    : titleArea.clone();
   clone.children("h1, p, .bloco_journalists").remove();
   clone.find("script, style, noscript").remove();
   const matches = clone.text().match(CLOCK_PATTERN) ?? [];
@@ -720,6 +722,10 @@ function domImage($: CheerioRoot, mainArticle: CheerioSelection): string | null 
   return selectedImage;
 }
 
+function isRestrictedFlag(value: unknown): boolean {
+  return value === false || normalizeArticleText(value)?.toLowerCase() === "false";
+}
+
 function hasExplicitAccessRestriction(value: unknown, depth = 0): boolean {
   if (depth > MAX_JSON_LD_DEPTH) {
     return false;
@@ -733,7 +739,7 @@ function hasExplicitAccessRestriction(value: unknown, depth = 0): boolean {
     return false;
   }
 
-  if (value.isAccessibleForFree === false) {
+  if (isRestrictedFlag(value.isAccessibleForFree)) {
     return true;
   }
 
@@ -785,13 +791,20 @@ function extractBodyBlocks(
     }
   }
 
-  bodyElement.children().each((_index, element) => {
+  // Only direct story paragraphs belong to the current template. Related
+  // cards, ads, captions and embedded media also contain paragraphs.
+  const current = bodyElement.is("section.news-content");
+  const children = current
+    ? bodyElement.children("p.news-content__paragraph").not("[hidden], [aria-hidden='true']")
+    : bodyElement.children();
+  children.each((_index, element) => {
     const child = $(element);
     if (isExcludedBodyChild(child)) {
       return;
     }
 
     if (child.is("p")) {
+      if (current) child.find("br").replaceWith(" ");
       addParagraph(child.text());
       return;
     }
@@ -804,9 +817,12 @@ function extractBodyBlocks(
   return blocks;
 }
 
-function externalArticleId($: CheerioRoot): string | null {
+function externalArticleId($: CheerioRoot, entrance: CheerioSelection): string | null {
   const values = new Set<string>();
-  $("#texto_socialShare a[data-contentid]").each((_index, element) => {
+  const links = entrance.length
+    ? entrance.children(".utils-news").find("a[data-contentid]")
+    : $("#texto_socialShare a[data-contentid]");
+  links.each((_index, element) => {
     const value = normalizeArticleText($(element).attr("data-contentid"));
     if (value && /^\d+$/.test(value)) {
       values.add(value);
@@ -944,8 +960,11 @@ export function parseRecordArticle(
       );
     }
 
-    const mainArticles = $("article.main_article");
-    if (mainArticles.length !== 1) {
+    // Choose exactly one story. Never combine fields across different
+    // main elements or fall back to every paragraph in the document.
+    const legacy = $("article.main_article");
+    const entrance = $("main.container__wrapper > section.news-entrance");
+    if (legacy.length + entrance.length !== 1) {
       return articleError(
         "parse_failed",
         true,
@@ -953,13 +972,24 @@ export function parseRecordArticle(
         canonical.url,
       );
     }
-    const mainArticle = mainArticles.first();
+    const current = entrance.length === 1;
+    const mainArticle = current ? entrance.parent() : legacy;
+    const bodyElements = current
+      ? mainArticle.children("section.news-content")
+      : mainArticle.children("#texto_styck").children(".text_container");
 
+    // A premium teaser elsewhere on a free page does not restrict this story.
+    const restricted = ".premiumFechado, .paywall, [data-paywall='true'], [itemprop='isAccessibleForFree'][content='false']";
     if (
-      newsArticle.isAccessibleForFree === false ||
+      isRestrictedFlag(newsArticle.isAccessibleForFree) ||
       hasExplicitAccessRestriction(newsArticle.hasPart) ||
       mainArticle.hasClass("premiumFechado") ||
-      $(".fadeoutPremium").length > 0
+      $(".fadeoutPremium").length > 0 ||
+      (current && (
+        entrance.is(restricted + ", .news-entrance--premium") ||
+        bodyElements.is(restricted + ", .news-content--premium, [hidden], [aria-hidden='true']") ||
+        entrance.add(bodyElements).find(restricted).length > 0
+      ))
     ) {
       return articleError(
         "unsupported_content",
@@ -969,7 +999,9 @@ export function parseRecordArticle(
       );
     }
 
-    const titleAreas = mainArticle.children(".article_titles");
+    const titleAreas = current
+      ? entrance.children(".news-entrance__info-wrapper")
+      : mainArticle.children(".article_titles");
     if (titleAreas.length !== 1) {
       return articleError(
         "parse_failed",
@@ -980,8 +1012,7 @@ export function parseRecordArticle(
     }
     const titleArea = titleAreas.first();
 
-    const bodyElements = mainArticle.children("#texto_styck").children(".text_container");
-    if (bodyElements.length !== 1) {
+    if (bodyElements.length !== 1 || (current && !entrance.nextAll("section.news-content").length)) {
       return articleError(
         "parse_failed",
         true,
@@ -991,7 +1022,7 @@ export function parseRecordArticle(
     }
 
     const titleElements = titleArea.children("h1");
-    if (titleElements.length === 0) {
+    if (titleElements.length === 0 || (current && !titleElements.is(".news-entrance__title"))) {
       return articleError(
         "required_field_missing",
         false,
@@ -1029,7 +1060,9 @@ export function parseRecordArticle(
       );
     }
 
-    const subtitle = normalizeArticleText(titleArea.children("p").first().text());
+    const subtitle = normalizeArticleText(
+      titleArea.children(current ? "p.news-entrance__lead" : "p").first().text(),
+    );
     const subtitleSource = subtitle ? "dom" : null;
 
     let summary = normalizeMetadataText(newsArticle.description);
@@ -1091,7 +1124,7 @@ export function parseRecordArticle(
       imageSource = imageUrl ? "open_graph" : null;
     }
     if (!imageUrl) {
-      imageUrl = domImage($, mainArticle);
+      imageUrl = domImage($, current ? entrance : mainArticle);
       imageSource = imageUrl ? "dom" : null;
     }
 
@@ -1123,7 +1156,7 @@ export function parseRecordArticle(
       );
     }
 
-    const externalId = externalArticleId($);
+    const externalId = externalArticleId($, entrance);
     const hasAccessibilityMetadata =
       typeof newsArticle.isAccessibleForFree === "boolean" ||
       (isJsonLdObject(newsArticle.hasPart) &&
@@ -1148,7 +1181,7 @@ export function parseRecordArticle(
         body,
         processingStatus: "detected",
         sourceMetadata: {
-          parser: "record-article-v1",
+          parser: current ? "record-article-v2" : "record-article-v1",
           finalUrl: safeErrorUrl(finalPageUrl.toString()),
           loadedAt: page.loadedAt,
           statusCode: page.statusCode,
@@ -1164,7 +1197,9 @@ export function parseRecordArticle(
           modifiedAtSource,
           imageSource,
           externalIdSource: externalId ? "social_share" : null,
-          bodySelector: "article.main_article > #texto_styck > .text_container",
+          bodySelector: current
+            ? "main.container__wrapper > section.news-content > p.news-content__paragraph"
+            : "article.main_article > #texto_styck > .text_container",
           bodyBlockCount: body.length,
           extractedWordCount,
           declaredWordCount,

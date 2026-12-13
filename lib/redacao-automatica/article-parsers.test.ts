@@ -651,6 +651,71 @@ test("Record rejeita URL final pertencente a outra fonte", async () => {
   });
 });
 
+test("Record lê o modelo news-entrance e só os parágrafos editoriais da mesma notícia", async () => {
+  const html = await readFixture("record/article-news-entrance.html");
+  const article = expectSuccess(extractArticle(recordAdapter, RECORD_SOURCE, html, RECORD_MINIMAL_URL));
+  assert.equal(article.title, "Título da notícia de ensaio");
+  assert.equal(article.subtitle, "O treino começa às 10:00.");
+  assert.equal(article.author, "Autora de teste");
+  assert.equal(article.publishedAt, "2026-12-12T23:49:33.000Z");
+  assert.equal(article.imageUrl, "https://assets.example.invalid/treino.jpg");
+  assert.equal(article.externalId, "123456");
+  assert.equal(article.normalizedUrl, RECORD_MINIMAL_URL);
+  assert.equal(article.sourceMetadata.parser, "record-article-v2");
+  assert.equal(article.sourceMetadata.authorSource, "dom");
+  assert.equal(article.sourceMetadata.bodyBlockCount, 2);
+  assert.equal(article.sourceMetadata.declaredWordCount, 40);
+  assert.deepEqual(article.body.map((block) => block.text), [
+    "A equipa treinou no campo principal durante a manhã e o treinador chamou dois jogadores dos juniores para a sessão.",
+    "O capitão voltou a correr. Os restantes jogadores fizeram exercícios com bola e terminaram a jogar.",
+  ]);
+});
+
+test("Record distingue a hora de publicação da hora indicada no pós-título", async () => {
+  const html = replaceRequired(
+    await readFixture("record/article-news-entrance.html"),
+    "2026-12-12T23:49:33+00:00", "2026-12-12",
+  );
+  const article = expectSuccess(extractArticle(recordAdapter, RECORD_SOURCE, html, RECORD_MINIMAL_URL));
+  assert.equal(article.publishedAt, "2026-12-12T23:49:00.000Z");
+  assert.equal(article.sourceMetadata.publishedAtSource, "dom");
+});
+
+for (const [label, marker, replacement, code] of [
+  ["dois modelos", "<body>", '<body><article class="main_article"></article>', "parse_failed"],
+  ["duas entradas", "<section class=\"news-entrance\">", '<section class="news-entrance"></section><section class="news-entrance">', "parse_failed"],
+  ["dois corpos", "</main>", '<section class="news-content"></section></main>', "parse_failed"],
+  ["corpo noutro bloco", '<section class="news-content">', '</main><main class="container__wrapper"><section class="news-content">', "parse_failed"],
+  ["título alheio", "news-entrance__title", "other-title", "required_field_missing"],
+  ["corpo insuficiente", 'class="news-content__paragraph"', 'class="other"', "required_field_missing"],
+  ["texto truncado", '"wordCount": 40', '"wordCount": 200', "unsupported_content"],
+  ["acesso restrito", '"isAccessibleForFree": true', '"isAccessibleForFree": false', "unsupported_content"],
+  ["restrição aninhada", '"WebPageElement", "isAccessibleForFree": true', '"WebPageElement", "isAccessibleForFree": "False"', "unsupported_content"],
+  ["acesso condicionado no corpo", 'class="news-content"', 'class="news-content news-content--premium"', "unsupported_content"],
+  ["bloqueio no texto", 'class="area-pub"', 'class="paywall"', "unsupported_content"],
+  ["direto", 'class="area-pub"', 'class="timeline-editorial"', "unsupported_content"],
+] as const) {
+  test(`Record rejeita o modelo news-entrance com ${label}`, async () => {
+    const html = replaceRequired(await readFixture("record/article-news-entrance.html"), marker, replacement);
+    const result = extractArticle(recordAdapter, RECORD_SOURCE, html, RECORD_MINIMAL_URL);
+    assert.ok(!result.ok);
+    assert.equal(result.error.code, code);
+    assert.equal(result.error.stage, "article");
+  });
+}
+
+test("Record mantém as regras de descoberta e normalização anteriores", () => {
+  const baseUrl = RECORD_SOURCE.homepage;
+  const excluded = ["/internacional/detalhe/exemplo", "/multimedia/videos/detalhe/exemplo"];
+  const links = [RECORD_MINIMAL_URL, ...excluded].map((url) => `<a href="${url}">Exemplo</a>`).join("");
+  const found = recordAdapter.discoverArticleLinks({ source: RECORD_SOURCE, page: loadedPage(links, baseUrl) });
+  assert.ok(found.ok);
+  assert.deepEqual(found.value.map((link) => link.originalUrl), [RECORD_MINIMAL_URL]);
+  for (const url of excluded) {
+    assert.equal(recordAdapter.normalizeArticleUrl({ source: RECORD_SOURCE, url, baseUrl }).ok, false);
+  }
+});
+
 test("A Bola extrai integralmente uma fixture completa e preserva proveniência", async () => {
   const html = await readFixture("abola/article-valid-full.html");
   const page = loadedPage(html, ABOLA_FULL_URL);
