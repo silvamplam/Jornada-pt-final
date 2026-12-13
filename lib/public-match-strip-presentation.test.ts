@@ -4,6 +4,7 @@ import test from "node:test";
 
 import {
   formatPublicMatchStripScore,
+  getPublicMatchStripFocus,
   getPublicMatchStripLivePhase,
   getPublicMatchStripPresentation,
   type PublicMatchStripPresentationInput
@@ -24,6 +25,41 @@ import {
 } from "@/lib/public-match-strip-carousel-geometry";
 
 const NOW = new Date("2026-07-26T20:05:30.000Z");
+
+test("depois de oito finais a barra mostra o Benfica-Braga de segunda-feira", () => {
+  const games = Array.from({ length: 8 }, () => ({ status: "finished", kickoff_at: null }));
+  const next = { status: "scheduled", kickoff_at: "2026-12-14T20:15:00Z" };
+  const sunday = new Date("2026-12-13T22:30:00Z");
+  assert.equal(getPublicMatchStripFocus([...games, next], sunday), next);
+  assert.equal(getPublicMatchStripFocus(games, sunday), null);
+});
+
+test("um direto ou intervalo tem prioridade e o fim devolve a barra à agenda", () => {
+  const next = { status: "scheduled", kickoff_at: "2026-07-28T15:00:00Z" };
+  const active = { status: "live", kickoff_at: "2026-07-26T19:00:00Z" };
+  const games = [next, active];
+  assert.equal(getPublicMatchStripFocus(games, NOW), active);
+  active.status = "halftime";
+  assert.equal(getPublicMatchStripFocus(games, NOW), active);
+  active.status = "finished";
+  assert.equal(getPublicMatchStripFocus(games, NOW), next);
+});
+
+test("escolhe a hora futura mais próxima, respeita empates e ignora jogos sem hora válida", () => {
+  const first = { status: "scheduled", kickoff_at: "2026-07-26T21:15:00+01:00" };
+  const later = { status: "scheduled", kickoff_at: "2026-07-26T21:00:00Z" };
+  const invalid = [
+    { status: "scheduled", kickoff_at: null },
+    { status: "scheduled", kickoff_at: "inválido" },
+    { status: "scheduled", kickoff_at: "2026-07-25T18:00:00Z" },
+    { status: "cancelled", kickoff_at: first.kickoff_at },
+    { status: "postponed", kickoff_at: first.kickoff_at }
+  ];
+  assert.equal(getPublicMatchStripFocus(invalid, NOW), null);
+  const games = [...invalid, later, first, { ...first }];
+  assert.equal(getPublicMatchStripFocus(games, NOW), first);
+  assert.equal(games[invalid.length], later);
+});
 
 test("geometria contínua reserva a largura das setas e mantém células inteiras", () => {
   assert.equal(CARD_WIDTH, 147);

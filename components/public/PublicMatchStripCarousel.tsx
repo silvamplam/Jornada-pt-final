@@ -70,6 +70,7 @@ export default function PublicMatchStripCarousel({
   const availableWidthRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const lastFocus = useRef<{ card: HTMLElement; live: boolean; width: number } | null>(null);
   const [visibleCardCount, setVisibleCardCount] = useState<VisibleCardCount>(1);
   const [canMoveBack, setCanMoveBack] = useState(false);
   const [canMoveForward, setCanMoveForward] = useState(false);
@@ -163,36 +164,56 @@ export default function PublicMatchStripCarousel({
     ));
   }, [layout]);
 
+  const revealMatch = useCallback(() => {
+    const viewport = viewportRef.current;
+    if (!viewport || !viewport.clientWidth) return;
+
+    const live = viewport.querySelector<HTMLElement>("[data-live-focus='true']");
+    const card = live ?? viewport.querySelector<HTMLElement>("[data-upcoming-focus='true']");
+    if (!card) {
+      lastFocus.current = null;
+      return;
+    }
+
+    // Uma atualização do relógio não deve desfazer a navegação manual do leitor.
+    const previous = lastFocus.current;
+    const width = viewport.clientWidth;
+    if (previous?.card === card && previous.live === Boolean(live) && previous.width === width) return;
+    lastFocus.current = { card, live: Boolean(live), width };
+
+    const bounds = viewport.getBoundingClientRect();
+    const rect = card.getBoundingClientRect();
+    if (rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1) return;
+    const left = viewport.scrollLeft + rect.left - bounds.left;
+    viewport.scrollLeft = Math.min(Math.max(0, Math.round(left)), viewport.scrollWidth - width);
+  }, []);
+
+  useLayoutEffect(() => {
+    revealMatch();
+    updateNavigation();
+  }, [children, revealMatch, updateNavigation]);
+
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
-
-    const focusedCard = viewport.querySelector<HTMLElement>("[data-live-focus='true']");
-    if (focusedCard) {
-      const cardLeft = focusedCard.offsetLeft;
-      const cardRight = cardLeft + focusedCard.offsetWidth;
-      const viewportRight = viewport.scrollLeft + viewport.clientWidth;
-
-      if (cardLeft < viewport.scrollLeft || cardRight > viewportRight) {
-        viewport.scrollLeft = Math.max(Math.round(cardLeft / CARD_STEP) * CARD_STEP, 0);
-      }
-    }
-
-    updateNavigation();
+    const onResize = () => {
+      revealMatch();
+      updateNavigation();
+    };
     viewport.addEventListener("scroll", updateNavigation, { passive: true });
-    window.addEventListener("resize", updateNavigation);
+    window.addEventListener("resize", onResize);
 
     const observer = typeof ResizeObserver === "undefined"
       ? null
-      : new ResizeObserver(updateNavigation);
+      : new ResizeObserver(onResize);
     observer?.observe(viewport);
     if (trackRef.current) observer?.observe(trackRef.current);
     return () => {
       viewport.removeEventListener("scroll", updateNavigation);
-      window.removeEventListener("resize", updateNavigation);
+      window.removeEventListener("resize", onResize);
       observer?.disconnect();
     };
-  }, [children, updateNavigation]);
+  }, [revealMatch, updateNavigation]);
 
   const move = (direction: -1 | 1) => {
     const viewport = viewportRef.current;
