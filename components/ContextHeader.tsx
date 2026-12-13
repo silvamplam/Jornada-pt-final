@@ -25,19 +25,12 @@ export function ContextHeader(props: ContextHeaderProps) {
   return (
     <section className="context-header" style={{ "--accent": competition.accent } as AccentStyle}>
       <div className="league-title">
-        <span className="league-icon" aria-hidden="true">
-          {competition.logo ? <img src={competition.logo} alt="" /> : "♜"}
-        </span>
         <div>
           <p>{competition.name}</p>
           <h1>{season.label}</h1>
         </div>
       </div>
-      <div>
-        <p className="eyebrow">{matchday.label}</p>
-        <h2>{matchday.dateLabel}</h2>
-        <p className="context-summary">{matchday.context}</p>
-      </div>
+      <p className="context-summary">{matchday.context}</p>
       <div className="time-chip">
         <span>Tempo histórico</span>
         <strong>{matchday.status === "current" ? "Momento atual" : matchday.label}</strong>

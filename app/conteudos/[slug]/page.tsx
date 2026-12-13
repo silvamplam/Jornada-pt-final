@@ -1,4 +1,5 @@
 import PublicEditorialImage from "@/components/public/PublicEditorialImage";
+import PublicWordmark from "@/components/public/PublicWordmark";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -193,9 +194,9 @@ export default async function PublicEditorialContentPage({ params }: PageProps) 
       <style>{publicEditorialContentStyles}</style>
 
       <header className="editorial-content-topbar" aria-label="Topo do Jornada.pt">
-        <a className="editorial-content-brand" href="/">
-          Jornada<span>.pt</span>
-        </a>
+        <div className="editorial-content-brand">
+          <PublicWordmark />
+        </div>
       </header>
 
       <main className="editorial-content-shell">
@@ -295,26 +296,14 @@ const publicEditorialContentStyles = `
   }
 
   .editorial-content-brand {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 2px;
+    --wordmark-ink: #002a6a;
+    --wordmark-suffix: #526785;
     width: min(1180px, 100%);
     margin: 0 auto;
-    color: #2f343b;
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 29px;
-    font-weight: 900;
-    line-height: 1;
-    text-decoration: none;
-    letter-spacing: 0;
   }
 
-  .editorial-content-brand span {
-    color: #6b7480;
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 13px;
-    font-weight: 900;
-    letter-spacing: 0;
+  .editorial-content-brand > a {
+    max-width: 172px;
   }
 
   .editorial-content-shell {

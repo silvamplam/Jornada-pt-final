@@ -238,8 +238,15 @@ test("article integration retains the UI and delegates only to the minimal reade
   const page = source("app/noticias/[slug]/page.tsx");
   assert.doesNotMatch(page, /getPublicMatchdayDiagnostic|async function readArticleMatchdayContext/);
   assert.match(page, /readPublicArticleMatchdayContext\(article\)/);
-  for (const name of ["classificationHref", "currentCompetitionMenuItem", "seasonOptions", "matchdayLegNavigation", "selectedMatchdayDateContext", "PublicMatchStrip"])
-    assert.ok(page.includes(name), name);
+  assert.match(page, /<PublicMatchdayHeader\s+context=\{articleContext\}/);
+  assert.match(page, /classificationHref=\{classificationHref\}/);
+  assert.match(page, /<PublicMatchStrip/);
+  const header = source("components/public/PublicMatchdayHeader.tsx");
+  const model = source("lib/public-matchday-header.ts");
+  assert.match(header, /buildPublicMatchdayHeaderModel\(context, competitions\)/);
+  assert.match(header, /dateLabel=\{selectedMatchdayDateContext\}/);
+  for (const name of ["currentCompetitionMenuItem", "seasonOptions", "buildPublicMatchdayLegNavigation"])
+    assert.ok(model.includes(name), name);
   assert.match(page, /export const dynamic = "force-dynamic"/);
   const reader = source("lib/public-article-matchday-context.ts");
   assert.doesNotMatch(reader, /getPublicMatchdayDiagnostic|unstable_cache|revalidate|fetch\(/);

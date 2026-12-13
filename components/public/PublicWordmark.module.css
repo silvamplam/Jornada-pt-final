@@ -1,0 +1,27 @@
+.wordmark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wordmark-gap, 10px);
+  width: 100%;
+  max-width: 252px;
+  min-width: 0;
+  color: var(--wordmark-ink, #fff);
+  text-decoration: none;
+}
+
+.name {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.suffix {
+  color: var(--wordmark-suffix, #7897b8);
+}
+
+.number {
+  display: block;
+  width: auto;
+  height: var(--wordmark-number-height, 28px);
+}

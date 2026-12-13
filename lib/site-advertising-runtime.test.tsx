@@ -248,7 +248,7 @@ test("publicidade manual: leitura, renderização e gravação isolada", async (
     const bytes = await sharp({ create: { width: 640, height: 120, channels: 3, background: "red" } }).png().toBuffer();
     const form = new FormData();
     form.set("slot_key", horizontal);
-    form.set("image_file", new File([bytes], "banner.png", { type: "image/png" }));
+    form.set("image_file", new File([new Uint8Array(bytes)], "banner.png", { type: "image/png" }));
     form.set("target_url", "/contactos");
     form.set("is_active", "true");
     const response = await POST(new Request("http://localhost/api/admin/publicidade", { method: "POST", body: form }));

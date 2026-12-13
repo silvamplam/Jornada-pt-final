@@ -3,8 +3,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import test from "node:test";
 
-const homeStylesPath = "components/public/PublicHomeNewsHeader.module.css";
-const homeStylesSpecifier = "PublicHomeNewsHeader.module.css";
 const leagueNewsStylesPath = "components/public/PublicLeagueNewsHeader.module.css";
 const leagueNewsStylesSpecifier = "PublicLeagueNewsHeader.module.css";
 
@@ -45,31 +43,28 @@ function assertScopedConsumer(path: string, moduleName: string) {
   assert.ok(openingTag.includes(`${binding}.topStack`), `${path} aplica o scoping no contentor azul`);
 }
 
-test("a Home fica congelada e a variante pertence ao cabeçalho partilhado da Jornada e às Notícias", () => {
-  assert.deepEqual(consumersOf(homeStylesSpecifier), ["app/page.tsx"]);
-  assert.deepEqual(consumersOf(leagueNewsStylesSpecifier), [
+test("a marca e os estilos do topo chegam a todas as páginas públicas sem duplicações", () => {
+  assert.deepEqual(consumersOf(leagueNewsStylesSpecifier), ["components/public/PublicMasthead.tsx"]);
+  assertScopedConsumer("components/public/PublicMasthead.tsx", leagueNewsStylesSpecifier);
+  assert.deepEqual(consumersOf("<PublicMasthead").sort(), [
+    "app/competicoes/[competitionSlug]/[seasonLabel]/jornadas/[matchdayNumber]/jogos/page.tsx",
+    "app/competicoes/[competitionSlug]/[seasonLabel]/page.tsx",
     "app/noticias/[slug]/page.tsx",
+    "app/page.tsx",
+    "components/SiteHeader.tsx",
+    "components/public/PublicGamesPage.tsx",
     "components/public/PublicMatchdayHeader.tsx"
+  ].sort());
+  assert.deepEqual(consumersOf("<PublicWordmark"), [
+    "app/conteudos/[slug]/page.tsx", "components/public/PublicMasthead.tsx"
   ]);
-
-  assertScopedConsumer("app/page.tsx", homeStylesSpecifier);
-  assertScopedConsumer(
-    "components/public/PublicMatchdayHeader.tsx",
-    leagueNewsStylesSpecifier
-  );
-  assertScopedConsumer("app/noticias/[slug]/page.tsx", leagueNewsStylesSpecifier);
-
-  const legacyCompetitionPage = readFileSync("app/competicao/[slug]/page.tsx", "utf8");
-  const legacyMatchdayPage = readFileSync("app/competicao/[slug]/jornada/[matchday]/page.tsx", "utf8");
-  assert.doesNotMatch(legacyCompetitionPage, /PublicLeagueNewsHeader/);
-  assert.doesNotMatch(legacyMatchdayPage, /PublicLeagueNewsHeader/);
-
+  for (const path of ["app/competicao/[slug]/page.tsx", "app/competicao/[slug]/jornada/[matchday]/page.tsx"]) {
+    assert.match(readFileSync(path, "utf8"), /<SiteHeader context=\{context\}/);
+  }
   const homePage = readFileSync("app/page.tsx", "utf8");
-  const homeHeaderStart = homePage.indexOf("public-top-stack");
-  const homeHeaderEnd = homePage.indexOf("public-home-games-transition-bar", homeHeaderStart);
-  const homeHeader = homePage.slice(homeHeaderStart, homeHeaderEnd);
-  assert.match(homeHeader, /<span>a Jornada<\/span>/);
-  assert.doesNotMatch(homeHeader, /matchdayNumber/, "a Home não infere um número de Jornada");
+  const header = homePage.slice(homePage.indexOf("<PublicMasthead"), homePage.indexOf("</PublicMasthead>"));
+  assert.match(header, /public-home-games-transition-bar/);
+  assert.doesNotMatch(header, /matchdayNumber|activeCompetitionSlug|a Jornada/);
 });
 
 test("a variante Liga + Notícias não atravessa a fronteira da barra branca", () => {
@@ -106,7 +101,7 @@ test("a variante Liga + Notícias não atravessa a fronteira da barra branca", (
   assert.doesNotMatch(styles, /(?:^|[^\d])(?:1540|155|61)px/);
   assert.match(styles, /border-top:\s*2px solid var\(--league-header-accent, #c1172f\)/);
   assert.match(styles, /background:\s*var\(--league-header-background, #002a6a\)/);
-  assert.match(styles, /a\[aria-current="page"\][\s\S]*?border-bottom-color:\s*var\(--league-header-ink, #ffffff\)/);
+  assert.match(styles, /a\[aria-current="page"\][\s\S]*?border-bottom-color:\s*var\(--league-header-indicator, #ff5756\)/);
 
   const newsPage = readFileSync("app/noticias/[slug]/page.tsx", "utf8");
   assert.doesNotMatch(newsPage, /public-site-search|>Entrar</);
@@ -118,25 +113,25 @@ test("a variante Liga + Notícias não atravessa a fronteira da barra branca", (
   assert.match(matchdayPage, /public-league-match-strip-scroll \$\{styles\.matchStrip\}/);
 });
 
-test("na Liga Portugal só a jornada ativa conserva o fundo azul na faixa da época", () => {
+test("só a jornada ativa recebe fundo de destaque na faixa da época de cada liga", () => {
   const styles = readFileSync(leagueNewsStylesPath, "utf8");
   function rule(selector: string, pseudo = "") {
-    const start = `.topStack[data-competition="liga-portugal"] :global(${selector})${pseudo}`;
+    const start = `.topStack :global(${selector})${pseudo}`;
     const block = styles.split(`${start} {`)[1]?.split("}")[0];
     assert.ok(block, start);
     return block;
   }
 
   const season = rule(".public-season-select");
-  assert.match(season, /border-color:\s*#688db3;/);
+  assert.match(season, /border:\s*0\.8px solid var\(--league-header-control-border, #688db3\);/);
   assert.match(season, /background:\s*transparent;/);
   const divider = rule(".public-matchday-leg-nav", "::before");
-  assert.match(divider, /background:\s*#466589;/);
+  assert.match(divider, /background:\s*var\(--league-header-border, #466589\);/);
   assert.match(divider, /pointer-events:\s*none;/);
   const legs = rule(".public-matchday-leg-nav a");
-  assert.match(legs, /border-color:\s*transparent;/);
+  assert.match(legs, /border:\s*0\.8px solid transparent;/);
   assert.match(legs, /background:\s*transparent;/);
-  assert.match(legs, /color:\s*#cfdeef;/);
+  assert.match(legs, /color:\s*var\(--league-header-muted, #cfdeef\);/);
   const current = rule('.public-matchday-leg-nav a[aria-current="true"]');
   assert.match(current, /font-weight:\s*700;/);
   assert.match(current, /text-decoration:\s*underline 1\.6px;/);
@@ -144,8 +139,11 @@ test("na Liga Portugal só a jornada ativa conserva o fundo azul na faixa da ép
   assert.match(styles, /\.public-matchday-nav-compact a\[aria-current="page"\]\) \{\s*background: var\(--league-header-active, #00518e\);/);
 });
 
-test("o módulo congelado da Home mantém o seu scoping anterior", () => {
-  const styles = readFileSync(homeStylesPath, "utf8");
-  assert.match(styles, /\.topStack:global\(\.public-top-stack\)\s*\{/);
-  assert.doesNotMatch(styles, /PublicLeagueNewsHeader/);
+test("o sufixo discreto acompanha a cor de cada liga, sem mudar os traços da marca", () => {
+  const css = readFileSync(leagueNewsStylesPath, "utf8");
+  const wordmark = readFileSync("components/public/PublicWordmark.module.css", "utf8");
+  assert.match(wordmark, /var\(--wordmark-suffix, #7897b8\)/);
+  assert.match(css, /data-competition="premier-league"[^{}]*\{[^}]*--wordmark-suffix: #ac87b5/);
+  assert.match(css, /data-competition="la-liga"[^{}]*\{[^}]*--wordmark-suffix: #531818/);
+  assert.doesNotMatch(css, /stroke-width/);
 });

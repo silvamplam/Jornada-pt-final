@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import test from "node:test";
+import { load } from "cheerio";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import {
   resolveActivePublicCompetition,
@@ -9,16 +13,11 @@ import {
   resolvePublicCompetitionLogoUrl
 } from "./public-competition-navigation";
 
-
-async function readHeaderIntegration(url: URL) {
-  const source = await readFile(url, "utf8");
-  if (!source.includes("<PublicMatchdayHeader")) return source;
-  const [header, model] = await Promise.all([
-    readFile(new URL("../components/public/PublicMatchdayHeader.tsx", import.meta.url), "utf8"),
-    readFile(new URL("./public-matchday-header.ts", import.meta.url), "utf8"),
-  ]);
-  return source + "\n" + header + "\n" + model;
-}
+Object.assign(globalThis, { React });
+const require = createRequire(import.meta.url);
+require.extensions[".css"] = (module) => { module.exports = {}; };
+const { default: PublicMatchdayHeader } = require("../components/public/PublicMatchdayHeader") as typeof import("../components/public/PublicMatchdayHeader");
+const { default: PublicMasthead } = require("../components/public/PublicMasthead") as typeof import("../components/public/PublicMasthead");
 
 const componentUrl = new URL(
   "../components/public/PublicCompetitionNavigation.tsx",
@@ -34,10 +33,8 @@ const sharedStylesUrl = new URL(
   "../components/public/publicEditorialStyles.ts",
   import.meta.url
 );
-const leagueNewsHeaderStylesUrl = new URL(
-  "../components/public/PublicLeagueNewsHeader.module.css",
-  import.meta.url
-);
+const matchdayHeaderUrl = new URL("../components/public/PublicMatchdayHeader.tsx", import.meta.url);
+const mastheadUrl = new URL("../components/public/PublicMasthead.tsx", import.meta.url);
 
 const integrationUrls = [
   "../app/page.tsx",
@@ -258,7 +255,7 @@ test("faz fallback para texto e esconde apenas imagens vazias ou com erro", asyn
   });
   assert.match(
     componentSource,
-    /\{activeCompetitionLogo \? \(\s*<img[\s\S]*?\) : null\}/
+    /\{showCompetitionEmblem && activeCompetitionLogo \? \(\s*<img[\s\S]*?\) : null\}/
   );
   assert.match(componentSource, /onError=\{\(event\) => \{/);
   assert.match(componentSource, /event\.currentTarget\.hidden = true/);
@@ -270,6 +267,7 @@ test("faz fallback para texto e esconde apenas imagens vazias ou com erro", asyn
 test("mantem emblema e Classificacao na mesma ligacao acessivel", async () => {
   const componentSource = await readFile(componentUrl, "utf8");
 
+  assert.match(componentSource, /showCompetitionEmblem = true/);
   assert.match(
     componentSource,
     /<Link[\s\S]*?aria-label=\{`Classificação da \$\{activeCompetition\.label\}`\}[\s\S]*?className=\{`\$\{styles\.link\} \$\{styles\.classificationLink\}`\}[\s\S]*?href=\{classificationHref\}[\s\S]*?<img[\s\S]*?<span>Classificação<\/span>[\s\S]*?<\/Link>/
@@ -282,37 +280,55 @@ test("mantem emblema e Classificacao na mesma ligacao acessivel", async () => {
   );
 });
 
+test("cada liga mostra um só emblema, a data e a classificação da jornada selecionada", () => {
+  for (const slug of ["liga-portugal", "la-liga", "premier-league"]) {
+    const href = `/competicoes/${slug}/2026-27/jornadas/14`;
+    const current = { label: "Liga de teste", slug, href, logoUrl: null };
+    const context = {
+      competition: { name: current.label, slug, logo_url: null },
+      season: { label: "2026/27" },
+      seasons: [{ id: "s1", label: "2026/27" }],
+      matchday: { id: "j14", number: 14, starts_on: "2026-12-11", ends_on: "2026-12-14" },
+      matchdays: [{ id: "j14", number: 14 }],
+      activeParticipantCount: 18,
+      matchesForMatchday: []
+    };
+    const $ = load(renderToStaticMarkup(React.createElement(PublicMatchdayHeader, {
+      context,
+      competitions: competitionFixtures,
+      classificationHref: `${href}#classificacao`
+    })));
 
-test("a jornada isola a identidade da competicao no topo e preserva a navegacao partilhada", async () => {
-  const [matchdaySource, matchdayStyles] = await Promise.all([
-    readHeaderIntegration(integrationUrls[2]),
-    readFile(leagueNewsHeaderStylesUrl, "utf8")
-  ]);
+    const stack = $(".public-top-stack");
+    assert.equal(stack.attr("data-competition"), slug);
+    const top = stack.find("header.public-site-topbar");
+    assert.equal(top.find('a[aria-label="Jornada.pt — Jornada 14"][href="/"]').length, 1);
+    assert.match(top.text(), /11 a 14 de dezembro de 2026/);
+    assert.equal(top.find("img").length, 1);
+    const emblem = top.find('a[aria-label="Liga de teste"]');
+    assert.equal(emblem.attr("href"), href);
+    assert.equal(emblem.find("img").attr("src"), resolvePublicCompetitionMastheadLogoPresentation(current)?.logoUrl);
 
-  assert.doesNotMatch(matchdaySource, /showActiveCompetitionLogo=\{false\}/);
-  assert.doesNotMatch(matchdaySource, /className="public-season-competition-emblem"/);
-  assert.match(matchdaySource, /import styles from "\.\/page\.module\.css"/);
-  assert.match(
-    matchdaySource,
-    /import headerStyles from "@\/components\/public\/PublicLeagueNewsHeader\.module\.css"/
-  );
-  assert.match(matchdaySource, /className=\{`public-top-stack \$\{headerStyles\.topStack\}`\}/);
-  assert.match(
-    matchdaySource,
-    /const competitionLogo = resolvePublicCompetitionMastheadLogoPresentation\(currentCompetitionMenuItem\)/
-  );
-  assert.match(
-    matchdaySource,
-    /<a className=\{headerStyles\.competitionIdentity\} href=\{currentCompetitionMenuItem\.href\}>[\s\S]*?src=\{competitionLogo\.logoUrl\}[\s\S]*?<span>\{context\.competition\.name\}<\/span>/
-  );
-  assert.match(
-    matchdayStyles,
-    /\.topStack :global\(nav\[aria-label="Navegação pública"\] img\),\s*\.topStack :global\(\.public-site-actions\)\s*\{\s*display:\s*none;/
-  );
-  assert.match(
-    matchdaySource,
-    /<PublicCompetitionNavigation[\s\S]*?competitions=\{publicCompetitionMenu\}[\s\S]*?activeCompetitionSlug=\{context\.competition\.slug\}[\s\S]*?classificationHref=\{classificationHref\}[\s\S]*?showMessageTicker=\{false\}/
-  );
+    const nav = top.find('nav[aria-label="Navegação pública"]');
+    assert.equal(nav.length, 1);
+    assert.equal(nav.find('img, [role="note"]').length, 0);
+    assert.equal(nav.find('a[aria-current="page"]').attr("href"), href);
+    const classification = nav.find('a[aria-label="Classificação da Liga de teste"]');
+    assert.equal(classification.attr("href"), `${href}#classificacao`);
+    assert.equal(classification.text(), "Classificação");
+    assert.equal(stack.find('.public-matchday-nav-compact a[aria-current="page"]').text(), "J14");
+  }
+});
+
+test("sem jornada, o cabeçalho não inventa um número nem uma classificação", () => {
+  const competition = { ...competitionFixtures[0], logoUrl: null };
+  const $ = load(renderToStaticMarkup(React.createElement(PublicMasthead, {
+    competitions: [competition],
+    activeCompetitionSlug: competition.slug
+  })));
+  assert.equal($('header a[href="/"][aria-label="Jornada.pt"]').length, 1);
+  assert.equal($('header a[aria-label="Competição Norte"]').text(), competition.label);
+  assert.equal($('header img, header [role="note"], header a[aria-label^="Classificação"], .public-season-nav-bar').length, 0);
 });
 
 test("mantem liga e Classificacao ativas segundo o contrato visual atual", async () => {
@@ -414,21 +430,23 @@ test("mantem navegacao horizontal e as proporcoes atuais dos emblemas", async ()
 });
 
 test("a Home remove o ticker e conserva a transicao minima antes do carrossel", async () => {
-  const [homeSource, componentSource, sharedStylesSource] = await Promise.all([
+  const [homeSource, componentSource, sharedStylesSource, masthead] = await Promise.all([
     readFile(integrationUrls[0], "utf8"),
     readFile(componentUrl, "utf8"),
-    readFile(sharedStylesUrl, "utf8")
+    readFile(sharedStylesUrl, "utf8"),
+    readFile(mastheadUrl, "utf8")
   ]);
 
-  assert.match(
-    homeSource,
-    /<PublicCompetitionNavigation competitions=\{competitionLinks\} showMessageTicker=\{false\} \/>/
-  );
+  assert.match(homeSource, /<PublicMasthead\s+competitions=\{competitionLinks\}\s+actions=\{/);
+  assert.match(homeSource, /<Link href="\/admin\/login">Entrar<\/Link>/);
+  assert.match(masthead, /showMessageTicker=\{false\}/);
+  assert.match(masthead, /className="public-site-actions"[^>]*>\{actions\}/);
   assert.match(componentSource, /showMessageTicker = true/);
   assert.match(componentSource, /\{showMessageTicker \? \(/);
   assert.match(componentSource, /className=\{styles\.messageTicker\}/);
 
-  const headerIndex = homeSource.indexOf("</header>");
+  const headerIndex = homeSource.indexOf("<PublicMasthead");
+  const headerEndIndex = homeSource.indexOf("</PublicMasthead>");
   const transitionBarIndex = homeSource.indexOf(
     '<div aria-hidden="true" className="public-home-games-transition-bar" />'
   );
@@ -437,7 +455,8 @@ test("a Home remove o ticker e conserva a transicao minima antes do carrossel", 
 
   assert.ok(headerIndex >= 0);
   assert.ok(headerIndex < transitionBarIndex);
-  assert.ok(transitionBarIndex < matchStripIndex);
+  assert.ok(transitionBarIndex < headerEndIndex);
+  assert.ok(headerEndIndex < matchStripIndex);
   assert.ok(matchStripIndex < editorialIndex);
 
   const transitionBarRule = cssRule(
@@ -459,30 +478,23 @@ test("a Home remove o ticker e conserva a transicao minima antes do carrossel", 
 });
 
 test("noticias contextuais reutilizam o mesmo contrato central de navegacao", async () => {
-  const [matchdaySource, newsSource, sharedStylesSource] = await Promise.all([
-    readHeaderIntegration(integrationUrls[2]),
+  const [header, newsSource, sharedStylesSource] = await Promise.all([
+    readFile(matchdayHeaderUrl, "utf8"),
     readFile(integrationUrls[4], "utf8"),
     readFile(sharedStylesUrl, "utf8")
   ]);
 
-  for (const source of [matchdaySource, newsSource]) {
+  for (const source of [header, newsSource]) {
     assert.match(
       source,
       /import \{ publicTopNavigationStyles \} from "@\/components\/public\/publicEditorialStyles"/
     );
-    assert.match(source, source.includes("<PublicMatchdayHeader")
-      ? /<style>\{publicTopNavigationStyles\}<\/style>/
-      : /\$\{publicTopNavigationStyles\}/);
-    assert.match(
-      source,
-      /style=\{\{ "--public-season-accent": competitionBarColor \} as CSSProperties\}/
-    );
-    assert.match(
-      source,
-      /<nav className="public-matchday-nav-compact"/
-    );
+    assert.match(source, /<style>\{publicTopNavigationStyles\}<\/style>/);
     assert.doesNotMatch(source, /PublicMatchdayNavigation/);
   }
+  assert.match(header, /style=\{\{ "--public-season-accent": competitionBarColor \} as CSSProperties\}/);
+  assert.match(header, /<nav className="public-matchday-nav-compact"/);
+  assert.doesNotMatch(newsSource, /public-matchday-nav-compact|buildPublicMatchdayLegNavigation/);
 
   assert.match(
     sharedStylesSource,
@@ -495,8 +507,9 @@ test("noticias contextuais reutilizam o mesmo contrato central de navegacao", as
 
   assert.match(
     newsSource,
-    /<PublicCompetitionNavigation[\s\S]*?classificationHref=\{classificationHref\}[\s\S]*?showMessageTicker=\{false\}/
+    /articleContext \? \(\s*<PublicMatchdayHeader\s+context=\{articleContext\}\s+competitions=\{publicCompetitionMenuBase\}\s+classificationHref=\{classificationHref\}/
   );
+  assert.match(newsSource, /<PublicMasthead competitions=\{publicCompetitionMenuBase\} \/>/);
   assert.match(
     newsSource,
     /articleMatches\.length > 0 \? \([\s\S]*?aria-label="Jogos da jornada associados a esta notícia"[\s\S]*?<PublicMatchStrip[\s\S]*?carouselLayout="fluid-peek"[\s\S]*?variant="clean"/
@@ -508,56 +521,40 @@ test("noticias contextuais reutilizam o mesmo contrato central de navegacao", as
 });
 
 test("integracoes preservam a competicao ativa no link de Classificacao", async () => {
-  const [
-    homeSource,
-    seasonSource,
-    matchdaySource,
-    matchdayGamesSource,
-    newsSource,
-    publicGamesSource
-  ] = await Promise.all(integrationUrls.map(readHeaderIntegration));
+  const sources = await Promise.all(integrationUrls.map(url => readFile(url, "utf8")));
+  const [, season, matchday, games, news, gamesIndex] = sources;
+  const [header, masthead, model] = await Promise.all([
+    readFile(matchdayHeaderUrl, "utf8"),
+    readFile(mastheadUrl, "utf8"),
+    readFile(new URL("./public-matchday-header.ts", import.meta.url), "utf8")
+  ]);
 
-  for (const source of [
-    homeSource,
-    seasonSource,
-    matchdaySource,
-    matchdayGamesSource,
-    newsSource,
-    publicGamesSource
-  ]) {
-    assert.match(source, /import PublicCompetitionNavigation/);
-    assert.match(source, /<PublicCompetitionNavigation/);
-    assert.doesNotMatch(source, /<nav className="public-site-menu"/);
+  for (const source of [...sources, header]) {
+    assert.match(source, /<Public(?:Masthead|MatchdayHeader)\b/);
+    assert.doesNotMatch(source, /<PublicCompetitionNavigation|<nav className="public-site-menu"/);
     assert.doesNotMatch(source, /gamesHref=|activeArea=/);
   }
+  assert.equal(masthead.match(/<PublicCompetitionNavigation\b/g)?.length, 1);
+  assert.match(masthead, /public-top-stack \$\{headerStyles\.topStack\}/);
+  assert.match(masthead, /showCompetitionEmblem=\{false\}/);
+  assert.match(masthead, /<PublicWordmark\b/);
+  assert.match(season, /activeCompetitionSlug=\{competitionSlug\}/);
+  assert.match(matchday, /import styles from "\.\/page\.module\.css"/);
+  assert.match(matchday, /<PublicMatchdayHeader context=\{context\} competitions=\{publicCompetitionMenuBase\}/);
+  assert.match(header, /classificationHref = "#classificacao"/);
+  for (const source of [header, games]) {
+    assert.match(source, /<PublicMasthead\s+competitions=\{publicCompetitionMenu\}/);
+    assert.match(source, /activeCompetitionSlug=\{context\.competition\.slug\}/);
+    assert.match(source, /classificationHref=\{classificationHref\}/);
+    assert.match(source, /matchdayNumber=\{context\.matchday\.number\}/);
+  }
+  assert.ok(games.includes('const classificationHref = `${currentMatchdayHref}#classificacao`'));
+  assert.ok(news.includes('/competicoes/${articleContext.competition.slug}/${seasonLabelToUrlSegment(articleContext.season.label)}/jornadas/${articleContext.matchday.number}#classificacao'));
+  assert.match(gamesIndex, /activeCompetitionSlug && seasonLabel && matchdayNumber/);
+  assert.match(gamesIndex, /activeCompetitionSlug=\{navigationCompetitionSlug\}/);
+  assert.match(gamesIndex, /classificationHref=\{classificacaoHref\}/);
 
-  assert.match(
-    matchdaySource,
-    /activeCompetitionSlug=\{context\.competition\.slug\}[\s\S]*classificationHref=\{classificationHref\}/
-  );
-  assert.match(
-    matchdayGamesSource,
-    /const classificationHref = `\$\{currentMatchdayHref\}#classificacao`/
-  );
-  assert.match(
-    matchdayGamesSource,
-    /activeCompetitionSlug=\{context\.competition\.slug\}[\s\S]*classificationHref=\{classificationHref\}/
-  );
-  assert.match(
-    newsSource,
-    /activeCompetitionSlug=\{articleContext\?\.competition\.slug\}[\s\S]*classificationHref=\{classificationHref\}/
-  );
-  assert.match(
-    publicGamesSource,
-    /activeCompetitionSlug && seasonLabel && matchdayNumber[\s\S]*activeCompetitionSlug=\{competition\?\.slug\}[\s\S]*classificationHref=\{classificacaoHref\}/
-  );
-
-  for (const contextualSource of [
-    seasonSource,
-    matchdaySource,
-    matchdayGamesSource,
-    newsSource
-  ]) {
-    assert.match(contextualSource, /logoUrl:\s*[\s\S]*?\.logo_url/);
+  for (const source of [season, model, games]) {
+    assert.match(source, /logoUrl:\s*[\s\S]*?\.logo_url/);
   }
 });
