@@ -42,6 +42,7 @@ import {
 import { getPublicTeamName } from "@/lib/public-team-name";
 import { fetchSupabaseAdminTable } from "@/lib/supabase";
 import BroadcastChannelLogo from "@/components/public/BroadcastChannelLogo";
+import { liveSideCopy } from "@/lib/public-live-side-copy";
 import { PublicEditorialLayout } from "@/components/public/PublicEditorialLayout";
 import PublicFourNewsLatestLayout, { type PublicFourNewsLatestItem } from "@/components/public/PublicFourNewsLatestLayout";
 import PublicLatestOnlyLayout from "@/components/public/PublicThematicLatestOnlyLayout";
@@ -3880,12 +3881,18 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
           showLatestNews={editorialVisibility.showLatestZone}
           sideBlock={{
             isPublished: hasPublishedSideBlock,
-            label: sideBlockLabel,
+            ...(hasAvailablePublishedReferenceComposition
+              ? { label: sideBlockLabel, text: sideBlockText }
+              : liveSideCopy({
+                  linkUrl: sideBlockLinkUrl,
+                  title: sideBlockTitle,
+                  label: sideBlockLabel,
+                  text: sideBlockText,
+                })),
             labelColor: sideBlockLabelColor,
             title: sideBlockTitle,
             titleColor: sideBlockTitleColor,
             author: sideBlockAuthor,
-            text: sideBlockText,
             imageUrl: sideBlockImageUrl,
             linkUrl: sideBlockLinkUrl
           }}
