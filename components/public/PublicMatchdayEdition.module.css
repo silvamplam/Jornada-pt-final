@@ -220,7 +220,7 @@
   background: var(--edition-opening-paper);
 }
 
-/* The bottom rule belongs to the whole headline, including its padding. */
+/* The gradient starts below the entire headline, including its padding. */
 .edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening]) {
   --edition-opening-paper: #f3f0e9;
   anchor-scope: --edition-headline;
@@ -229,7 +229,7 @@
 .edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening])::after {
   content: "";
   position: absolute;
-  /* Keep the paper solid if the browser cannot locate the rule. */
+  /* Keep the paper solid if the browser cannot locate the headline. */
   inset: 100% calc(-1 * var(--edition-bleed)) 0;
   top: anchor(--edition-headline bottom, 100%);
   z-index: -1;
@@ -255,7 +255,8 @@
 
 .edition [data-live-opening] :global(.public-cover-headline) {
   anchor-name: --edition-headline;
-  border-bottom-color: var(--edition-rule);
+  /* Keep the same spacing and gradient position without a visible divider. */
+  border-bottom-color: transparent;
 }
 
 .edition [data-live-opening] :global(.public-cover-headline-copy) > :is(:global(.public-headline-author), p) {
