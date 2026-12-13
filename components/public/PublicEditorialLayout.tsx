@@ -1165,7 +1165,13 @@ export function PublicEditorialLayout({
               </div>
             ) : null}
             {hasLatestNews ? (
-              <PublicLatestNewsBlock items={latestNews} title={latestNewsTitle} titleColor={latestNewsTitleColor} constrainToMainColumn={scope === "matchday"} />
+              <PublicLatestNewsBlock
+                items={latestNews}
+                title={latestNewsTitle}
+                titleColor={latestNewsTitleColor}
+                constrainToMainColumn={scope === "matchday"}
+                fitLiveOpening={scope === "matchday" && topColumnCount === 3}
+              />
             ) : null}
             {hasSideBlock ? (
               <PublicSideBlock

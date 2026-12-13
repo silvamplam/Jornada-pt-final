@@ -1,6 +1,7 @@
 // Only the live opening opts in. Shared cards, Home and historical compositions
 // retain their existing presentation and editorial fields.
 const opening = '.public-editorial-layout-panel[data-editorial-scope="matchday"] .public-matchday-lead-grid[data-live-opening="true"]';
+const latestOpening = `${opening}[data-top-columns="3"][data-has-latest="true"][data-has-context="true"]`;
 const balancedOpening = `${opening}[data-top-columns="2"][data-has-latest="false"][data-has-context="true"]`;
 const photoOpening = `${balancedOpening}:has(.public-editorial-main-image > img):has(> .public-side-editorial-block .public-side-editorial-image)`;
 const photoOpeningWithHighlights = `${photoOpening}:has(.public-below-headline-highlights)`;
@@ -134,6 +135,296 @@ export const publicLiveOpeningStyles = `
   @media (min-width: 1201px) {
     ${photoOpeningWithHighlights} {
       margin-bottom: 16px;
+    }
+  }
+
+
+  /* The opening with both Últimas and a side story is independent of the
+     existing two-column opening and of the four-story companion zones. */
+  @media (min-width: 761px) {
+    ${latestOpening} > .public-matchday-news {
+      contain: size;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      min-height: 0;
+      height: auto;
+      max-height: none;
+      align-self: stretch;
+      align-content: stretch;
+      gap: 13px;
+      padding: 0;
+      border: 0;
+    }
+
+    ${latestOpening} > .public-matchday-news:not(:has(> h3)) {
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    ${latestOpening} > .public-matchday-news .public-news-list {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      row-gap: 20px;
+      min-height: 0;
+      min-width: 0;
+      max-height: none;
+      overflow: auto;
+    }
+
+    ${latestOpening} .public-news-list .public-news-item {
+      display: block;
+      position: relative;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      flex: none;
+    }
+
+    ${latestOpening} .public-news-item + li::before {
+      content: "";
+      position: absolute;
+      inset: var(--latest-rule-offset, -10px) 0 auto;
+      border-top: 1px solid #253a501c;
+    }
+
+    ${latestOpening} .public-news-copy {
+      gap: 5px;
+      overflow-wrap: anywhere;
+      text-wrap: pretty;
+    }
+
+    ${latestOpening} .public-news-meta {
+      color: #c40012;
+      font-size: 12px;
+      font-weight: 900;
+      line-height: 1.3;
+    }
+
+    ${latestOpening} .public-news-meta time {
+      display: inline;
+      font: inherit;
+      color: inherit;
+      white-space: nowrap;
+    }
+
+    ${latestOpening} .public-news-meta span {
+      display: block;
+    }
+
+    ${latestOpening} .public-news-title {
+      font-size: 16px;
+      line-height: 1.23;
+    }
+
+    ${latestOpening} .public-matchday-editorial {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-content: stretch;
+      align-items: stretch;
+    }
+
+    ${latestOpening} .public-cover-headline:has(.public-cover-headline-copy):has(.public-editorial-main-image) {
+      grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+      grid-template-rows: 1fr;
+      grid-template-areas: "copy media";
+      align-items: stretch;
+      gap: 23px;
+      min-height: 0;
+      padding: 0;
+    }
+
+    ${latestOpening} .public-cover-headline-copy {
+      gap: 14px;
+      align-self: stretch;
+      align-content: start;
+    }
+
+    ${latestOpening} .public-cover-headline :is(h1, h2) {
+      font-size: clamp(24px, 2.38vw, 29px);
+      line-height: 1.13;
+      letter-spacing: -0.023em;
+      text-wrap: pretty;
+    }
+
+    ${latestOpening} .public-cover-headline p,
+    ${latestOpening} .public-side-editorial-copy p {
+      display: block;
+      -webkit-line-clamp: unset;
+      overflow: visible;
+      text-wrap: pretty;
+    }
+
+    ${latestOpening} .public-cover-headline p {
+      margin: 0;
+      font-size: clamp(14px, 1.28vw, 15.5px);
+      line-height: 1.54;
+    }
+
+    ${latestOpening} .public-editorial-main-image:has(> img) {
+      align-self: stretch;
+      min-height: 0;
+      height: auto;
+      contain: size;
+      max-height: none;
+      aspect-ratio: auto;
+    }
+
+    ${latestOpening} .public-below-headline-highlights {
+      padding-bottom: 0;
+    }
+
+    ${latestOpening} .public-below-headline-highlights[data-highlight-count="3"] .public-cover-story-strip {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(18px, 1.95vw, 26px);
+      align-items: start;
+    }
+
+    ${latestOpening} .public-below-headline-highlights .public-cover-story {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 13px;
+    }
+
+    ${latestOpening} .public-below-headline-highlights .public-highlight-image {
+      aspect-ratio: 16 / 9;
+    }
+
+    ${latestOpening} .public-below-headline-highlights .public-cover-story strong {
+      font-size: clamp(14.5px, 1.3vw, 16px);
+      line-height: 1.34;
+      letter-spacing: -0.012em;
+      text-wrap: balance;
+    }
+
+    ${latestOpening} > .public-side-editorial-block {
+      height: auto;
+      min-height: 0;
+      padding: 0;
+      border: 0;
+      align-self: stretch;
+      align-items: stretch;
+    }
+
+    ${latestOpening} > .public-side-editorial-block .public-side-editorial-inner {
+      grid-template-columns: minmax(0, 1fr);
+      min-height: 0;
+      height: auto;
+      gap: 14px;
+    }
+
+    ${latestOpening} .public-side-editorial-copy {
+      gap: 9px;
+    }
+
+    ${latestOpening} .public-side-editorial-copy strong {
+      text-wrap: balance;
+      font-size: clamp(15px, 1.34vw, 17px);
+      letter-spacing: -0.01em;
+      line-height: 1.22;
+    }
+
+    ${latestOpening} .public-side-editorial-copy p {
+      font-size: 13px;
+      line-height: 1.48;
+    }
+  }
+
+  @media (min-width: 1051px) {
+    ${latestOpening} {
+      grid-template-columns: minmax(0, 1fr) clamp(196px, 18.3vw, 224px) clamp(178px, 16.9vw, 207px);
+      column-gap: clamp(22px, 2.1vw, 28px);
+      align-items: stretch;
+      margin-bottom: 16px;
+    }
+
+    ${latestOpening} .public-matchday-main-column:has(.public-matchday-editorial) {
+      align-content: stretch;
+      grid-template-rows: minmax(270px, 1fr) auto;
+      align-self: stretch;
+      row-gap: 30px;
+    }
+
+    ${latestOpening} > .public-side-editorial-block {
+      grid-template-rows: minmax(0, 1fr);
+      align-content: stretch;
+    }
+
+    ${latestOpening} > .public-side-editorial-block .public-side-editorial-inner:has(> .public-side-editorial-image) {
+      align-self: stretch;
+      grid-template-rows: minmax(152px, 1fr) auto;
+      align-content: stretch;
+    }
+
+    ${latestOpening} > .public-side-editorial-block .public-side-editorial-image {
+      height: auto;
+      min-height: 0;
+      aspect-ratio: auto;
+      contain: size;
+      align-self: stretch;
+    }
+
+    ${latestOpening} .public-news-title {
+      font-size: clamp(14px, 1.26vw, 15.7px);
+      letter-spacing: -0.006em;
+    }
+  }
+
+  @media (min-width: 761px) and (max-width: 1050px) {
+    /* The base layout resets grid-area on each child with !important. */
+    ${latestOpening} {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      grid-template-areas: "main main" "latest context";
+      gap: 26px 30px;
+    }
+
+    ${latestOpening} > .public-matchday-main-column {
+      grid-area: main !important;
+      gap: 22px;
+    }
+
+    ${latestOpening} > .public-matchday-news {
+      grid-area: latest !important;
+    }
+
+    ${latestOpening} > .public-side-editorial-block {
+      grid-area: context !important;
+    }
+
+    ${latestOpening} .public-side-editorial-inner:has(> .public-side-editorial-image) {
+      grid-template-rows: auto auto;
+      gap: 12px;
+    }
+
+    ${latestOpening} > .public-side-editorial-block .public-side-editorial-image {
+      aspect-ratio: 1.72;
+    }
+
+    ${latestOpening} .public-cover-headline:has(.public-cover-headline-copy):has(.public-editorial-main-image) {
+      min-height: 242px;
+      grid-template-columns: minmax(0, 39%) minmax(0, 1fr);
+      gap: 22px;
+    }
+
+    ${latestOpening} .public-cover-headline :is(h1, h2) {
+      font-size: 26px;
+    }
+
+    ${latestOpening} .public-cover-headline p {
+      font-size: 15px;
+      line-height: 1.45;
+    }
+
+    ${latestOpening} .public-below-headline-highlights .public-cover-story strong {
+      font-size: 16px;
+      line-height: 1.32;
+    }
+
+    ${latestOpening} .public-side-editorial-copy strong {
+      font-size: 18px;
+    }
+
+    ${latestOpening} .public-side-editorial-copy p {
+      font-size: 14px;
+      line-height: 1.43;
     }
   }
 

@@ -63,16 +63,54 @@ type PublicLatestNewsBlockProps = {
   title?: string;
   titleColor?: string | null;
   constrainToMainColumn?: boolean;
+  fitLiveOpening?: boolean;
   constrainToFourNewsGrid?: boolean;
   constrainToCompanionZone?: boolean;
   sectionFlow?: boolean;
 };
+
+// In the three-column opening, the stories and photograph set the available
+// height. Measure the feed once at its actual width and keep a complete prefix.
+function fitOpeningList(list: HTMLElement) {
+  const rows = Array.from(list.querySelectorAll<HTMLElement>(".public-news-item"));
+  for (const row of rows) row.style.removeProperty("display");
+  const height = list.getBoundingClientRect().height;
+  if (!height) return;
+  const gap = Number.parseFloat(getComputedStyle(list).rowGap) || 0;
+  let used = 0;
+  let count = 0;
+  for (const row of rows) {
+    const next = used + row.getBoundingClientRect().height;
+    if (count > 0 && next + count * gap > height + 0.5) break;
+    used = next;
+    count++;
+  }
+
+  for (const row of rows.slice(count)) row.style.display = "none";
+  const spacing = count > 1 ? (height - used) / (count - 1) : 0;
+  list.style.setProperty("--latest-rule-offset", `${-spacing / 2}px`);
+}
+
+function OpeningTimeLabel({ label, color }: { label: string; color?: string | null }) {
+  // A line break can replace the editorial separator, without losing the score.
+  const [first, ...rest] = label.split(" | ");
+  const [clock, ...context] = first.split(" · ");
+  const time = /^\d{2}:\d{2}$/.test(clock) ? clock : undefined;
+  return (
+    <div className="public-news-meta" style={color ? { color } : undefined}>
+      {time ? <time dateTime={time}>{clock}</time> : clock}
+      {context.length > 0 && <> · {context.join(" · ")}</>}
+      {rest.length > 0 && <span>{rest.join(" | ")}</span>}
+    </div>
+  );
+}
 
 export default function PublicLatestNewsBlock({
   items,
   title,
   titleColor,
   constrainToMainColumn = false,
+  fitLiveOpening = false,
   constrainToFourNewsGrid = false,
   constrainToCompanionZone = false,
   sectionFlow = false,
@@ -124,6 +162,24 @@ export default function PublicLatestNewsBlock({
     const list = root.querySelector<HTMLElement>(
       ".public-news-list",
     );
+
+    if (fitLiveOpening && list) {
+      // The grid can also resize without a window resize (fonts, new copy).
+      const sync = () => fitOpeningList(list);
+      const observer = new ResizeObserver(sync);
+      observer.observe(list);
+      let active = true;
+      void document.fonts?.ready.then(() => { if (active) sync(); });
+      sync();
+      return () => {
+        active = false;
+        observer.disconnect();
+        list.style.removeProperty("--latest-rule-offset");
+        list.querySelectorAll<HTMLElement>(".public-news-item").forEach((row) => {
+          row.style.removeProperty("display");
+        });
+      };
+    }
 
     if (!editorialBoundary || !list) {
       return;
@@ -222,6 +278,7 @@ export default function PublicLatestNewsBlock({
       resetItems();
     };
   }, [
+    fitLiveOpening,
     constrainToMainColumn,
     constrainToFourNewsGrid,
     constrainToCompanionZone,
@@ -257,7 +314,7 @@ export default function PublicLatestNewsBlock({
             className="public-news-item"
             key={item.id}
           >
-            {item.imageUrl ? (
+            {!fitLiveOpening && item.imageUrl ? (
               <div className="public-news-thumb">
                 <PublicEditorialImage imageSize="latest"
                   {...editorialImageFramingProps("wide")}
@@ -268,7 +325,9 @@ export default function PublicLatestNewsBlock({
             ) : null}
 
             <div className="public-news-copy">
-              {item.timeLabel ? (
+              {fitLiveOpening && item.timeLabel ? (
+                <OpeningTimeLabel label={item.timeLabel} color={item.timeLabelColor} />
+              ) : item.timeLabel ? (
                 <time
                   dateTime={item.timeLabel}
                   style={
@@ -294,7 +353,7 @@ export default function PublicLatestNewsBlock({
                 </span>
               )}
 
-              {item.subtitle ? (
+              {!fitLiveOpening && item.subtitle ? (
                 <p className="public-news-subtitle">
                   {item.subtitle}
                 </p>
