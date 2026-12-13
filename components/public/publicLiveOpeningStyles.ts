@@ -194,17 +194,7 @@ export const publicLiveOpeningStyles = `
     }
 
     ${latestOpening} .public-news-meta {
-      color: #c40012;
-      font-size: 12px;
-      font-weight: 900;
       line-height: 1.3;
-    }
-
-    ${latestOpening} .public-news-meta time {
-      display: inline;
-      font: inherit;
-      color: inherit;
-      white-space: nowrap;
     }
 
     ${latestOpening} .public-news-meta span {

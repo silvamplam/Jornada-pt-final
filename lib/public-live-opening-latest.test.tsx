@@ -3,6 +3,7 @@ import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "cheerio";
+import PublicLatestNewsBlock from "../components/public/PublicLatestNewsBlock";
 import { PublicEditorialLayout } from "../components/public/PublicEditorialLayout";
 
 (globalThis as typeof globalThis & { React: typeof React }).React = React;
@@ -17,7 +18,7 @@ function opening(scope: "matchday" | "home", showSideBlock = true, showLatestNew
       sideBlock={{ isPublished: true, title: "Lateral", author: "Redação", text: "Pós-título" }}
       latestNewsTitle="Últimas"
       belowHeadline={{
-        highlightHeading: "", highlights: [{ id: "1", title: "Um", linkUrl: "/um" }],
+        highlightHeading: "", highlights: [{ id: "h", title: "Destaque", linkUrl: "/destaque" }],
         showRoundupVideo: false, roundupItems: [], complementary: { isPublished: false },
       }}
       latestNews={[
@@ -50,4 +51,66 @@ test("os outros enquadramentos preservam os campos e a visibilidade anteriores",
     assert.equal($(".public-news-thumb").length, 1);
   }
   assert.equal(opening("matchday", true, false)(".public-matchday-news").length, 0);
+});
+
+test("na abertura só saem de Últimas as chamadas visíveis no mesmo bloco", () => {
+  const story = (id: string) => ({ id, title: `Notícia ${id}`, linkUrl: `/noticias/${id}` });
+  const featured = ["a", "b", "c"].map(story);
+  const items = [
+    { ...story("manchete"), title: "Título anterior", linkUrl: "https://jornada.pt/noticias/manchete/?via=mesa" },
+    story("outra-zona"), ...featured, story("lateral"), story("seguinte"),
+  ];
+  const render = (showHeadline: boolean, showSideBlock: boolean, isPublished: boolean, latestNews = items) =>
+    load(renderToStaticMarkup(
+      <PublicEditorialLayout
+        scope="matchday"
+        showHeadline={showHeadline}
+        showSideBlock={showSideBlock}
+        headline={{ ...story("manchete"), fallbackTitle: "", fallbackSubtitle: "" }}
+        sideBlock={{ ...story("lateral"), isPublished }}
+        belowHeadline={{
+          highlightHeading: "", highlights: featured, showRoundupVideo: false,
+          roundupItems: [], complementary: { isPublished: false },
+        }}
+        latestNews={latestNews}
+      />,
+    ));
+  const links = ($: ReturnType<typeof load>) => $(".public-news-title").map((_, el) => $(el).attr("href")).get();
+  const full = render(true, true, true);
+  assert.deepEqual(links(full), ["/noticias/outra-zona", "/noticias/seguinte"]);
+  assert.equal(full(".public-cover-story").length, 3);
+  assert.deepEqual(links(render(false, false, true)), [
+    items[0].linkUrl, "/noticias/outra-zona", "/noticias/lateral", "/noticias/seguinte",
+  ]);
+  assert.deepEqual(links(render(true, true, false)), [
+    "/noticias/outra-zona", "/noticias/lateral", "/noticias/seguinte",
+  ]);
+  assert.equal(items.length, 7);
+  const empty = render(true, true, true, featured);
+  assert.equal(empty(".public-matchday-news").length, 0);
+  assert.equal(empty(".public-matchday-lead-grid").attr("data-top-columns"), "2");
+  assert.equal(empty(".public-cover-story").length, 3);
+});
+
+test("só a hora recebe o destaque em Últimas, em qualquer posição", () => {
+  const labels = [
+    "01:12 · Rosario Central 0-0 River Plate (2-4 nos penáltis) | Torneio Clausura",
+    "1:11 · Fórmula 1 | Mundial de construtores",
+    "23:12 · REAÇÕES | Gil Vicente 0-4 Sporting",
+    "Vitória de Guimarães-Alverca | 1ª Liga Portugal",
+    "22:01",
+  ];
+  const items = labels.map((timeLabel, index) => ({ id: String(index), title: "Título", timeLabel }));
+  for (const opening of [true, false]) {
+    const $ = load(renderToStaticMarkup(
+      <PublicLatestNewsBlock items={items} fitLiveOpening={opening} constrainToCompanionZone={!opening} />,
+    ));
+    const meta = $(".public-news-label");
+    assert.deepEqual(meta.find("time").map((_, e) => $(e).text()).get(), ["01:12", "1:11", "23:12", "22:01"]);
+    assert.equal(meta.eq(1).find("time").attr("datetime"), "01:11");
+    assert.deepEqual(meta.map((_, el) => $(el).text()).get(),
+      labels.map(label => opening ? label.replace(" | ", " ") : label));
+    assert.match($("style").text(), /\.public-news-list \.public-news-label \{[^}]*color: #002a6a;/);
+    assert.match($("style").text(), /\.public-news-list \.public-news-label time \{[^}]*color: #c40012;/);
+  }
 });

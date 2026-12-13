@@ -1,6 +1,7 @@
 import PublicEditorialImage from "./PublicEditorialImage";
 import { publicLiveOpeningStyles } from "./publicLiveOpeningStyles";
 import { Fragment, type ReactNode } from "react";
+import { excludeSelectedEditorialItemsFromLatest } from "@/lib/public-four-news-latest-dedup";
 import { editorialImageFramingProps } from "@/lib/editorial-image-framing";
 import PublicContextPostTitle from "./PublicContextPostTitle";
 import PublicLatestNewsBlock from "./PublicLatestNewsBlock";
@@ -1121,8 +1122,16 @@ export function PublicEditorialLayout({
 }: PublicEditorialLayoutProps) {
   const hasHighlights = belowHeadline.highlights.length > 0;
   const hasMainColumn = showHeadline || hasHighlights;
-  const hasLatestNews = showLatestNews && latestNews.length > 0;
   const hasSideBlock = showSideBlock && sideBlock.isPublished;
+  // Filter against this opening only, before measuring columns or fitting rows.
+  const visibleLatestNews = showLatestNews
+    ? excludeSelectedEditorialItemsFromLatest(latestNews, [
+        ...(showHeadline ? [headline] : []),
+        ...belowHeadline.highlights,
+        ...(hasSideBlock ? [sideBlock] : []),
+      ])
+    : [];
+  const hasLatestNews = visibleLatestNews.length > 0;
   const topColumnCount = [hasMainColumn, hasLatestNews, hasSideBlock].filter(Boolean).length;
   const hasRoundupSummary = belowHeadline.showRoundupVideo && belowHeadline.roundupItems.length > 0;
   const hasComplementary =
@@ -1166,7 +1175,7 @@ export function PublicEditorialLayout({
             ) : null}
             {hasLatestNews ? (
               <PublicLatestNewsBlock
-                items={latestNews}
+                items={visibleLatestNews}
                 title={latestNewsTitle}
                 titleColor={latestNewsTitleColor}
                 constrainToMainColumn={scope === "matchday"}

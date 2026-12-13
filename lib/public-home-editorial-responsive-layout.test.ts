@@ -160,7 +160,11 @@ test("o cabeÃ§alho das Ãšltimas fica vazio quando o campo do backoffice est�
     latestBlock,
     /\{visibleTitle \? \([\s\S]*?<h3[\s\S]*?\{visibleTitle\}[\s\S]*?<\/h3>[\s\S]*?\) : null\}/,
   );
-  assert.match(layout, /<PublicLatestNewsBlock items=\{latestNews\} title=\{latestNewsTitle\} titleColor=\{latestNewsTitleColor\} constrainToMainColumn=\{scope === "matchday"\} \/>/);
+  const openingLatestBlock = layout.match(/<PublicLatestNewsBlock\b[^>]*\/>/)?.[0] ?? "";
+  assert.match(openingLatestBlock, /items=\{visibleLatestNews\}/);
+  assert.match(openingLatestBlock, /title=\{latestNewsTitle\}/);
+  assert.match(openingLatestBlock, /titleColor=\{latestNewsTitleColor\}/);
+  assert.match(openingLatestBlock, /constrainToMainColumn=\{scope === "matchday"\}/);
   assert.doesNotMatch(layout, /latestNewsTitle \|\| "Ãšltimas"/);
   assert.doesNotMatch(latestBlock, /title = "Ãšltimas notÃ­cias"/);
 });

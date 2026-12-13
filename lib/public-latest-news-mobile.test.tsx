@@ -16,7 +16,7 @@ test("mobile visibility preserves the complete latest feed and its title for des
   assert.equal($("[data-public-latest-news] h3").text(), "Últimas");
   assert.equal($(".public-news-item").length, items.length);
   assert.deepEqual($(".public-news-title").map((_, e) => $(e).attr("href")).get(), items.map(i => i.linkUrl));
-  assert.equal($("style").text(), publicLatestNewsMobileStyles);
+  assert.ok($("style").text().includes(publicLatestNewsMobileStyles));
   assert.match(publicLatestNewsMobileStyles.trim(), /^@media \(max-width: 760px\)/);
   assert.equal(publicLatestNewsMobileStyles.match(/@media/g)?.length, 1);
 });

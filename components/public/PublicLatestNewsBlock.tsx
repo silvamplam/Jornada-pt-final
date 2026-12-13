@@ -91,16 +91,42 @@ function fitOpeningList(list: HTMLElement) {
   list.style.setProperty("--latest-rule-offset", `${-spacing / 2}px`);
 }
 
-function OpeningTimeLabel({ label, color }: { label: string; color?: string | null }) {
-  // A line break can replace the editorial separator, without losing the score.
-  const [first, ...rest] = label.split(" | ");
-  const [clock, ...context] = first.split(" · ");
-  const time = /^\d{2}:\d{2}$/.test(clock) ? clock : undefined;
+const latestLabelStyles = `
+  .public-news-list .public-news-label {
+    color: #002a6a;
+    font-size: 12px;
+    font-weight: 900;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .public-news-list .public-news-label time {
+    display: inline;
+    font: inherit;
+    color: #c40012;
+    white-space: nowrap;
+  }
+`;
+
+function LatestTimeLabel({ label, color, opening }: {
+  label: string;
+  color?: string | null;
+  opening: boolean;
+}) {
+  const text = label.trim();
+  const clock = text.match(/^([01]?\d|2[0-3]):[0-5]\d(?=$|[\s·|])/u)?.[0];
+  const context = text.slice(clock?.length ?? 0).trim();
+  const [first, ...rest] = opening ? context.split(" | ") : [context];
+
   return (
-    <div className="public-news-meta" style={color ? { color } : undefined}>
-      {time ? <time dateTime={time}>{clock}</time> : clock}
-      {context.length > 0 && <> · {context.join(" · ")}</>}
-      {rest.length > 0 && <span>{rest.join(" | ")}</span>}
+    <div className={opening ? "public-news-label public-news-meta" : "public-news-label"}>
+      {clock && (
+        <time dateTime={clock.padStart(5, "0")} style={color ? { color } : undefined}>
+          {clock}
+        </time>
+      )}
+      {clock && first && " "}{first}
+      {rest.length > 0 && <> <span>{rest.join(" | ")}</span></>}
     </div>
   );
 }
@@ -294,7 +320,7 @@ export default function PublicLatestNewsBlock({
       aria-label={visibleTitle || "Notícias"}
       ref={rootRef}
     >
-      <style>{publicLatestNewsMobileStyles}</style>
+      <style>{latestLabelStyles + publicLatestNewsMobileStyles}</style>
       {visibleTitle ? (
         <h3
           data-public-editorial-heading={sectionFlow || undefined}
@@ -325,19 +351,8 @@ export default function PublicLatestNewsBlock({
             ) : null}
 
             <div className="public-news-copy">
-              {fitLiveOpening && item.timeLabel ? (
-                <OpeningTimeLabel label={item.timeLabel} color={item.timeLabelColor} />
-              ) : item.timeLabel ? (
-                <time
-                  dateTime={item.timeLabel}
-                  style={
-                    item.timeLabelColor
-                      ? { color: item.timeLabelColor }
-                      : undefined
-                  }
-                >
-                  {item.timeLabel}
-                </time>
+              {item.timeLabel ? (
+                <LatestTimeLabel label={item.timeLabel} color={item.timeLabelColor} opening={fitLiveOpening} />
               ) : null}
 
               {item.linkUrl ? (

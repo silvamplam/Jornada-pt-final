@@ -107,3 +107,17 @@ test(
     assert.equal(resolved.visibleLatestNews.length, 0);
   },
 );
+
+test("ao mudar de zona, apenas as quatro notícias vizinhas ficam fora de Últimas", () => {
+  const latestNews = ["a", "b", "c", "d", "e", "f"].map(id => ({
+    id, title: id, linkUrl: `/noticias/${id}`,
+  }));
+  function list(start: number) {
+    return resolvePublicFourNewsLatestLayoutItems({
+      items: latestNews.slice(start), latestNews,
+    }).visibleLatestNews.map(item => item.id);
+  }
+  assert.deepEqual(list(0), ["e", "f"]);
+  assert.deepEqual(list(2), ["a", "b"]);
+  assert.equal(latestNews.length, 6);
+});
