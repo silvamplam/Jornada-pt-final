@@ -1,3 +1,8 @@
+const PUBLIC_LATEST_NEWS_LIMIT = 20;
+// A full opening can exclude the headline, three highlights and the side story.
+// Keep this reserve on the server so one read also covers a four-story zone.
+export const PUBLIC_LATEST_NEWS_READ_LIMIT = PUBLIC_LATEST_NEWS_LIMIT + 5;
+
 type PublicEditorialLinkItem = Readonly<{
   title?: string | null;
   linkUrl?: string | null;
@@ -104,29 +109,18 @@ export function excludeSelectedEditorialItemsFromLatest<
         ),
     );
 
-  return latest.filter((item) => {
-    const linkKey =
-      publicEditorialLinkKey(
-        item.linkUrl,
-      );
+  const visible: TLatest[] = [];
+  for (const item of latest) {
+    const linkKey = publicEditorialLinkKey(item.linkUrl);
+    if (linkKey && selectedLinks.has(linkKey)) continue;
 
-    if (
-      linkKey
-      && selectedLinks.has(linkKey)
-    ) {
-      return false;
-    }
+    const titleKey = normalizedEditorialTitle(item.title);
+    if (titleKey && selectedTitles.has(titleKey)) continue;
 
-    const titleKey =
-      normalizedEditorialTitle(
-        item.title,
-      );
-
-    return !(
-      titleKey
-      && selectedTitles.has(titleKey)
-    );
-  });
+    visible.push(item);
+    if (visible.length === PUBLIC_LATEST_NEWS_LIMIT) break;
+  }
+  return visible;
 }
 
 export function resolvePublicFourNewsLatestLayoutItems<

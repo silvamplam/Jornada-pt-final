@@ -1,3 +1,4 @@
+import { PUBLIC_LATEST_NEWS_READ_LIMIT } from "@/lib/public-four-news-latest-dedup";
 import type { ClassificationMatch } from "@/lib/classification";
 import type { PublicMatchdayStructuralReaders } from "@/lib/public-matchday-structural-context";
 import { fetchSupabaseAdminTable, type SupabaseBroadcastChannel, type SupabaseCompetition, type SupabaseMatch, type SupabaseMatchday, type SupabaseMatchdayEditorial, type SupabaseMatchdayHighlight, type SupabaseMatchdayHorizontalNews, type SupabaseMatchdayLatestNews, type SupabaseMatchdayRoundupItem, type SupabaseSeason, type SupabaseSeasonTeam, type SupabaseTeam } from "@/lib/supabase";
@@ -294,14 +295,14 @@ async function readPublishedMatchdayLatestNews(matchdayId: string) {
     return fetchSupabaseAdminTable<SupabaseMatchdayLatestNews>(
       `matchday_latest_news?select=id,matchday_id,time_label,time_label_color,title,subtitle,image_url,link_url,article_id,sort_order,status,created_at,updated_at&matchday_id=eq.${encodeURIComponent(
         matchdayId
-      )}&status=eq.published&order=sort_order.asc`
+      )}&status=eq.published&order=sort_order.asc&limit=${PUBLIC_LATEST_NEWS_READ_LIMIT}`
     );
   } catch {
     try {
       return fetchSupabaseAdminTable<SupabaseMatchdayLatestNews>(
         `matchday_latest_news?select=id,matchday_id,time_label,title,image_url,sort_order,status,created_at,updated_at&matchday_id=eq.${encodeURIComponent(
           matchdayId
-        )}&status=eq.published&order=sort_order.asc`
+        )}&status=eq.published&order=sort_order.asc&limit=${PUBLIC_LATEST_NEWS_READ_LIMIT}`
       );
     } catch {
       return [];
