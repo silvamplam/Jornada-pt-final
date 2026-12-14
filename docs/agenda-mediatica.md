@@ -26,6 +26,8 @@ A tarefa própria da Agenda verifica os canais de cinco em cinco minutos. O inte
 | Bancada | 60 min |
 | Record, A BOLA | Peças existentes na Mesa por recolha manual |
 
+Para o Record e A BOLA, a Agenda aceita os mesmos estados de processamento que a Mesa. Entram as peças detetadas, normalizadas ou prontas para revisão. Ficam de fora os duplicados, as peças rejeitadas e as que tiveram falhas de processamento. A consulta mantém o estado editorial de cada peça.
+
 Para cada canal RSS, o coletor aceita apenas a lista configurada de endereços HTTPS. Não segue ligações dos artigos. Os títulos, ligações e datas são extraídos em memória. A Agenda conserva metadados, o título anterior quando há alteração e o estado técnico de cada canal. Uma alteração observada pode ser apenas uma mudança de título. O RSS pode omitir mudanças no corpo do texto. Na Mesa manual, a data de modificação ou uma segunda versão guardada permitem assinalar uma revisão.
 
 Os pedidos usam ETag e Last-Modified quando disponíveis. Um canal sem diferenças não envia títulos para armazenamento. A escrita em lote atualiza apenas as linhas alteradas. A manutenção remove as linhas sem atividade há mais de 72 horas em cada ciclo concluído. A consulta devolve até 600 peças, com indicação de corte. O navegador atualiza a consulta ativa a cada cinco minutos enquanto estiver visível. O contexto só se consulta a pedido.
@@ -45,4 +47,4 @@ node --import tsx --test lib/redacao-automatica/agenda/*.test.ts lib/redacao-aut
 npm run build
 ```
 
-O teste SQL em `supabase/sql/test-newsroom-media-agenda.sql` destina-se a uma base local vazia com as duas migrações da Agenda aplicadas. Verifica os filtros das escritas de estado, permissões, exclusão entre janelas, retenção da data original, idempotência, concorrência e consumo único do código de execução. Termina com rollback.
+O teste SQL em `supabase/sql/test-newsroom-media-agenda.sql` destina-se a uma base local vazia com as migrações da Agenda aplicadas. Verifica os estados aceites pela Mesa, os filtros das escritas de estado, permissões, exclusão entre janelas, retenção da data original, idempotência, concorrência e consumo único do código de execução. Termina com rollback.
