@@ -1,8 +1,18 @@
--- Only for an isolated local database with the migration installed.
+-- Only for an isolated local database with the Agenda migrations installed.
 -- The surrounding transaction rolls all fixtures back. No HTTP requests.
 begin;
 do $$
 begin
+  -- Local databases may not load the safeupdate extension used in the API.
+  if exists (
+    select 1
+    from pg_proc p
+    cross join lateral regexp_split_to_table(p.prosrc, ';') stmt
+    where p.oid in ('newsroom_agenda.configure(boolean)'::regprocedure,
+                    'public.newsroom_agenda_claim_v1(text)'::regprocedure)
+      and stmt ~* 'update[[:space:]]+newsroom_agenda[.]state[[:space:]]'
+      and stmt !~* 'where[[:space:]]+(s[.])?singleton[[:space:]]*='
+  ) then raise exception 'Unqualified Agenda state update'; end if;
   if has_function_privilege('anon','public.newsroom_agenda_read_v1(text,integer)','execute')
      or has_function_privilege('authenticated','public.newsroom_agenda_configure_v1(boolean)','execute')
      or has_function_privilege('authenticated','public.newsroom_agenda_finish_v1(uuid,jsonb,jsonb)','execute')
@@ -54,7 +64,7 @@ begin
   if jsonb_array_length(snap->'articles') <> 1 or snap#>>'{articles,0,title}' is distinct from 'Título corrigido' then
     raise exception 'Context overlaps current publications';
   end if;
-  update newsroom_agenda.state set enabled=true,ticket=sha256(convert_to(repeat('1',64),'UTF8')),expires=now()+interval '90 seconds';
+  update newsroom_agenda.state set enabled=true,ticket=sha256(convert_to(repeat('1',64),'UTF8')),expires=now()+interval '90 seconds' where singleton = true;
   select lease into held from public.newsroom_agenda_claim_v1(repeat('1',64));
   if held is null or exists(select from public.newsroom_agenda_claim_v1(repeat('1',64))) then raise exception 'One-time ticket failed'; end if;
 end $$;
