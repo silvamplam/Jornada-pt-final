@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { groupIds, groupMembers, scopeMembers } from "./catalog";
 import { editorialTitle } from "./quality";
-import { channels, collectAgenda, parseChannel } from "./collector";
+import { channels, collectAgenda, parseChannel, type Progress } from "./collector";
 import { agendaView, frequentNames, inWindow, type AgendaFilter, type Mention, type View } from "./model";
 
 const now = Date.parse("2026-12-14T13:00:00Z");
@@ -180,6 +180,41 @@ test("duas histórias de Amorim dão duas menções ao nome, sem fundir as hist�
   const { topics } = view([a, b]);
   assert.equal(topics.length, 2);
   assert.deepEqual(frequentNames(topics), [{ name: "Ruben Amorim", count: 2, outlets: 2 }]);
+});
+
+test("só a primeira expiração sem leitura anterior permite uma nova tentativa no ciclo seguinte", async () => {
+  const state = { checked: at(0), due: at(-120), okAt: null, error: "timeout", failures: 1, count: 0 };
+  const progress: Progress = Object.fromEntries(
+    Object.keys(channels).map((id) => [id, { ...state, error: "HTTP 429" }]),
+  );
+  progress.fifa = state;
+  progress.uefa = { ...state, failures: 2 };
+  progress.nacional = { ...state, okAt: at(30) };
+  const calls: string[] = [];
+  const options = {
+    resolveHostname,
+    fetchImpl: async (url: Parameters<typeof fetch>[0]) => {
+      calls.push(String(url));
+      return new Response(null, { status: 503 });
+    },
+  };
+  await collectAgenda(progress, now + 60000, options);
+  assert.equal(calls.length, 0);
+  const second = await collectAgenda(progress, now + 300000, options);
+  await collectAgenda(second.progress, now + 600000, options);
+  assert.deepEqual(calls, [channels.fifa.url]);
+  assert.equal(second.progress.fifa?.failures, 2);
+});
+
+test("Em comum conserva nomes completos sem destacar palavras soltas da mesma expressão", () => {
+  const items = [
+    piece("Depois da vitória, De La Fuente escolhe o onze", "1", "maisfutebol"),
+    piece("Espanha renova com De La Fuente depois do Europeu", "2", "zerozero"),
+    piece("Presidente de la federación dimite", "3", "as"),
+    piece("El presidente de la comisión responde", "4", "marca"),
+  ];
+  assert.deepEqual(frequentNames(view(items).topics), [{ name: "De La Fuente", count: 2, outlets: 2 }]);
+  assert.equal(view(items, { query: "depois" }).total, 2);
 });
 
 test("catálogo e canais concordam, sem duplicação de meios ou acesso a artigos", () => {

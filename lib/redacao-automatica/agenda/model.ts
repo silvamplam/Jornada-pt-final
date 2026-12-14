@@ -250,6 +250,17 @@ export function agendaView(data: AgendaSnapshot, filter: AgendaFilter) {
   };
 }
 
+// In a multilingual list "De La" alone can match dozens of unrelated headlines.
+// Keep particles in complete names and keep ordinary words searchable.
+const genericNameParts = new Set(
+  (
+    "de la le el les des di du van von al il lo gli un una une en et sur au ou aos " +
+    "depois ainda apesar agora assim entre quase quando onde desde durante mesmo sempre diz " +
+    "presidente diretor tecnico clube pais pai mae capitao avancado defesa " +
+    "direto imagens fotos ultima ultimas resumo antevisao mercado mundial taca copa sub volta"
+  ).split(" "),
+);
+
 // A shared name is a useful filter even when the titles describe different events.
 // Count titles once, collapse shorter names only if they match exactly the same set.
 export function frequentNames(topics: AgendaTopic[]) {
@@ -275,7 +286,14 @@ export function frequentNames(topics: AgendaTopic[]) {
         for (const length of [1, 2, 3]) {
           const label = parts.slice(i, i + length).join(" ");
           const key = agendaWords(label);
-          if (key.length < 4 || key.split(" ").some((s) => ignore.has(s) || s.length < 2)) continue;
+          const tokens = key.split(" ");
+          if (
+            key.length < 4 ||
+            label.endsWith("-") ||
+            tokens.some((s) => ignore.has(s) || s.length < 2) ||
+            tokens.every((s) => genericNameParts.has(s))
+          )
+            continue;
           if (!candidates.has(key)) candidates.set(key, label);
         }
       }

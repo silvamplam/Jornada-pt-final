@@ -16,7 +16,7 @@ A primeira publicação basta para abrir um tema. A contagem de peças usa o par
 
 ## Recolha
 
-A tarefa própria da Agenda verifica os canais de cinco em cinco minutos. O intervalo de cada canal é um mínimo. Podem ocorrer atrasos por falha ou indisponibilidade da fonte. Um canal que falhe conserva os registos anteriores e volta a ser consultado com espera progressiva até seis horas. O painel indica falhas e leituras em atraso. A janela continua a excluir notícias antigas mesmo se todas as fontes falharem.
+A tarefa própria da Agenda verifica os canais de cinco em cinco minutos. Um canal que falhe conserva os registos anteriores e volta a ser consultado com espera progressiva até seis horas. Se expirar o tempo da primeira ligação de um canal sem qualquer leitura bem-sucedida, a tarefa tenta uma vez no ciclo seguinte. Esta exceção não se aplica a respostas de erro HTTP. O painel indica falhas e leituras em atraso. A janela continua a excluir notícias antigas mesmo se todas as fontes falharem.
 
 ## Cobertura e seleção
 
