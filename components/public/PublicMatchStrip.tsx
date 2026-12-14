@@ -4,20 +4,13 @@ import PublicMatchMeta from "@/components/public/PublicMatchMeta";
 import PublicMatchStripCarousel from "@/components/public/PublicMatchStripCarousel";
 import PublicMatchSummaryDialog from "@/components/public/PublicMatchSummaryDialog";
 import PublicTeamBadge from "@/components/public/PublicTeamBadge";
-import {
-  PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS,
-  PUBLIC_MATCH_STRIP_LIVE_INTERVAL_MS,
-  publicLiveMatchIds,
-  mergePublicMatchStripLiveUpdates,
-  type PublicMatchStripLiveUpdate
-} from "@/lib/public-match-strip-live-refresh";
-import { getPublicMatchStripFocus, getPublicMatchStripLivePhase, getPublicMatchStripPresentation } from "@/lib/public-match-strip-presentation";
+import PublicMatchStripProvider, { useMatchStripSnapshot } from "./PublicMatchStripProvider";
+import { formatKickoffTime, getPublicMatchStripFocus, getPublicMatchStripLivePhase, getPublicMatchStripPresentation } from "@/lib/public-match-strip-presentation";
 import type { PublicMatchSummary } from "@/lib/public-match-summary-links";
 import { getPublicMatchStripTheme } from "@/lib/public-match-strip-theme";
 import { getPublicTeamName } from "@/lib/public-team-name";
 import {
   useCallback,
-  useEffect,
   useRef,
   useState,
   type CSSProperties
@@ -56,19 +49,6 @@ export type PublicMatchStripMatch = {
   broadcastChannel?: PublicMatchStripBroadcastChannel | null;
   summary?: PublicMatchSummary | null;
 };
-
-function formatKickoffTime(value?: string | null) {
-  if (!value) return null;
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-
-  return new Intl.DateTimeFormat("pt-PT", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Europe/Lisbon"
-  }).format(date);
-}
 
 const compactMonthNames = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
 const accessibleMonthNames = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -292,6 +272,13 @@ function MatchSummaryAction({ summary, label }: {
     </>
   );
 }
+
+type StripOptions = {
+  chronicleLinks?: Readonly<Record<string, string>>;
+  competitionSlug?: string | null;
+  carouselLayout?: PublicMatchStripCarouselLayout;
+  variant?: PublicMatchStripVariant;
+};
 
 function CompactMatchCard({
   match,
@@ -607,110 +594,28 @@ function CompactMatchCard({
   );
 }
 
-export default function PublicMatchStrip({
-  matches,
+// Standalone strips (articles and home) still own a single local clock.
+export default function PublicMatchStrip({ matches, ...options }: StripOptions & {
+  matches?: PublicMatchStripMatch[];
+}) {
+  const panel = <MatchStripPanel {...options} />;
+  return matches
+    ? <PublicMatchStripProvider matches={matches}>{panel}</PublicMatchStripProvider>
+    : panel;
+}
+
+function MatchStripPanel({
   competitionSlug,
   chronicleLinks,
   carouselLayout = "fixed",
   variant = "clean"
-}: {
-  matches: PublicMatchStripMatch[];
-  chronicleLinks?: Readonly<Record<string, string>>;
-  competitionSlug?: string | null;
-  carouselLayout?: PublicMatchStripCarouselLayout;
-  variant?: PublicMatchStripVariant;
-}) {
-  const [currentMatches, setCurrentMatches] = useState(matches);
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  const matchIdsKey = publicLiveMatchIds(currentMatches, nowMs);
+}: StripOptions) {
+  const snapshot = useMatchStripSnapshot();
+  if (!snapshot) return null;
+  const { currentMatches, nowMs } = snapshot;
   const competitionTheme = getPublicMatchStripTheme(competitionSlug);
   const now = new Date(nowMs);
   const focusedMatch = getPublicMatchStripFocus(currentMatches, now);
-
-  useEffect(() => {
-    // Replace static data and order from the server, retaining newer live states.
-    setCurrentMatches((current) => mergePublicMatchStripLiveUpdates(matches, current));
-  }, [matches]);
-
-  useEffect(() => {
-    const tick = () => {
-      if (document.visibilityState === "visible") setNowMs(Date.now());
-    };
-    tick();
-    const clock = window.setInterval(tick, PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS);
-    document.addEventListener("visibilitychange", tick);
-    return () => {
-      window.clearInterval(clock);
-      document.removeEventListener("visibilitychange", tick);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!matchIdsKey) return;
-    let timer: number | undefined;
-    let pending: AbortController | null = null;
-    let delay = PUBLIC_MATCH_STRIP_LIVE_INTERVAL_MS;
-
-    const stop = () => {
-      window.clearTimeout(timer);
-      pending?.abort();
-      pending = null;
-    };
-
-    const refresh = async () => {
-      if (document.visibilityState !== "visible" || !navigator.onLine || pending) return;
-
-      const controller = new AbortController();
-      pending = controller;
-      const started = Date.now();
-      const timeout = window.setTimeout(() => controller.abort(), 8_000);
-      try {
-        const response = await fetch(
-          `/api/public/matches/live?ids=${encodeURIComponent(matchIdsKey)}`,
-          { signal: controller.signal, credentials: "omit" }
-        );
-        if (!response.ok) throw new Error("live-refresh-unavailable");
-        const payload = await response.json() as { matches?: PublicMatchStripLiveUpdate[] };
-        if (!Array.isArray(payload.matches)) throw new Error("invalid-live-refresh");
-        if (pending !== controller || controller.signal.aborted) return;
-        const updates = payload.matches;
-        setCurrentMatches((current) => mergePublicMatchStripLiveUpdates(current, updates));
-        delay = PUBLIC_MATCH_STRIP_LIVE_INTERVAL_MS;
-      } catch {
-        // Keep the last confirmed state and back off during outages.
-        if (pending === controller) delay = Math.min(delay * 2, 30_000);
-      } finally {
-        window.clearTimeout(timeout);
-        if (pending === controller) {
-          pending = null;
-          timer = window.setTimeout(refresh, Math.max(250, delay - (Date.now() - started)));
-        }
-      }
-    };
-    const resume = () => {
-      if (document.visibilityState !== "visible" || !navigator.onLine) return stop();
-      window.clearTimeout(timer);
-      void refresh();
-    };
-    const restore = (event: PageTransitionEvent) => {
-      if (event.persisted) resume();
-    };
-
-    resume();
-    document.addEventListener("visibilitychange", resume);
-    window.addEventListener("offline", stop);
-    window.addEventListener("online", resume);
-    window.addEventListener("pagehide", stop);
-    window.addEventListener("pageshow", restore);
-    return () => {
-      stop();
-      document.removeEventListener("visibilitychange", resume);
-      window.removeEventListener("offline", stop);
-      window.removeEventListener("online", resume);
-      window.removeEventListener("pagehide", stop);
-      window.removeEventListener("pageshow", restore);
-    };
-  }, [matchIdsKey]);
 
   if (currentMatches.length === 0) {
     return null;

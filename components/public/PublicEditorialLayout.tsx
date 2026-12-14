@@ -9,6 +9,7 @@ import RoundupVideoSwitcher, { type RoundupVideoItem } from "./RoundupVideoSwitc
 import YouTubeEmbedWithFallback from "./YouTubeEmbedWithFallback";
 
 export type PublicEditorialHighlight = {
+  score?: ReactNode;
   id: string;
   label?: string | null;
   labelColor?: string | null;
@@ -29,6 +30,7 @@ export type PublicEditorialLatestNews = {
 };
 
 export type PublicSideBlockData = {
+  score?: ReactNode;
   isPublished: boolean;
   label?: string | null;
   labelColor?: string | null;
@@ -85,6 +87,7 @@ export function PublicInlineMediaPlayer({
 }
 
 export type PublicHeadlineData = {
+  score?: ReactNode;
   title?: string | null;
   subtitle?: string | null;
   author?: string | null;
@@ -836,6 +839,7 @@ export function PublicSideBlock({
                   alt=""
                   src={data.imageUrl}
                 />
+                {data.score}
               </div>
             ) : null}
             <div className="public-side-editorial-copy">
@@ -888,6 +892,7 @@ export function PublicHeadlineBlock({ data }: { data: PublicHeadlineData }) {
         src={data.imageUrl}
         alt=""
       />
+      {data.score}
     </div>
   ) : null;
 
@@ -957,6 +962,7 @@ function PublicHighlightCard({ item, imageTitleOnly = false }: { item: PublicEdi
             alt=""
           />
         ) : null}
+        {item.imageUrl ? item.score : null}
       </div>
       {!imageTitleOnly && item.label ? <span style={item.labelColor ? { color: item.labelColor } : undefined}>{item.label}</span> : null}
       <strong>{item.title}</strong>

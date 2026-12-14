@@ -10,6 +10,9 @@ import { readMatchSummariesForDays } from "@/lib/public-match-strip-summaries.se
 import { readPublicMatchChronicleLinks } from "@/lib/public-match-chronicles";
 import editionStyles from "@/components/public/PublicMatchdayEdition.module.css";
 import PublicMatchStrip from "@/components/public/PublicMatchStrip";
+import PublicMatchStripProvider from "@/components/public/PublicMatchStripProvider";
+import PublicOpeningScore from "@/components/public/PublicOpeningScore";
+import { openingMatchForLabel } from "@/lib/public-opening-score";
 import PublicSideAdvertisement from "@/components/public/PublicSideAdvertisement";
 import { getPublicCompetitionMenu } from "@/lib/public-competition-menu";
 import { seasonLabelToUrlSegment } from "@/lib/public-matchday";
@@ -283,7 +286,8 @@ export default async function NewsArticlePage({ params }: PageProps) {
     readMatchSummariesForDays(articleMatches.length && articleContext ? [articleContext.matchday.id] : []),
   ]);
 
-  return (
+  const fixture = openingMatchForLabel(label, articleMatches);
+  const page = (
     <div className="news-article-shell">
       <style>{articlePageStyles}</style>
       {articleContext ? (
@@ -306,11 +310,6 @@ export default async function NewsArticlePage({ params }: PageProps) {
           <PublicMatchStrip
             carouselLayout="fluid-peek"
             chronicleLinks={chronicleLinks}
-            matches={articleMatches.map((match) => ({
-              ...match,
-              matchdayNumber: match.matchday?.number ?? null,
-              summary: matchSummaries.get(match.id) ?? null,
-            }))}
             variant="clean"
           />
         </section>
@@ -333,11 +332,14 @@ export default async function NewsArticlePage({ params }: PageProps) {
 
           {article.image_url ? (
             <figure className="news-article-image">
-              <PublicEditorialImage imageSize="article"
-                {...editorialImageFramingProps("standard")}
-                alt=""
-                src={article.image_url}
-              />
+              <div>
+                <PublicEditorialImage imageSize="article"
+                  {...editorialImageFramingProps("standard")}
+                  alt=""
+                  src={article.image_url}
+                />
+                {fixture ? <PublicOpeningScore fixture={fixture} /> : null}
+              </div>
               {article.image_caption ? <figcaption>{article.image_caption}</figcaption> : null}
             </figure>
           ) : null}
@@ -352,5 +354,14 @@ export default async function NewsArticlePage({ params }: PageProps) {
         ) : null}
       </main>
     </div>
+  );
+  return (
+    <PublicMatchStripProvider matches={articleMatches.map((match) => ({
+        ...match,
+        matchdayNumber: match.matchday?.number ?? null,
+        summary: matchSummaries.get(match.id) ?? null,
+      }))}>
+      {page}
+    </PublicMatchStripProvider>
   );
 }

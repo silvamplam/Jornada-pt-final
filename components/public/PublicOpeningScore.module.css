@@ -1,0 +1,181 @@
+@font-face {
+  font-family: "Barlow Condensed Score";
+  src: url("/brand/fonts/BarlowCondensed-Bold-digits.woff") format("woff");
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* Only affect the photo containing an active scoreboard. Captions are siblings. */
+div:has(> .board) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+div:has(> .board) > img {
+  object-position: 13% 42%;
+}
+
+.board {
+  container-type: size;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  color: #fff;
+  text-shadow: 0 1px 4px #0005;
+  --ink: 24 24 24;
+  --ice: #5ff0ad;
+}
+
+.board::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: .86;
+  background:
+    radial-gradient(ellipse 32% 65% at 0% 95%, rgb(var(--ink) / .43), transparent 90%),
+    radial-gradient(ellipse 49% 62% at 1% 55%, rgb(var(--ink) / .93333) 5%, rgb(var(--ink) / .70196) 58%, transparent 100%),
+    linear-gradient(90deg, #181818, rgb(var(--ink) / .93725) 13%, rgb(var(--ink) / .8) 24%, rgb(var(--ink) / .54118) 33%, rgb(var(--ink) / .20784) 42%, transparent 52%);
+  mask-image: radial-gradient(ellipse 15% 23% at 36% 9%, #0001 16%, black 97%);
+}
+
+.panel {
+  position: absolute;
+  top: 53.3%;
+  left: 4.1cqw;
+  width: 34.2cqw;
+  transform: translateY(-50%);
+  font: 700 3.53cqw/1.1 "Jornada Inter", Arial, sans-serif;
+  --badge: 8.3cqw;
+  --number: 6.35cqw;
+  --gap: 1.55cqw;
+  --height: 14cqw;
+}
+
+.clock {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  padding: 0 .36cqw 2.45cqw .65cqw;
+  font-size: 2.99cqw;
+  text-transform: uppercase;
+  letter-spacing: .087em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.clock span:first-child { letter-spacing: inherit; text-transform: uppercase; }
+.clock span:last-child {
+  margin-left: auto;
+  font-size: 4.57cqw;
+  letter-spacing: -.04em;
+  color: var(--ice);
+}
+.board[data-live="true"] .clock::before {
+  content: "";
+  width: 1.94cqw;
+  height: 1.94cqw;
+  background: var(--ice);
+  border-radius: 50%;
+  box-shadow: 0 0 2.4cqw #4de59594;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .board[data-live="true"] .clock::before { animation: pulse 2.2s ease-in-out infinite; }
+}
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 1.65cqw #4de59590; }
+  50% { box-shadow: 0 0 0 .76cqw #56efab21, 0 0 2cqw #4de595ac; }
+}
+
+.row {
+  display: grid;
+  position: relative;
+  align-items: center;
+  height: var(--height);
+  grid-template-columns: var(--badge) minmax(0, 1fr) var(--number);
+  gap: var(--gap);
+}
+.row::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: max(1px, .14cqw);
+  background: linear-gradient(90deg, #9bd9ff48, #d5f1ff5b 35%, #d1e8fb37 83%, #d2e7fb19);
+}
+
+.row [data-public-team-badge] {
+  width: var(--badge);
+  height: var(--badge);
+  font-size: .75em;
+  filter: drop-shadow(0 .3cqw .6cqw #0008);
+  color: white;
+}
+.row [data-public-team-badge] img {
+  position: static;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 0;
+  background: transparent;
+  object-fit: contain;
+  object-position: center;
+}
+.name, .name span {
+  color: white;
+  letter-spacing: -.042em;
+  text-align: left;
+  text-shadow: 0 .2cqw .5cqw #00102252;
+  text-transform: none;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.name span:last-child { display: none; }
+.goals {
+  font: 700 12.25cqw/.94 "Barlow Condensed Score", Impact, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.015em;
+  transform: translateY(-.46cqw);
+  text-align: center;
+  color: #fff;
+}
+.goals[data-double] { font-size: 6.2cqw; }
+
+@container (max-width: 295px) and (orientation: landscape) {
+  .panel { width: 32.7cqw; left: 3.75cqw; top: 54%; }
+  .name span:first-child { display: none; }
+  .name span:last-child { display: inline; font-size: 4.84cqw; letter-spacing: -.025em; }
+  .clock { font-size: 4.1cqw; letter-spacing: .04em; }
+  .clock span:last-child { font-size: 5.7cqw; }
+  .goals { font-size: 13.6cqw; }
+}
+
+/* Narrow, vertical photograph on the right of the opening. */
+@container (orientation: portrait) {
+  .panel {
+    top: auto;
+    bottom: 7cqw;
+    left: 7cqw;
+    width: 64cqw;
+    transform: none;
+    --badge: 12cqw;
+    --number: 10cqw;
+    --gap: 4cqw;
+    --height: 20cqw;
+    font-size: 6.25cqw;
+  }
+  .panel::before {
+    content: "";
+    position: absolute;
+    inset: -35cqw -30cqw -8cqw -8cqw;
+    background: linear-gradient(transparent, #181818eb);
+    z-index: -1;
+  }
+  .clock { gap: 2.2cqw; font-size: 4.8cqw; padding-bottom: 3.25cqw; }
+  .clock span:last-child { font-size: 7.7cqw; }
+  .goals { font-size: 18cqw; }
+  .goals[data-double] { font-size: 9.5cqw; }
+}

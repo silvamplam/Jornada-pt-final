@@ -1,0 +1,59 @@
+"use client";
+
+import { openingScore, type OpeningFixture } from "@/lib/public-opening-score";
+import { getPublicTeamName } from "@/lib/public-team-name";
+import type { PublicMatchStripTeam } from "./PublicMatchStrip";
+import { useMatchStripSnapshot } from "./PublicMatchStripProvider";
+import PublicTeamBadge from "./PublicTeamBadge";
+import styles from "./PublicOpeningScore.module.css";
+
+function club(team: PublicMatchStripTeam) {
+  const identity = {
+    name: team.name, publicName: team.public_name, shortName: team.short_name, code: team.code
+  };
+  return {
+    name: getPublicTeamName(identity, "compact"),
+    code: getPublicTeamName(identity, "badge").slice(0, 3).toUpperCase(),
+    logoUrl: team.logo_url, slug: team.slug
+  };
+}
+
+function TeamRow({ team, goals }: { team: ReturnType<typeof club>; goals: number }) {
+  return (
+    <div className={styles.row}>
+      <PublicTeamBadge fallbackLabel={team.code} altLabel={team.name}
+        logoUrl={team.logoUrl} slug={team.slug} />
+      <span className={styles.name} data-long={team.name.length > 10 || undefined}>
+        <span>{team.name}</span>
+        <span>{team.code}</span>
+      </span>
+      <span className={styles.goals} data-double={goals > 9 || undefined}>{goals}</span>
+    </div>
+  );
+}
+
+export default function PublicOpeningScore({ fixture }: { fixture: OpeningFixture }) {
+  const snapshot = useMatchStripSnapshot();
+  const match = snapshot?.currentMatches.find(item => item.id === fixture.id);
+  if (!snapshot || !match?.homeTeam || !match.awayTeam) return null;
+  const score = openingScore(fixture, match, new Date(snapshot.nowMs));
+  if (!score) return null;
+  const home = club(match.homeTeam);
+  const away = club(match.awayTeam);
+  const description = score.live
+    ? ["Em direto", score.time, home.name, score.home, away.name, score.away].join(" ")
+    : [home.name, "e", away.name, "com início às", score.time].join(" ");
+  return (
+    <div className={styles.board} data-match-score={fixture.id}
+      data-live={score.live} role="img" aria-label={description}>
+      <div className={styles.panel} aria-hidden="true">
+        <div className={styles.clock}>
+          <span>{score.live ? "Direto" : "Início"}</span>
+          <span>{score.time}</span>
+        </div>
+        <TeamRow team={home} goals={score.home} />
+        <TeamRow team={away} goals={score.away} />
+      </div>
+    </div>
+  );
+}
