@@ -45,6 +45,7 @@
 .matchStrip {
   --edition-bleed: 16px;
   --edition-opening-gap: 12px;
+  --edition-strip-paper: #ede8de;
 }
 
 .edition,
@@ -79,7 +80,7 @@
   height: calc(var(--edition-strip-height) - var(--edition-strip-trailing-gap, 0px));
   padding: var(--edition-strip-top) 0 0;
   border: 0;
-  background-color: #ede8de;
+  background-color: var(--edition-strip-paper);
 }
 
 .matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"])::before,
@@ -205,22 +206,24 @@
   pointer-events: none;
 }
 
-/* Only the opening directly after the games strip gets the extra space. */
+/* Both covers have an 18px inset plus the extra space below the strip. */
 .edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening]),
 .historical :global(.public-league-match-strip-scroll) + :global(.public-matchday-hierarchical-region)
   > [data-public-hierarchical-layout="interpretive"]:first-child
   > :global(.composition-interpretive-preview) > :global(.composition-interpretive-opening):first-child {
   --edition-opening-rule: 0;
   --edition-opening-extra: 13px;
+  --edition-opening-blend: linear-gradient(to bottom, var(--edition-strip-paper), transparent)
+    top / 100% calc(18px + var(--edition-opening-extra)) no-repeat;
 }
 
 .edition :global(.public-matchday-cover):has(> [data-live-opening])::before,
 .edition :global(.composition-interpretive-opening)::after {
   border-top: var(--edition-opening-rule, 1px solid #cbd5e2);
-  background: var(--edition-opening-paper);
+  background: var(--edition-opening-blend, none), var(--edition-opening-paper);
 }
 
-/* The gradient starts below the entire headline, including its padding. */
+/* The lower gradient starts below the entire headline, including its padding. */
 .edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening]) {
   --edition-opening-paper: #f3f0e9;
   anchor-scope: --edition-headline;
