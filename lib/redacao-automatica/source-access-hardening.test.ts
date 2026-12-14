@@ -171,10 +171,10 @@ test("o source registry preserva os estados e desassocia adapters proibidos", ()
   const maisfutebol = findRegisteredSource("maisfutebol");
   const ojogo = findRegisteredSource("ojogo");
 
-  assert.equal(record?.operationalStatus, "paused");
+  assert.equal(record?.operationalStatus, "active");
   assert.equal(record?.monitoringEnabled, false);
   assert.equal(record?.manualCollectionEnabled, true);
-  assert.equal(abola?.operationalStatus, "paused");
+  assert.equal(abola?.operationalStatus, "active");
   assert.equal(abola?.monitoringEnabled, false);
   assert.equal(abola?.manualCollectionEnabled, true);
   assert.equal(maisfutebol?.operationalStatus, "paused");

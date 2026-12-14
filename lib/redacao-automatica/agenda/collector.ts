@@ -3,25 +3,10 @@ import { load } from "cheerio";
 import { createHttpPageLoader, type HttpPageLoaderOptions } from "../page-loaders/http-page-loader";
 import type { Feed, Health, Mention } from "./model";
 
-type Channel = { url: string; minutes: number; hosts?: string[] };
-export const channels: Record<Feed, Channel> = {
-  rtp: { url: "https://www.rtp.pt/noticias/rss/desporto", minutes: 5 },
-  noticias: { url: "https://www.noticiasaominuto.com/rss/desporto", minutes: 10 },
-  bolanarede: { url: "https://bolanarede.pt/feed/", minutes: 5 },
-  visao: { url: "https://blogvisaodemercado.pt/feed/", minutes: 10 },
-  f365: { url: "https://futebol365.pt/feed/", minutes: 15, hosts: ["futebol365.pt", "www.futebol365.pt"] },
-  bancada: { url: "https://bancada.pt/feed", minutes: 60 },
-  as: {
-    url: "https://feeds.as.com/mrss-s/pages/as/site/as.com/section/futbol/portada/",
-    minutes: 10,
-    hosts: ["as.com"],
-  },
-  bbc: {
-    url: "https://feeds.bbci.co.uk/sport/football/rss.xml",
-    minutes: 15,
-    hosts: ["www.bbc.co.uk", "www.bbc.com"],
-  },
-};
+import { channels } from "./channels";
+import { editorialTitle, relevant } from "./quality";
+
+export { channels };
 export type Checkpoint = Health & {
   count: number;
   etag?: string;
@@ -86,33 +71,47 @@ function articleUrl(source: Feed, raw: string) {
 }
 
 export function parseChannel(source: Feed, body: string, now: number): Headline[] {
-  if (
-    !/<rss[\s>]/i.test(body) ||
-    !/<\/rss>\s*$/i.test(body.replace(/<!--[\s\S]*?-->/g, "")) ||
-    /<!DOCTYPE|<!ENTITY/i.test(body)
-  ) {
+  const channel = channels[source];
+  const news = channel.format === "news";
+  // One publisher sends a bare, inert marker. Never allow a DTD or entities.
+  if (source === "gazzetta") body = body.replace(/^\s*<!DOCTYPE xml>\s*/, "");
+  const xml = body.replace(/<!--[\s\S]*?-->/g, "").trimEnd();
+  if (/<!DOCTYPE|<!ENTITY/i.test(body) || !xml.endsWith(news ? "</urlset>" : "</rss>"))
     throw new Error("invalid_feed");
-  }
   const $ = load(body, { xml: true });
   const entries = new Map<string, Headline>();
   let valid = 0;
-  for (const el of $("rss > channel > item").toArray()) {
+  for (const el of $(news ? "urlset > url" : "rss > channel > item").toArray()) {
     const node = $(el);
-    const get = (name: string) => node.children(name).first().text().trim();
-    const url = articleUrl(source, get("link") || get("guid"));
-    const title = get("title")
+    const metadata = news ? node.children("news\\:news").first() : node;
+    const get = (name: string) => metadata.children(name).first().text().trim();
+    const url = articleUrl(
+      source,
+      news ? node.children("loc").first().text().trim() : get("link") || get("guid"),
+    );
+    let title = get(news ? "news\\:title" : "title");
+    if (/<[^>]*>|&(?:#\d+|#x[\da-f]+|[a-z]+);/i.test(title)) title = load(title, {}, false).root().text();
+    title = title
       .replace(/<[^>]*>/g, " ")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 420);
     if (!url || !title) continue;
-    const raw = get("pubDate") || get("dc\\:date");
+    const raw = news ? get("news\\:publication_date") : get("pubDate") || get("dc\\:date");
     const published = instant(raw);
-    const updated = instant(get("updated") || get("atom\\:updated") || get("dcterms\\:modified"));
+    const updated = news
+      ? null
+      : instant(get("updated") || get("atom\\:updated") || get("dcterms\\:modified"));
     if ((raw && published === null) || (published && published > now)) continue;
     valid++;
     const changed = updated && updated <= now && updated > (published ?? 0) ? updated : null;
-    if ((changed ?? published ?? now) < now - 48 * 3600000) continue;
+    if ((changed ?? published ?? 0) < now - 48 * 3600000) continue;
+    const categories = node
+      .children("category")
+      .toArray()
+      .map((c) => $(c).text())
+      .join(" ");
+    if (!relevant(channel.filter, url, title, categories) || !editorialTitle(title, url)) continue;
     if (!entries.has(url))
       entries.set(url, {
         source,
@@ -208,14 +207,22 @@ export async function collectAgenda(
 ): Promise<Batch> {
   const progress = { ...previous };
   const headlines: Headline[] = [];
-  await Promise.all(
-    (Object.keys(channels) as Feed[]).map(async (code) => {
-      const last = previous[code];
-      if (last && Date.parse(last.due) > now + 10000) return;
-      const { state, rows } = await collectOne(code, last, now, options);
+  // Allow time for the slowest remaining request and the single database write.
+  // Leave overdue channels due if the cycle runs out of time.
+  const due = (code: Feed) => Date.parse(previous[code]?.due ?? "") || 0;
+  const queue = (Object.keys(channels) as Feed[])
+    .filter((code) => due(code) <= now + 10000)
+    .sort((a, b) => due(a) - due(b));
+  const until = Date.now() + 27000;
+  async function worker() {
+    while (Date.now() < until) {
+      const code = queue.shift();
+      if (!code) return;
+      const { state, rows } = await collectOne(code, previous[code], now, options);
       progress[code] = state;
       headlines.push(...rows);
-    }),
-  );
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(8, queue.length) }, worker));
   return { progress, headlines };
 }

@@ -51,7 +51,7 @@
 .tabs,
 .caption,
 .pager,
-.sources > div {
+.group > div {
   display: flex;
   align-items: center;
 }
@@ -426,7 +426,7 @@
   text-align: center;
   border: 1px solid var(--rule);
 }
-.sources > div {
+.group > div {
   font-size: 14px;
   justify-content: space-between;
   padding: 8px 0;
@@ -434,7 +434,7 @@
   border-bottom: 1px solid var(--rule);
   flex-wrap: wrap;
 }
-.sources > div small {
+.group > div small {
   color: var(--crimson);
   width: 100%;
 }
@@ -644,4 +644,48 @@
 }
 .names button:hover {
   text-decoration: underline;
+}
+
+.scopes {
+  display: flex;
+  gap: 6px 21px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--rule);
+  padding: 11px 0;
+}
+.scopes button {
+  color: var(--muted);
+  font-size: 14px;
+  padding: 4px 0;
+}
+.scopes button:last-child {
+  margin-left: auto;
+}
+.scopes button[aria-pressed="true"],
+.scopes button:hover {
+  color: var(--navy);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.scopes button[aria-pressed="true"] {
+  font-weight: bold;
+}
+.group summary {
+  cursor: pointer;
+  padding: 12px 0;
+  color: var(--navy);
+  font-size: 15px;
+  font-weight: bold;
+  border-bottom: 1px solid var(--rule);
+}
+@media (max-width: 650px) {
+  .scopes {
+    gap: 5px 15px;
+  }
+  .scopes button {
+    font-size: 13px;
+  }
+  .scopes button:last-child {
+    margin-left: 0;
+  }
 }

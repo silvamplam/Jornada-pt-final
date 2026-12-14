@@ -1,19 +1,9 @@
 import { normalizeNewsroomTopicText as normalize } from "../newsroom-topic-search";
 
-export const media = {
-  rtp: "RTP",
-  noticias: "Notícias ao Minuto",
-  bolanarede: "Bola na Rede",
-  visao: "Visão de Mercado",
-  f365: "Futebol 365",
-  bancada: "Bancada",
-  as: "AS",
-  bbc: "BBC Sport",
-  abola: "A BOLA",
-  record: "Record",
-};
-export type Medium = keyof typeof media;
-export type Feed = Exclude<Medium, "abola" | "record">;
+import { groups, media, scopeMembers, type Feed, type Medium } from "./catalog";
+import { editorialTitle, headlineKey } from "./quality";
+
+export { media, type Medium, type Feed };
 
 export type Mention = {
   source: Medium;
@@ -32,6 +22,7 @@ export type Health = {
   due: string;
 };
 export type AgendaSnapshot = {
+  scope?: string;
   at: string;
   enabled: boolean;
   status: Partial<Record<Feed, Health>>;
@@ -109,8 +100,8 @@ function classify(words: string, item: Mention) {
     .filter(Boolean)
     .join(" ");
   const international =
-    item.source === "bbc" ||
-    item.source === "as" ||
+    Object.prototype.hasOwnProperty.call(groups.foreign, item.source) ||
+    item.source === "uefa" ||
     /\b(laliga|la liga|premier league|serie a|liga italiana|liga inglesa|liga espanhola|bundesliga|arsenal|barcelona|real madrid|manchester|chelsea|liverpool|champions|juventus|milan|napoles|psg|inter de milao|al nassr|fifa)\b/.test(
       words,
     ) ||
@@ -221,11 +212,16 @@ export function agendaView(data: AgendaSnapshot, filter: AgendaFilter) {
   const now = Date.parse(data.at);
   const since = now - data.minutes * 60000;
   const tokens = agendaWords(filter.query).split(" ").filter(Boolean);
+  const sources = new Set(scopeMembers(filter.source || data.scope || ""));
   const seen = new Set<string>();
+  const headlines = new Set<string>();
   const items = data.articles.filter((item) => {
-    if (filter.source && item.source !== filter.source) return false;
+    if (!sources.has(item.source) || !editorialTitle(item.title, item.url)) return false;
     const identity = item.source + "|" + item.url;
     if (!inWindow(item, data.view, data.minutes, now) || seen.has(identity)) return false;
+    const headline = item.source + "|" + headlineKey(item.title);
+    if (headlines.has(headline)) return false;
+    headlines.add(headline);
     seen.add(identity);
     const words = new Set(agendaWords(item.title + " " + media[item.source]).split(" "));
     return tokens.every((t) => words.has(t));

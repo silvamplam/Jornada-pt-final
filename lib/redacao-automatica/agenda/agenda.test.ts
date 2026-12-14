@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { groupIds, groupMembers, scopeMembers } from "./catalog";
+import { editorialTitle } from "./quality";
 import { channels, collectAgenda, parseChannel } from "./collector";
 import { agendaView, frequentNames, inWindow, type AgendaFilter, type Mention, type View } from "./model";
 
@@ -83,7 +85,7 @@ test("equipas repetidas não juntam modalidades, equipa B nem adversários difer
   assert.equal(view(items, { sector: "Modalidades" }).total, 1);
 });
 
-const item = (link: string, date: string, title = "Notícia") =>
+const item = (link: string, date: string, title = "Braga vence em Faro") =>
   "<item><title><![CDATA[" +
   title +
   "]]></title><link>" +
@@ -139,8 +141,12 @@ test("o relógio de cada fonte, os pedidos condicionais e os erros são independ
     },
   };
   const one = await collectAgenda({}, now, opts);
-  assert.equal(calls.length, 8);
-  assert.ok(calls.every((link) => !/(record\.pt|abola\.pt|ojogo\.pt|maisfutebol)/.test(link)));
+  assert.equal(calls.length, Object.keys(channels).length);
+  assert.ok(calls.every((link) => !/(record\.pt|abola\.pt|ojogo\.pt)/.test(link)));
+  assert.deepEqual(
+    calls.filter((link) => link.includes("maisfutebol")),
+    ["https://maisfutebol.iol.pt/rss.xml"],
+  );
   assert.equal(one.headlines.length, 1);
   assert.equal(one.progress.bbc?.error, "HTTP 503");
   calls.length = 0;
@@ -174,4 +180,151 @@ test("duas histórias de Amorim dão duas menções ao nome, sem fundir as hist�
   const { topics } = view([a, b]);
   assert.equal(topics.length, 2);
   assert.deepEqual(frequentNames(topics), [{ name: "Ruben Amorim", count: 2, outlets: 2 }]);
+});
+
+test("catálogo e canais concordam, sem duplicação de meios ou acesso a artigos", () => {
+  const sources = groupIds.flatMap(groupMembers);
+  assert.equal(new Set(sources).size, sources.length);
+  assert.deepEqual(
+    sources.filter((x) => x !== "record" && x !== "abola").sort(),
+    Object.keys(channels).sort(),
+  );
+  assert.equal(new Set(Object.values(channels).map((c) => c.url)).size, Object.keys(channels).length);
+  for (const channel of Object.values(channels)) assert.equal(new URL(channel.url).protocol, "https:");
+  assert.equal(scopeMembers("__proto__").length, 0);
+  assert.equal(scopeMembers("ojogo").length, 0);
+  assert.equal(scopeMembers("portugal").includes("bbc"), false);
+  assert.ok(scopeMembers("portugal").includes("zerozero"));
+});
+
+test("um título exclusivo regional entra, repetições no mesmo meio e anúncios ficam de fora", () => {
+  const title = "Marítimo fecha a contratação de um avançado";
+  const a = piece(title, "a", "funchal");
+  const b = piece("VÍDEO: " + title, "b", "funchal");
+  const c = piece(title, "c", "maisfutebol");
+  const d = piece("Lotaria de Fim de Ano, preços e prémios", "d", "record");
+  assert.equal(view([a, b, c, d]).total, 2);
+  assert.equal(view([a, b, c, d]).outlets, 2);
+  assert.equal(view([a, b, c, d], { source: "regional" }).total, 1);
+});
+
+test("publicidade, jogos de sorte, chamadas vazias e promoções não são notícias", () => {
+  for (const title of [
+    "Bónus de boas-vindas de 100 euros",
+    "Onde ver o dérbi da Luz",
+    "Saiba quem é",
+    "Passatempo do Mundial",
+    "Dove vedere la Juve",
+    "Quem será?",
+    "Fantasy football tips",
+    "Bilhetes à venda para Braga",
+    "Milan en directo | Serie A",
+    "Who am I? Plus today's other quizzes",
+  ])
+    assert.equal(editorialTitle(title, "https://example.test/a"), false, title);
+  for (const title of [
+    "Porto vence na Liga Betclic",
+    "Benfica aposta em jovem de 19 anos",
+    "Investigação às apostas ilegais chega à Liga",
+    "Portugal vence por 2-1",
+    "Sorteio da Taça coloca Braga no Dragão",
+  ])
+    assert.equal(editorialTitle(title, "https://example.test/a"), true, title);
+});
+
+test("listas generalistas não confundem cidades ou cultura com notícias de futebol", () => {
+  const story = (title: string, cat: string) =>
+    item("https://maisguimaraes.pt/cultura/" + encodeURIComponent(title), at(10), title).replace(
+      "</item>",
+      "<category>" + cat + "</category></item>",
+    );
+  const stories = [
+    story("Porto e Braga aprovam orçamento", "Política"),
+    story("Espetáculo de Gil Vicente", "Cultura"),
+    story("Sub-19 recebem o Fafe", "Desporto"),
+    story("Sporting vence no Porto", "Patrocinado"),
+  ];
+  const res = parseChannel("maisguimaraes", rss(stories.join("")), now);
+  assert.deepEqual(
+    res.map((a) => a.title),
+    ["Sub-19 recebem o Fafe"],
+  );
+  assert.deepEqual(parseChannel("maisguimaraes", rss(stories[0]), now), []);
+});
+
+test("fonte oficial isolada da circulação, incluindo quando o tema e o título coincidem", () => {
+  const press = piece("Nacional confirma renovação", "1", "zerozero");
+  const club = piece(press.title, "2", "nacional");
+  const stories = [club, press];
+  assert.deepEqual(view(stories).topics[0].items, [press]);
+  assert.deepEqual(view(stories, { source: "official" }).topics[0].items, [club]);
+  assert.deepEqual(view(stories, { source: "nacional" }).topics[0].items, [club]);
+});
+
+test("XML de notícias exige data de publicação, âmbito e domínio corretos", () => {
+  const loc = "https://www.dn.pt/desporto/peca";
+  const url = (link: string, published: string) =>
+    "<url><loc>" +
+    link +
+    "</loc><lastmod>" +
+    at(2) +
+    "</lastmod><news:news><news:title>Porto e Braga defrontam-se</news:title><news:publication_date>" +
+    published +
+    "</news:publication_date></news:news></url>";
+  const xml = (s: string) =>
+    '<urlset xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">' + s + "</urlset>";
+  const batch = parseChannel(
+    "dn",
+    xml(
+      url(loc, at(65)) +
+        url(loc + "bad", "") +
+        url("https://www.dn.pt/mundo/peca", at(12)) +
+        url("https://outro.pt/desporto/noticia", at(12)),
+    ),
+    now,
+  );
+  assert.deepEqual(
+    batch.map((a) => [a.url, a.published, a.updated]),
+    [[loc, at(65), null]],
+  );
+  assert.throws(() =>
+    parseChannel(
+      "gazzetta",
+      '<!DOCTYPE xml SYSTEM "https://x.pt/">' + xml(url("https://www.gazzetta.it/calcio/test", at(1))),
+      now,
+    ),
+  );
+  assert.equal(
+    parseChannel("gazzetta", "<!DOCTYPE xml>" + xml(url("https://www.gazzetta.it/calcio/test", at(1))), now)
+      .length,
+    1,
+  );
+  assert.equal(
+    parseChannel(
+      "fifa",
+      xml(url("https://www.fifa.com/en/aa", at(1)) + url("https://www.fifa.com/pt/aa", at(1))),
+      now,
+    ).length,
+    1,
+  );
+});
+
+test("no máximo oito pedidos simultâneos, sem seguir redirecionamentos para artigos", async () => {
+  let peak = 0,
+    active = 0;
+  const calls: string[] = [];
+  const batch = await collectAgenda({}, now, {
+    resolveHostname,
+    fetchImpl: async (input) => {
+      peak = Math.max(peak, ++active);
+      calls.push(String(input));
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      active--;
+      return new Response(null, { status: 302, headers: { location: "https://maisfutebol.iol.pt/noticia" } });
+    },
+  });
+  assert.equal(peak, 8);
+  assert.equal(calls.length, Object.keys(channels).length);
+  assert.ok(!calls.includes("https://maisfutebol.iol.pt/noticia"));
+  assert.equal(batch.headlines.length, 0);
 });
