@@ -51,6 +51,14 @@ export function editorialTitle(title: string, url: string) {
   const clean = words(title);
   if (!clean || placeholder.test(clean) || commercial.test(clean) || promos.test(url) || bait.test(clean))
     return false;
+  // RMC republishes evergreen dossiers with the date of the latest linked story.
+  if (/^https:\/\/rmcsport\.bfmtv\.com\/[^?#]*_DN-\d+\.html(?:[?#]|$)/i.test(url)) return false;
+  if (
+    /^(?:(?:o que (?:vai dar|ver)|programacao|guia)(?: hoje)? (?:na|de) (?:tv|televisao)\b|sigue\b.*\ben streaming$)/.test(
+      clean,
+    )
+  )
+    return false;
   if (
     /^(?:reveja|veja|saiba mais|aqui esta|tudo sobre|que loucura|incrivel|imperdivel|nao perca|revelado|ultima hora|as imagens|o video|quem sera|consegue adivinhar|o que se sabe|que momento)$/.test(
       clean,
