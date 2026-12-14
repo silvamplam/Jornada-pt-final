@@ -1,5 +1,4 @@
 import { publicTopNavigationStyles } from "@/components/public/publicEditorialStyles";
-import PublicEditorialImage from "@/components/public/PublicEditorialImage";
 import { getPublicCompetitionMenu } from "@/lib/public-competition-menu";
 import { buildPublicMatchdayLegNavigation } from "@/lib/public-matchday-leg-navigation";
 import {
@@ -9,7 +8,6 @@ import {
   type PublicSeasonMatch
 } from "@/lib/public-matchday";
 import { getPublicTeamName } from "@/lib/public-team-name";
-import { editorialImageFramingProps } from "@/lib/editorial-image-framing";
 import PublicSeasonNavigation from "@/components/public/PublicSeasonNavigation";
 import PublicMasthead from "@/components/public/PublicMasthead";
 import PublicMatchdayNavigation from "@/components/public/PublicMatchdayNavigation";
@@ -91,72 +89,12 @@ const gamesPageStyles = `
   }
 
   .public-games-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 760px) minmax(280px, 320px);
-    gap: 22px;
-    align-items: start;
-    justify-content: start;
     margin-top: 18px;
-  }
-
-  .public-games-layout > * {
-    min-width: 0;
-  }
-
-  .public-games-layout:not(:has(.public-games-sidebar)) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .public-games-main,
-  .public-games-sidebar {
-    display: grid;
-    gap: 16px;
-  }
-
-  .public-games-panel {
-    border: 1px solid #dde4ec;
-    border-radius: 8px;
-    background: #ffffff;
-    box-shadow: 0 14px 28px rgba(12, 22, 34, 0.08);
-  }
-
-  .public-games-main.public-games-panel {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .public-games-panel header {
-    padding: 18px 20px;
-    border-bottom: 1px solid #e6ebf1;
-    background: #f8fafc;
-  }
-
-  .public-games-panel h2,
-  .public-games-panel h3,
-  .public-games-panel p {
-    margin: 0;
-  }
-
-  .public-games-panel h2 {
-    color: #10151b;
-    font-size: 21px;
-    font-weight: 900;
-    text-transform: uppercase;
-  }
-
-  .public-games-panel header p {
-    margin-top: 6px;
-    color: #607086;
-    font-size: 14px;
   }
 
   .public-games-list {
     display: grid;
     gap: 14px;
-    inline-size: min(100%, 720px);
-    justify-self: start;
     padding: 4px 0 0;
   }
 
@@ -349,85 +287,6 @@ const gamesPageStyles = `
     font-size: 14px;
   }
 
-  .public-games-side-block {
-    padding: 16px;
-  }
-
-  .public-games-side-block p {
-    color: #607086;
-    font-size: 14px;
-    line-height: 1.42;
-  }
-
-
-  .public-games-news-list {
-    display: grid;
-    gap: 12px;
-  }
-
-  .public-games-news-item {
-    display: grid;
-    grid-template-columns: 72px minmax(0, 1fr);
-    gap: 10px;
-    align-items: start;
-    padding: 0;
-    border-bottom: 0;
-    color: inherit;
-    text-decoration: none;
-  }
-
-  .public-games-news-item-no-image {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .public-games-news-item + .public-games-news-item {
-    padding-top: 8px;
-  }
-
-  .public-games-news-thumb {
-    display: block;
-    width: 72px;
-    aspect-ratio: 4 / 3;
-    overflow: hidden;
-    border-radius: 4px;
-    background: #eef2f6;
-  }
-
-  .public-games-news-thumb img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .public-games-news-copy {
-    display: grid;
-    gap: 4px;
-    min-width: 0;
-  }
-
-  .public-games-news-label {
-    color: #c40012;
-    font-size: 10px;
-    font-weight: 900;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .public-games-news-item strong {
-    color: #10151b;
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 16px;
-    line-height: 1.15;
-  }
-
-  .public-games-news-date {
-    color: #7a8796;
-    font-size: 11px;
-    font-weight: 800;
-    line-height: 1;
-  }
-
   .public-games-diagnostic {
     max-width: 1100px;
     margin: 18px auto 0;
@@ -449,16 +308,6 @@ const gamesPageStyles = `
     white-space: pre-wrap;
   }
 
-  @media (max-width: 1120px) {
-    .public-games-layout {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .public-games-list {
-      inline-size: 100%;
-    }
-  }
-
   @media (max-width: 980px) {
     .public-games-shell {
       padding: 0 14px 26px;
@@ -466,10 +315,6 @@ const gamesPageStyles = `
 
     .public-games-shell {
       --public-top-gutter: 14px;
-    }
-
-    .public-games-layout {
-      grid-template-columns: 1fr;
     }
 
     .public-games-card {
@@ -872,7 +717,8 @@ export default async function PublicMatchdayGamesPage({ params }: PublicMatchday
   const { context, diagnostic } = await getPublicMatchdayDiagnostic({
     competitionSlug,
     seasonLabel,
-    matchdayNumber: matchdayNumberValue
+    matchdayNumber: matchdayNumberValue,
+    includeLatestNews: false
   });
 
   if (!context) {
@@ -940,14 +786,6 @@ export default async function PublicMatchdayGamesPage({ params }: PublicMatchday
     context.matchday.starts_on,
     context.matchday.ends_on
   );
-  const sidebarNewsItems = context.latestNews.slice(0, 4).map((item) => ({
-    id: item.id,
-    dateLabel: item.time_label?.trim() || "",
-    imageUrl: item.image_url?.trim() || "",
-    label: "label" in item ? ((item as { label?: string | null }).label?.trim() || "") : "",
-    title: item.title || "Notícia da jornada",
-    linkUrl: item.link_url?.trim() || ""
-  }));
 
   return (
     <main className="public-games-shell">
@@ -1020,7 +858,7 @@ export default async function PublicMatchdayGamesPage({ params }: PublicMatchday
         </section>
 
         <div className="public-games-layout">
-          <section className="public-games-main public-games-panel" aria-label="Lista detalhada dos jogos">
+          <section className="public-games-main" aria-label="Lista detalhada dos jogos">
             {context.matchesForMatchday.length > 0 ? (
               <div className="public-games-list">
                 {matchGroups.map((group) => (
@@ -1036,48 +874,6 @@ export default async function PublicMatchdayGamesPage({ params }: PublicMatchday
               <div className="public-games-empty">Ainda não há jogos nesta jornada.</div>
             )}
           </section>
-
-          {sidebarNewsItems.length > 0 ? (
-            <aside className="public-games-sidebar" aria-label="Informação lateral da jornada">
-              {sidebarNewsItems.length > 0 ? (
-                <section className="public-games-panel public-games-side-block" aria-label="Mais notícias">
-                  <div className="public-games-news-list">
-                    {sidebarNewsItems.map((item) => {
-                      const itemClassName = `public-games-news-item ${item.imageUrl ? "" : "public-games-news-item-no-image"}`.trim();
-                      const itemContent = (
-                        <>
-                          {item.imageUrl ? (
-                            <span className="public-games-news-thumb">
-                              <PublicEditorialImage imageSize="thumbnail"
-                                {...editorialImageFramingProps("standard")}
-                                alt=""
-                                src={item.imageUrl}
-                              />
-                            </span>
-                          ) : null}
-                          <span className="public-games-news-copy">
-                            {item.label ? <span className="public-games-news-label">{item.label}</span> : null}
-                            <strong>{item.title}</strong>
-                            {item.dateLabel ? <span className="public-games-news-date">{item.dateLabel}</span> : null}
-                          </span>
-                        </>
-                      );
-
-                      return item.linkUrl ? (
-                        <a className={itemClassName} href={item.linkUrl} key={item.id}>
-                          {itemContent}
-                        </a>
-                      ) : (
-                        <div className={itemClassName} key={item.id}>
-                          {itemContent}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              ) : null}
-            </aside>
-          ) : null}
         </div>
       </div>
     </main>
