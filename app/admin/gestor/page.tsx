@@ -57,6 +57,7 @@ type SeasonAgendaMatch = {
   venue: string | null;
   status: string;
   minute: number | null;
+  live_revision?: number;
   live_started_at: string | null;
   live_base_minute: number | null;
   is_clock_running: boolean | null;
@@ -1408,7 +1409,7 @@ async function readMatchesForMatchday(matchdayId?: string): Promise<SeasonAgenda
 
   try {
     return await fetchSupabaseAdminTable<SeasonAgendaMatch>(
-      `matches?select=id,competition_id,season_id,matchday_id,home_team_id,away_team_id,scheduled_date,kickoff_at,venue,status,minute,live_started_at,live_base_minute,is_clock_running,home_score,away_score,broadcast_channel_id&matchday_id=eq.${encodeURIComponent(
+      `matches?select=id,competition_id,season_id,matchday_id,home_team_id,away_team_id,scheduled_date,kickoff_at,venue,status,minute,live_revision,live_started_at,live_base_minute,is_clock_running,home_score,away_score,broadcast_channel_id&matchday_id=eq.${encodeURIComponent(
         matchdayId
       )}&manual_override=is.true&order=scheduled_date.asc.nullslast,kickoff_at.asc.nullslast,id.asc`
     );
@@ -1827,6 +1828,7 @@ export default async function AdminSeasonManagerPage({ searchParams }: { searchP
     "clear-season-calendar-step-failed": clearCalendarErrorDetail ?? "Nao foi possivel limpar o calendario da epoca. O detalhe do passo nao foi devolvido.",
     "clear-season-calendar-fk": "Nao foi possivel limpar o calendario porque ainda existe uma dependencia ligada aos jogos ou jornadas. O detalhe ficou registado no log do servidor.",
     "clear-season-calendar-failed": "Nao foi possivel limpar o calendario da epoca. O detalhe ficou registado no log do servidor.",
+    "match-state-changed": "O marcador mudou entretanto. Confere o estado atual do jogo antes de voltar a guardar.",
     "match-score-invalid": "O resultado deve estar vazio ou ter golos da casa e do fora, com numeros inteiros iguais ou superiores a zero.",
     "match-minute-invalid": "O minuto deve ser um numero entre 0 e 130.",
     "match-status-invalid": "Escolhe um estado valido para o jogo.",
@@ -1895,6 +1897,7 @@ export default async function AdminSeasonManagerPage({ searchParams }: { searchP
         <input type="hidden" name="season_id" value={selectedSeason?.id ?? ""} />
         <input type="hidden" name="matchday_id" value={selectedMatchday?.id ?? ""} />
         <input type="hidden" name="match_id" value={match.id} />
+        <input type="hidden" name="live_revision" value={match.live_revision} />
         <label className="manager-score-field">
           <span>Estado</span>
           <select name="status" defaultValue={statusValue}>

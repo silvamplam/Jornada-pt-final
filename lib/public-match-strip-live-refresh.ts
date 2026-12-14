@@ -1,10 +1,13 @@
+// The local clock and the scoreboard have different lifetimes.
 export const PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS = 15_000;
+export const PUBLIC_MATCH_STRIP_LIVE_INTERVAL_MS = 3_000;
 export const PUBLIC_MATCH_STRIP_MAX_MATCH_IDS = 50;
 
 const MATCH_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type PublicMatchStripLiveUpdate = {
   id: string;
+  live_revision: number;
   status: string | null;
   minute: number | string | null;
   live_started_at: string | null;
@@ -33,20 +36,65 @@ export function parsePublicMatchStripMatchIds(value: string | null) {
   return uniqueIds;
 }
 
-export function mergePublicMatchStripLiveUpdates<
-  T extends { id: string } & Partial<Omit<PublicMatchStripLiveUpdate, "id">>
->(matches: T[], updates: PublicMatchStripLiveUpdate[]) {
-  if (updates.length === 0) return matches;
+type StripMatch = { id: string; kickoff_at?: string | null } & Partial<PublicMatchStripLiveUpdate>;
 
-  const updatesById = new Map(updates.map((update) => [update.id.toLowerCase(), update]));
+export function publicLiveMatchIds(matches: readonly StripMatch[], nowMs: number) {
+  const ids = matches.filter((match) => {
+    const status = match.status?.trim().toLowerCase();
+    const sinceKickoff = nowMs - Date.parse(match.kickoff_at ?? "");
+    if (status === "live" || status === "halftime") {
+      // A stale archive must not poll indefinitely. Live games can lack a kickoff.
+      return !Number.isFinite(sinceKickoff) || sinceKickoff < 6 * 60 * 60_000;
+    }
+    // A scheduled card can become live without a navigation. Never infer a score.
+    return (!status || status === "scheduled")
+      && sinceKickoff >= -2 * 60_000 && sinceKickoff < 3 * 60 * 60_000;
+  }).map((match) => match.id);
+  // All surfaces share the same URL regardless of visual order.
+  return parsePublicMatchStripMatchIds(ids.join(",")).sort().join(",");
+}
+
+function validMinute(value: unknown) {
+  return value === null || (typeof value === "number" && Number.isInteger(value) && value >= 0)
+    || (typeof value === "string" && /^\d+$/.test(value));
+}
+
+function validScore(value: unknown) {
+  return value === null || (typeof value === "number" && Number.isInteger(value) && value >= 0);
+}
+
+function isCompleteUpdate(row: StripMatch): row is PublicMatchStripLiveUpdate {
+  return typeof row?.id === "string"
+    && typeof row.live_revision === "number" && Number.isSafeInteger(row.live_revision) && row.live_revision >= 0
+    && typeof row.status === "string" && row.status.length > 0
+    && validMinute(row.minute) && validMinute(row.live_base_minute)
+    && (row.live_started_at === null || typeof row.live_started_at === "string")
+    && (row.is_clock_running === null || typeof row.is_clock_running === "boolean")
+    && validScore(row.home_score) && validScore(row.away_score)
+    && (row.home_score === null) === (row.away_score === null);
+}
+
+export function mergePublicMatchStripLiveUpdates<T extends StripMatch>(
+  matches: T[], updates: readonly StripMatch[]
+): T[] {
+  if (!updates.length) return matches;
+
+  const newest = new Map<string, PublicMatchStripLiveUpdate>();
+  for (const update of updates) {
+    if (!isCompleteUpdate(update)) continue;
+    const id = update.id.toLowerCase();
+    if (update.live_revision > (newest.get(id)?.live_revision ?? -1)) newest.set(id, update);
+  }
+
   let changed = false;
-
-  const nextMatches = matches.map((match) => {
-    const update = updatesById.get(match.id.toLowerCase());
-    if (!update) return match;
-
-    const nextMatch = {
+  const next = matches.map((match) => {
+    const update = newest.get(match.id.toLowerCase());
+    // Compare revisions, never goals or minutes. A VAR correction can lower both.
+    if (!update || update.live_revision <= (match.live_revision ?? -1)) return match;
+    changed = true;
+    return {
       ...match,
+      live_revision: update.live_revision,
       status: update.status,
       minute: update.minute,
       live_started_at: update.live_started_at,
@@ -55,21 +103,7 @@ export function mergePublicMatchStripLiveUpdates<
       home_score: update.home_score,
       away_score: update.away_score
     };
-
-    const matchChanged =
-      match.status !== nextMatch.status
-      || match.minute !== nextMatch.minute
-      || match.live_started_at !== nextMatch.live_started_at
-      || match.live_base_minute !== nextMatch.live_base_minute
-      || match.is_clock_running !== nextMatch.is_clock_running
-      || match.home_score !== nextMatch.home_score
-      || match.away_score !== nextMatch.away_score;
-
-    if (!matchChanged) return match;
-
-    changed = true;
-    return nextMatch;
   });
 
-  return changed ? nextMatches : matches;
+  return changed ? next : matches;
 }

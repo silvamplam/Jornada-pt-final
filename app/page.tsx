@@ -141,6 +141,7 @@ type HomeMatchRow = {
   kickoff_at: string | null;
   status: string | null;
   minute: number | string | null;
+  live_revision: number;
   live_started_at: string | null;
   live_base_minute: number | string | null;
   is_clock_running: boolean | null;
@@ -339,7 +340,7 @@ async function readHomeFeaturedMatches(): Promise<FeaturedStripMatch[]> {
 
   const matchesById = await readRowsById<HomeMatchRow>(
     "matches",
-    "id,matchday_id,home_team_id,away_team_id,scheduled_date,kickoff_at,status,minute,live_started_at,live_base_minute,is_clock_running,home_score,away_score,broadcast_channel_id",
+    "id,matchday_id,home_team_id,away_team_id,scheduled_date,kickoff_at,status,minute,live_revision,live_started_at,live_base_minute,is_clock_running,home_score,away_score,broadcast_channel_id",
     matchIds
   );
   const matches = Array.from(matchesById.values());
@@ -372,6 +373,7 @@ async function readHomeFeaturedMatches(): Promise<FeaturedStripMatch[]> {
       matchdayNumber: match.matchday_id ? matchdaysById.get(match.matchday_id)?.number ?? null : null,
       status: match.status ?? "scheduled",
       minute: match.minute,
+      live_revision: match.live_revision,
       live_started_at: match.live_started_at,
       live_base_minute: match.live_base_minute,
       is_clock_running: match.is_clock_running,

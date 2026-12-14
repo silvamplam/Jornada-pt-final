@@ -208,6 +208,7 @@ type AgendaMatchRow = {
   matchday_id: string | null;
   status: string;
   minute: number | null;
+  live_revision: number;
   live_started_at: string | null;
   live_base_minute: number | null;
   is_clock_running: boolean | null;
@@ -2724,7 +2725,7 @@ async function readAgendaMatch(formData: FormData): Promise<AgendaMatchRow> {
   }
 
   const rows = await fetchSupabaseAdminTable<AgendaMatchRow>(
-    `matches?select=id,competition_id,season_id,matchday_id,status,minute,live_started_at,live_base_minute,is_clock_running,home_score,away_score,broadcast_channel_id&id=eq.${encodeURIComponent(
+    `matches?select=id,competition_id,season_id,matchday_id,status,minute,live_revision,live_started_at,live_base_minute,is_clock_running,home_score,away_score,broadcast_channel_id&id=eq.${encodeURIComponent(
       matchId
     )}&competition_id=eq.${encodeURIComponent(competitionId)}&season_id=eq.${encodeURIComponent(
       seasonId
@@ -3063,6 +3064,9 @@ async function finishMatch(formData: FormData) {
   }
 
   const match = await readAgendaMatch(formData);
+  if (formData.get("live_revision") !== String(match.live_revision)) {
+    throw new Error("match-state-changed");
+  }
   let status = cleanMatchStatus(formData.get("status"), match.status);
   const currentLiveMinute = getPublicLiveMinute(match);
 
@@ -3104,12 +3108,13 @@ async function finishMatch(formData: FormData) {
     }
   }
 
-  await writeSupabaseAdmin(
+  // Check again in the PATCH, since the score can change after the form check.
+  const saved = await writeSupabaseAdminReturning<{ id: string }>(
     `matches?id=eq.${encodeURIComponent(matchId)}&competition_id=eq.${encodeURIComponent(
       competitionId
     )}&season_id=eq.${encodeURIComponent(seasonId)}&matchday_id=eq.${encodeURIComponent(
       matchdayId
-    )}&manual_override=is.true`,
+    )}&manual_override=is.true&live_revision=eq.${match.live_revision}&select=id`,
     {
       method: "PATCH",
       body: JSON.stringify({
@@ -3127,6 +3132,7 @@ async function finishMatch(formData: FormData) {
       })
     }
   );
+  if (!saved.length) throw new Error("match-state-changed");
 }
 
 async function moveMatchdayLivePublicZoneOrder(formData: FormData) {
