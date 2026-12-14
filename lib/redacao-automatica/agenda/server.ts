@@ -3,18 +3,36 @@ import "server-only";
 import { writeSupabaseAdminReturning } from "@/lib/supabase";
 import { collectAgenda, type Progress } from "./collector";
 import type { AgendaSnapshot, View } from "./model";
+import { scopeMembers } from "./catalog";
+import { editorialTitle } from "./quality";
 
-function rpc<T>(action: "read" | "claim" | "finish" | "configure", params: object) {
+function rpc<T>(action: "claim" | "finish" | "configure", params: object) {
   return writeSupabaseAdminReturning<T>("rpc/newsroom_agenda_" + action + "_v1", {
     method: "POST",
     body: JSON.stringify(params),
   });
 }
 
-export async function readAgenda(view: View, minutes: number) {
-  const [result] = await rpc<{ snapshot: AgendaSnapshot }>("read", { p_view: view, p_minutes: minutes });
+export async function readAgenda(view: View, minutes: number, scope = "") {
+  const sources = scopeMembers(scope);
+  if (!sources.length) throw new Error("invalid_scope");
+  const [result] = await writeSupabaseAdminReturning<{ snapshot: AgendaSnapshot }>(
+    "rpc/newsroom_agenda_read_v2",
+    {
+      method: "POST",
+      body: JSON.stringify({ p_view: view, p_minutes: minutes, p_sources: sources }),
+    },
+  );
   if (!result?.snapshot) throw new Error("no_snapshot");
-  return result.snapshot;
+  const { snapshot } = result;
+  return {
+    ...snapshot,
+    scope,
+    // Apply the same rules to earlier imports without editing original articles.
+    articles: snapshot.articles.filter(
+      (item) => sources.includes(item.source) && editorialTitle(item.title, item.url),
+    ),
+  };
 }
 
 export async function configureAgenda(enabled: boolean) {

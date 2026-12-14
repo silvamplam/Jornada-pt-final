@@ -136,29 +136,29 @@ test("registry ativa monitorizacao apenas nas fontes autorizadas", () => {
       },
     },
     {
-      record: { status: "active", monitoring: true, manual: true },
-      abola: { status: "active", monitoring: true, manual: true },
+      record: { status: "active", monitoring: false, manual: true },
+      abola: { status: "active", monitoring: false, manual: true },
       maisfutebol: { status: "paused", monitoring: false, manual: false },
       ojogo: { status: "legal_hold", monitoring: false, manual: false },
     },
   );
 });
 
-test("modo omitido equivale a automatico e autoriza Record e A Bola", () => {
+test("modo omitido equivale a automático e bloqueia a recolha de artigos do Record e de A BOLA", () => {
   for (const sourceCode of ["record", "abola"] as const) {
     const source = registeredSource(sourceCode);
-    assert.equal(evaluateSourceExecution(source).ok, true);
-    assert.equal(evaluateSourceExecution(source, "automatic").ok, true);
+    expectError(evaluateSourceExecution(source), "source_inactive");
+    expectError(evaluateSourceExecution(source, "automatic"), "source_inactive");
   }
 });
 
-test("gate autoriza Record e A Bola em manual e automatico sem mutar a configuracao", () => {
+test("Record e A BOLA só permitem recolha manual sem alterar a configuração", () => {
   for (const sourceCode of ["record", "abola"] as const) {
     const source = registeredSource(sourceCode);
     const snapshot = structuredClone(source);
 
-    assert.equal(evaluateSourceExecution(source).ok, true);
-    assert.equal(evaluateSourceExecution(source, "automatic").ok, true);
+    expectError(evaluateSourceExecution(source), "source_inactive");
+    expectError(evaluateSourceExecution(source, "automatic"), "source_inactive");
 
     const manualResult = evaluateSourceExecution(source, "manual");
     assert.equal(manualResult.ok, true);

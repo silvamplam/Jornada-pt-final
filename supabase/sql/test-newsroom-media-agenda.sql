@@ -119,4 +119,39 @@ begin
     end if;
   end loop;
 end $$;
+
+-- The source selection precedes the cap, even for an outlet with one story.
+do $$
+declare
+  snap jsonb;
+begin
+  if has_function_privilege('anon','public.newsroom_agenda_read_v2(text,integer,text[])','execute')
+    or has_function_privilege('authenticated','public.newsroom_agenda_read_v2(text,integer,text[])','execute')
+    then raise exception 'Unexpected agenda access'; end if;
+
+  insert into newsroom_agenda.mentions(source,url,title,published,first_seen)
+    select 'zerozero', 'https://www.zerozero.pt/noticias/'||n, 'Golo '||n, now(), now()
+    from generate_series(1,601) n;
+  insert into newsroom_agenda.mentions(source,url,title,published,first_seen) values
+    ('maisfutebol','https://maisfutebol.iol.pt/one','Entrevista',now()-interval '6 minutes',now()),
+    ('uefa','https://www.uefa.com/two','Sorteio',now(),now());
+
+  select snapshot into snap from public.newsroom_agenda_read_v1('current',60);
+  if jsonb_array_length(snap->'articles') <> 600 or not (snap->>'truncated')::boolean
+    or snap->'articles' @> '[{"source":"uefa"}]'::jsonb then raise exception 'Legacy press scope'; end if;
+  select snapshot into snap from public.newsroom_agenda_read_v2('current',60,array['maisfutebol']);
+  if jsonb_array_length(snap->'articles') <> 1 or snap#>>'{articles,0,source}' <> 'maisfutebol'
+    or (snap->>'truncated')::boolean then raise exception 'Source applied after limit'; end if;
+  select snapshot into snap from public.newsroom_agenda_read_v2('current',60,array['record']);
+  if jsonb_array_length(snap->'articles') <> 2 then raise exception 'Manual source selection'; end if;
+  select snapshot into snap from public.newsroom_agenda_read_v2('current',60,array['uefa']);
+  if jsonb_array_length(snap->'articles') <> 1 or snap#>>'{articles,0,source}' <> 'uefa'
+    then raise exception 'Official scope'; end if;
+  begin
+    perform 1 from public.newsroom_agenda_read_v2('current',60,array['zerozero','uefa']);
+    raise exception 'Mixed scopes accepted';
+  exception when raise_exception then
+    if sqlerrm <> 'cannot mix official sources and media' then raise; end if;
+  end;
+end $$;
 rollback;

@@ -56,10 +56,10 @@ const sourceRegistry = [
     operationalStatus: "paused",
     monitoringEnabled: false,
     manualCollectionEnabled: false,
-    inactiveReason: "Pedidos HTTP externos não autorizados.",
+    inactiveReason: "A recolha de páginas e artigos do Maisfutebol está desativada.",
     legalNote: "O adaptador está preservado apenas para análise offline de HTML local.",
     editorialNote:
-      "Qualquer futura ativação exige revisão e alteração deliberada das várias camadas de proteção.",
+      "A Agenda consulta apenas o canal RSS. A ativação da recolha de artigos exige revisão própria.",
     displayOrder: 30,
   },
   {
