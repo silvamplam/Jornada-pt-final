@@ -209,7 +209,15 @@ export async function collectAgenda(
   const headlines: Headline[] = [];
   // Allow time for the slowest remaining request and the single database write.
   // Leave overdue channels due if the cycle runs out of time.
-  const due = (code: Feed) => Date.parse(previous[code]?.due ?? "") || 0;
+  const due = (code: Feed) => {
+    const state = previous[code];
+    if (!state) return 0;
+    // A new channel has no usable data. Retry the first network timeout once
+    // on the next scheduled cycle. Never shorten a publisher's HTTP backoff.
+    if (!state.okAt && state.error === "timeout" && state.failures === 1)
+      return Date.parse(state.checked) + 5 * 60000;
+    return Date.parse(state.due) || 0;
+  };
   const queue = (Object.keys(channels) as Feed[])
     .filter((code) => due(code) <= now + 10000)
     .sort((a, b) => due(a) - due(b));
