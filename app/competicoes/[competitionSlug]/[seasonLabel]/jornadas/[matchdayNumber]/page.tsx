@@ -60,6 +60,9 @@ import PublicMatchMeta from "@/components/public/PublicMatchMeta";
 import PublicMatchdayEditorialSectionFrame from "@/components/public/PublicMatchdayEditorialSectionFrame";
 import { readPublicMatchChronicleLinks } from "@/lib/public-match-chronicles";
 import PublicMatchStrip from "@/components/public/PublicMatchStrip";
+import PublicMatchStripProvider from "@/components/public/PublicMatchStripProvider";
+import PublicOpeningScore from "@/components/public/PublicOpeningScore";
+import { openingMatchForLabel } from "@/lib/public-opening-score";
 import { readMatchSummariesForDays } from "@/lib/public-match-strip-summaries.server";
 import PublicSideAdvertisement from "@/components/public/PublicSideAdvertisement";
 import PublicTeamBadge, { type PublicTeamBadgeVariant } from "@/components/public/PublicTeamBadge";
@@ -2697,6 +2700,11 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
     physicalSnapshot?.opening.slots.find(
       (slot) => slot.position === position,
     )?.item ?? null;
+  const openingScore = (label?: string | null) => {
+    if (!isManagedByEditorialDesk || usePublishedReferenceComposition) return null;
+    const fixture = openingMatchForLabel(label, context.matchesForMatchday);
+    return fixture ? <PublicOpeningScore fixture={fixture} /> : null;
+  };
   const physicalHeadline = physicalOpeningItem(1);
   const physicalContext = physicalOpeningItem(5);
 
@@ -3002,6 +3010,7 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
           title: slot.item.title,
           subtitle: slot.item.subtitle,
           imageUrl: slot.item.imageUrl,
+          score: openingScore(slot.item.label),
           linkUrl: slot.item.linkUrl,
         }];
       })
@@ -3736,7 +3745,8 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
     ? null
     : normalizeHistoricalCompositionBlockOrder(context.referenceComposition.hierarchical_block_order);
 
-  return (
+
+  const page = (
     <main
       className={hasPublicEdition ? `public-matchday-shell ${editionClass}` : "public-matchday-shell"}
       data-live-edition={isManagedByEditorialDesk || undefined}
@@ -3749,11 +3759,6 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
         <PublicMatchStrip
           carouselLayout="fluid-peek"
           chronicleLinks={chronicleLinks}
-          matches={context.matchesForMatchday.map((match) => ({
-            ...match,
-            matchdayNumber: context.matchday.number,
-            summary: matchSummaries.get(match.id) ?? null,
-          }))}
           variant="clean"
         />
       </div>
@@ -3887,6 +3892,7 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
             titleColor: sideBlockTitleColor,
             author: sideBlockAuthor,
             imageUrl: sideBlockImageUrl,
+            score: openingScore(physicalContext?.label),
             linkUrl: sideBlockLinkUrl
           }}
           headline={{
@@ -3894,6 +3900,7 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
             subtitle: headlineSummary,
             author: headlineAuthor,
             imageUrl: headlineImageUrl,
+            score: openingScore(physicalHeadline?.label),
             linkUrl: headlineLinkUrl,
             inlineMedia: headlineMedia
               ? {
@@ -4101,5 +4108,14 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
         <PublicMatchdayClassification matchday={context.matchday.number} rows={publicClassificationRows} />
       </section>
     </main>
+  );
+  return (
+    <PublicMatchStripProvider matches={context.matchesForMatchday.map((match) => ({
+        ...match,
+        matchdayNumber: context.matchday.number,
+        summary: matchSummaries.get(match.id) ?? null,
+      }))}>
+      {page}
+    </PublicMatchStripProvider>
   );
 }

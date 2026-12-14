@@ -424,10 +424,13 @@ test("a barra partilhada permanece nos contextos validos e o separador Jogos man
     gamesSource,
     /<section className="public-games-page-head"[\s\S]*?<\/section>\s*<div className="public-games-layout">/
   );
-  assert.match(componentSource, /PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS/);
-  assert.match(componentSource, /window\.setInterval\([\s\S]*?PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS/);
-  assert.match(componentSource, /fetch\(\s*`\/api\/public\/matches\/live\?ids=/);
-  assert.match(componentSource, /document\.visibilityState !== "visible"/);
+  const providerSource = await readFile(new URL("../components/public/PublicMatchStripProvider.tsx", import.meta.url), "utf8");
+  assert.match(componentSource, /useMatchStripSnapshot\(\)/);
+  assert.doesNotMatch(componentSource, /window\.setInterval|fetch\(/);
+  assert.match(providerSource, /PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS/);
+  assert.match(providerSource, /window\.setInterval\([\s\S]*?PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS/);
+  assert.match(providerSource, /fetch\(\s*`\/api\/public\/matches\/live\?ids=/);
+  assert.match(providerSource, /document\.visibilityState !== "visible"/);
   assert.match(componentSource, /cleanStateLabel = livePhase[\s\S]*?livePhase\.toUpperCase\(\)[\s\S]*?kind === "halftime"[\s\S]*?"INTERVALO"[\s\S]*?: null/);
   assert.match(componentSource, /const cleanHeaderLead = cleanMinute !== null \? `\$\{cleanMinute\}'` : null/);
   assert.doesNotMatch(componentSource, /const cleanKickoffLabel|cleanHeaderLead = kind === "finished" \? schedule\.visual/);

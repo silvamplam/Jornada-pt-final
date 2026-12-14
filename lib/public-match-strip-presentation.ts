@@ -3,6 +3,19 @@ import {
   type LiveMatchClockInput
 } from "@/lib/live-match-clock";
 
+export function formatKickoffTime(value?: string | null) {
+  if (!value) return null;
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+
+  return new Intl.DateTimeFormat("pt-PT", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Lisbon"
+  }).format(date);
+}
+
 export type PublicMatchStripPresentationInput = LiveMatchClockInput & {
   home_score?: number | null;
   away_score?: number | null;
