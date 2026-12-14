@@ -6,6 +6,8 @@ import PublicMatchSummaryDialog from "@/components/public/PublicMatchSummaryDial
 import PublicTeamBadge from "@/components/public/PublicTeamBadge";
 import {
   PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS,
+  PUBLIC_MATCH_STRIP_LIVE_INTERVAL_MS,
+  publicLiveMatchIds,
   mergePublicMatchStripLiveUpdates,
   type PublicMatchStripLiveUpdate
 } from "@/lib/public-match-strip-live-refresh";
@@ -16,7 +18,6 @@ import { getPublicTeamName } from "@/lib/public-team-name";
 import {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type CSSProperties
@@ -44,6 +45,7 @@ export type PublicMatchStripMatch = {
   matchdayNumber: number | null;
   status?: string | null;
   minute?: number | string | null;
+  live_revision?: number;
   live_started_at?: string | null;
   live_base_minute?: number | string | null;
   is_clock_running?: boolean | null;
@@ -620,69 +622,95 @@ export default function PublicMatchStrip({
 }) {
   const [currentMatches, setCurrentMatches] = useState(matches);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const matchIdsKey = useMemo(
-    () => matches.map((match) => match.id).join(","),
-    [matches]
-  );
+  const matchIdsKey = publicLiveMatchIds(currentMatches, nowMs);
   const competitionTheme = getPublicMatchStripTheme(competitionSlug);
   const now = new Date(nowMs);
   const focusedMatch = getPublicMatchStripFocus(currentMatches, now);
 
   useEffect(() => {
-    setCurrentMatches(matches);
+    // Replace static data and order from the server, retaining newer live states.
+    setCurrentMatches((current) => mergePublicMatchStripLiveUpdates(matches, current));
   }, [matches]);
 
-  const refreshLiveState = useCallback(async (signal: AbortSignal) => {
-    if (!matchIdsKey) return;
-
-    const response = await fetch(
-      `/api/public/matches/live?ids=${encodeURIComponent(matchIdsKey)}`,
-      { cache: "no-store", signal }
-    );
-
-    if (!response.ok) return;
-
-    const payload = await response.json() as {
-      matches?: PublicMatchStripLiveUpdate[];
+  useEffect(() => {
+    const tick = () => {
+      if (document.visibilityState === "visible") setNowMs(Date.now());
     };
-
-    if (!Array.isArray(payload.matches)) return;
-
-    setCurrentMatches((current) => (
-      mergePublicMatchStripLiveUpdates(current, payload.matches ?? [])
-    ));
-  }, [matchIdsKey]);
+    tick();
+    const clock = window.setInterval(tick, PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(clock);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, []);
 
   useEffect(() => {
     if (!matchIdsKey) return;
+    let timer: number | undefined;
+    let pending: AbortController | null = null;
+    let delay = PUBLIC_MATCH_STRIP_LIVE_INTERVAL_MS;
 
-    let controller: AbortController | null = null;
-
-    const refresh = () => {
-      setNowMs(Date.now());
-      if (document.visibilityState !== "visible") return;
-
-      controller?.abort();
-      controller = new AbortController();
-      // Browser polling disabled: final results are refreshed by the scheduled sync.
-    };
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") refresh();
+    const stop = () => {
+      window.clearTimeout(timer);
+      pending?.abort();
+      pending = null;
     };
 
-    refresh();
-    const intervalId = window.setInterval(
-      refresh,
-      PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS
-    );
-    document.addEventListener("visibilitychange", handleVisibilityChange);
+    const refresh = async () => {
+      if (document.visibilityState !== "visible" || !navigator.onLine || pending) return;
 
+      const controller = new AbortController();
+      pending = controller;
+      const started = Date.now();
+      const timeout = window.setTimeout(() => controller.abort(), 8_000);
+      try {
+        const response = await fetch(
+          `/api/public/matches/live?ids=${encodeURIComponent(matchIdsKey)}`,
+          { signal: controller.signal, credentials: "omit" }
+        );
+        if (!response.ok) throw new Error("live-refresh-unavailable");
+        const payload = await response.json() as { matches?: PublicMatchStripLiveUpdate[] };
+        if (!Array.isArray(payload.matches)) throw new Error("invalid-live-refresh");
+        if (pending !== controller || controller.signal.aborted) return;
+        const updates = payload.matches;
+        setCurrentMatches((current) => mergePublicMatchStripLiveUpdates(current, updates));
+        delay = PUBLIC_MATCH_STRIP_LIVE_INTERVAL_MS;
+      } catch {
+        // Keep the last confirmed state and back off during outages.
+        if (pending === controller) delay = Math.min(delay * 2, 30_000);
+      } finally {
+        window.clearTimeout(timeout);
+        if (pending === controller) {
+          pending = null;
+          timer = window.setTimeout(refresh, Math.max(250, delay - (Date.now() - started)));
+        }
+      }
+    };
+    const resume = () => {
+      if (document.visibilityState !== "visible" || !navigator.onLine) return stop();
+      window.clearTimeout(timer);
+      void refresh();
+    };
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) resume();
+    };
+
+    resume();
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("offline", stop);
+    window.addEventListener("online", resume);
+    window.addEventListener("pagehide", stop);
+    window.addEventListener("pageshow", restore);
     return () => {
-      window.clearInterval(intervalId);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      controller?.abort();
+      stop();
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("offline", stop);
+      window.removeEventListener("online", resume);
+      window.removeEventListener("pagehide", stop);
+      window.removeEventListener("pageshow", restore);
     };
-  }, [matchIdsKey, refreshLiveState]);
+  }, [matchIdsKey]);
 
   if (currentMatches.length === 0) {
     return null;
