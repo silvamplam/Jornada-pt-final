@@ -1050,6 +1050,7 @@ export default async function EditorialDeskPage({ searchParams }: MesaPageProps)
                 </span>
               </div>
               <nav className={styles.heroLinks} aria-label="Navegação editorial">
+                <Link prefetch={false} href="/admin/editorial/redacao-automatica/mesa/agenda">Agenda mediática</Link>
                 <Link href="/admin/editorial/artigos">Artigos</Link>
                 <Link href="/admin/editorial/redacao-automatica">Legacy</Link>
                 <Link href="/admin">Backoffice</Link>
