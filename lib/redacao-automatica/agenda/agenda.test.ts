@@ -216,6 +216,8 @@ test("publicidade, jogos de sorte, chamadas vazias e promoções não são notí
     "Passatempo do Mundial",
     "Dove vedere la Juve",
     "Quem será?",
+    "O que vai dar hoje na TV? Consulte a lista",
+    "Sigue la rueda de prensa en streaming",
     "Fantasy football tips",
     "Bilhetes à venda para Braga",
     "Milan en directo | Serie A",
@@ -225,11 +227,25 @@ test("publicidade, jogos de sorte, chamadas vazias e promoções não são notí
   for (const title of [
     "Porto vence na Liga Betclic",
     "Benfica aposta em jovem de 19 anos",
+    "Clubes chegam a acordo sobre direitos de televisão",
     "Investigação às apostas ilegais chega à Liga",
     "Portugal vence por 2-1",
     "Sorteio da Taça coloca Braga no Dragão",
   ])
     assert.equal(editorialTitle(title, "https://example.test/a"), true, title);
+});
+
+test("as fichas permanentes da RMC não contam como notícias novas mesmo com data recente", () => {
+  const dossier = "https://rmcsport.bfmtv.com/football/liga/real-madrid_DN-202304140701.html";
+  const story = "https://rmcsport.bfmtv.com/football/liga/real-madrid-gagne_AN-202612140701.html";
+  const title = "Real Madrid gagne à Valence";
+  const xml = rss(item(dossier, at(1), "Real Madrid") + item(story, at(2), title));
+  assert.deepEqual(
+    parseChannel("rmc", xml, now).map((article) => article.url),
+    [story],
+  );
+  const old = { ...piece("Real Madrid", "ficha", "rmc"), url: dossier };
+  assert.equal(view([old, { ...piece(title, "jogo", "rmc"), url: story }]).total, 1);
 });
 
 test("listas generalistas não confundem cidades ou cultura com notícias de futebol", () => {
