@@ -267,6 +267,88 @@
   color: #526277;
 }
 
+@media (min-width: 761px) {
+  /* The 27px inset also sets the 29px photo-to-photo gap (36px at 125%). */
+  .edition[data-live-edition] :global(.public-league-match-strip-scroll) + section
+    > :global(.public-matchday-cover):has(> [data-live-opening] :global(.public-editorial-main-image) > img) {
+    --edition-opening-extra: 9px;
+  }
+
+  /* The photo and copy share the same paper, whether or not a score is shown.
+     Measure the left half from the actual photo edge in each grid layout. */
+  .edition[data-live-edition] [data-live-opening] :global(.public-cover-headline):has(> :global(.public-editorial-main-image) > img) {
+    container-type: inline-size;
+    --headline-inset: 10px;
+    --headline-paper: 243 239 234;
+    --headline-ink: 24 24 24;
+    --headline-join: rgb(var(--headline-ink) / .224);
+  }
+
+  .edition[data-live-edition] [data-live-opening][data-top-columns="3"] :global(.public-cover-headline):has(> :global(.public-editorial-main-image) > img) {
+    --headline-inset: var(--edition-bleed);
+  }
+
+  .edition[data-live-edition] [data-live-opening] :global(.public-editorial-main-image):has(> img) {
+    position: relative;
+    isolation: isolate;
+    overflow: visible;
+    margin-left: calc(-1 * var(--headline-inset));
+    width: calc(100% + var(--headline-inset));
+    min-height: 100%;
+    border-radius: 0 6px 6px 0;
+    background: transparent;
+  }
+
+  .edition[data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > img {
+    border-radius: inherit;
+    /* Keep the same framing as the score changes. In a tall slot, limit
+       the subject's horizontal shift to 7% of the headline width. */
+    object-position: min(0px, 50% + 7cqw) 42% !important;
+  }
+
+  .edition[data-live-edition] [data-live-opening] :global(.public-editorial-main-image):has(> img)::before {
+    content: "";
+    position: absolute;
+    inset: 0 100% 0 auto;
+    width: calc(100cqw + var(--edition-bleed) - 100%);
+    border-radius: 6px 0 0 6px;
+    pointer-events: none;
+    background:
+      linear-gradient(90deg, rgb(var(--headline-ink) / .04), rgb(var(--headline-ink) / .058) 40%,
+        rgb(var(--headline-ink) / .082) 73%, rgb(var(--headline-ink) / .104) 85%,
+        rgb(var(--headline-ink) / .136) 92%, rgb(var(--headline-ink) / .183) 97%, var(--headline-join)),
+      rgb(var(--headline-paper));
+  }
+
+  .edition[data-live-edition] [data-live-opening] :global(.public-editorial-main-image):has(> img)::after {
+    content: "";
+    position: absolute;
+    /* Cover the image edge at fractional zoom. Both stops have the same tint. */
+    inset: 0 0 0 -3px;
+    mask-image: linear-gradient(90deg, transparent, black 2px);
+    pointer-events: none;
+    background:
+      linear-gradient(90deg, var(--headline-join) 2px, rgb(var(--headline-ink) / .279) 3.7%,
+        rgb(var(--headline-ink) / .254) 6.5%, rgb(var(--headline-ink) / .167) 10%,
+        rgb(var(--headline-ink) / .061) 14.3%, rgb(var(--headline-ink) / .013) 18.6%, transparent 22%),
+      linear-gradient(90deg, rgb(var(--headline-paper)) 2px, rgb(var(--headline-paper) / .92) 1.45%,
+        rgb(var(--headline-paper) / .66) 3.36%, rgb(var(--headline-paper) / .34) 5.6%,
+        rgb(var(--headline-paper) / .09) 8%, transparent 10.8%);
+  }
+
+  .edition[data-live-edition] [data-live-opening] :global(.public-cover-headline):has(> :global(.public-editorial-main-image) > img)
+    > :global(.public-cover-headline-copy) {
+    z-index: 2;
+    padding-block: 6px;
+    --headline-copy-gap: 12px;
+  }
+
+  .edition[data-live-edition] [data-live-opening] :global(.public-cover-headline):has(> :global(.public-editorial-main-image) > img)
+    > :global(.public-cover-headline-copy) > :is(:global(.public-headline-author), p) {
+    color: #303f50;
+  }
+}
+
 .edition [data-live-opening] :global(.public-side-editorial-label) {
   color: var(--edition-ink);
 }

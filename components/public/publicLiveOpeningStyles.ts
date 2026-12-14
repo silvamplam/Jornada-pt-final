@@ -225,7 +225,7 @@ export const publicLiveOpeningStyles = `
     }
 
     ${latestOpening} .public-cover-headline-copy {
-      gap: 14px;
+      gap: var(--headline-copy-gap, 14px);
       align-self: stretch;
       align-content: start;
     }
