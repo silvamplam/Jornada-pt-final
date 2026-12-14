@@ -213,8 +213,9 @@
   > :global(.composition-interpretive-preview) > :global(.composition-interpretive-opening):first-child {
   --edition-opening-rule: 0;
   --edition-opening-extra: 13px;
+  --edition-opening-inset: calc(18px + var(--edition-opening-extra));
   --edition-opening-blend: linear-gradient(to bottom, var(--edition-strip-paper), transparent)
-    top / 100% calc(18px + var(--edition-opening-extra)) no-repeat;
+    top / 100% var(--edition-opening-inset) no-repeat;
 }
 
 .edition :global(.public-matchday-cover):has(> [data-live-opening])::before,

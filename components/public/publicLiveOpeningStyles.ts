@@ -5,6 +5,7 @@ const latestOpening = `${opening}[data-top-columns="3"][data-has-latest="true"][
 const balancedOpening = `${opening}[data-top-columns="2"][data-has-latest="false"][data-has-context="true"]`;
 const photoOpening = `${balancedOpening}:has(.public-editorial-main-image > img):has(> .public-side-editorial-block .public-side-editorial-image)`;
 const photoOpeningWithHighlights = `${photoOpening}:has(.public-below-headline-highlights)`;
+const photoTrioColumn = '.public-matchday-main-column:has(> .public-matchday-editorial .public-editorial-main-image > img):has(> .public-below-headline-highlights[data-highlight-count="3"])';
 
 export const publicLiveOpeningStyles = `
   ${opening} .public-below-headline-highlights .public-cover-story-strip {
@@ -415,6 +416,23 @@ export const publicLiveOpeningStyles = `
     ${latestOpening} .public-side-editorial-copy p {
       font-size: 14px;
       line-height: 1.43;
+    }
+  }
+
+  @media (min-width: 761px) {
+    /* Match the space above the photo. The extra pixel and the transparent
+       headline border give the three images 2px more breathing room. */
+    .public-league-match-strip-scroll + ${opening} > ${photoTrioColumn} {
+      row-gap: calc(var(--edition-opening-inset, 31px) + 1px);
+    }
+
+    .public-league-match-strip-scroll + ${opening} > ${photoTrioColumn} .public-cover-headline {
+      padding-bottom: 0;
+    }
+
+    /* The two-column layout otherwise reserves up to 103px below the photo. */
+    .public-league-match-strip-scroll + ${balancedOpening} > ${photoTrioColumn} .public-cover-headline {
+      min-height: 0;
     }
   }
 
