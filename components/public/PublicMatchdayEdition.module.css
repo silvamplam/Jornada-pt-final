@@ -510,6 +510,14 @@ main.historical :is(
   composes: matchStrip;
 }
 
+/* The article starts at the same edge as the games, even without a sidebar. */
+.articleFrame,
+.articleStrip:global(.public-league-match-strip-scroll) {
+  width: 100%;
+  max-width: 1232px;
+  margin-inline: auto;
+}
+
 /* Match the space reserved by the matchday opening. */
 .articleStrip:global(.public-league-match-strip-scroll) {
   margin-bottom: var(--edition-opening-gap);
@@ -517,6 +525,7 @@ main.historical :is(
 
 /* Use matchday gutters inside both the news and the standalone editorial templates. */
 @media (max-width: 900px) {
+  .articleFrame,
   .articleStrip:global(.public-league-match-strip-scroll) {
     --article-strip-gutter: 24px;
     width: calc(100% - 2 * (var(--article-strip-gutter) - var(--public-top-gutter)));
@@ -524,6 +533,7 @@ main.historical :is(
 }
 
 @media (max-width: 760px) {
+  .articleFrame,
   .articleStrip:global(.public-league-match-strip-scroll) {
     --article-strip-gutter: 16px;
   }
