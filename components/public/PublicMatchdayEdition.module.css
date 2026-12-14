@@ -267,6 +267,57 @@
   color: #526277;
 }
 
+@media (min-width: 761px) {
+  /* The 27px inset also sets the 29px photo-to-photo gap (36px at 125%). */
+  .edition[data-live-edition] :global(.public-league-match-strip-scroll) + section
+    > :global(.public-matchday-cover):has(> [data-live-opening] :global(.public-editorial-main-image) > img) {
+    --edition-opening-extra: 9px;
+  }
+
+  .edition[data-live-edition] [data-live-opening] :global(.public-editorial-main-image):has(> img) {
+    position: relative;
+    isolation: isolate;
+    overflow: visible;
+    border-radius: 0 6px 6px 0;
+    background: transparent;
+  }
+
+  /* One continuous layer across the gutter and under the existing photo.
+     The darkest stops stay inside the gutter, clear of the last letters. */
+  .edition[data-live-edition] [data-live-opening] :global(.public-editorial-main-image):has(> img)::before {
+    --reach: min(23vw, 248px);
+    --ink: 24 24 24;
+    content: "";
+    position: absolute;
+    inset: 0 0 0 calc(-1 * var(--reach));
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 85px 80% at var(--reach) 18%, rgb(var(--ink) / .05), transparent),
+      linear-gradient(90deg, transparent, rgb(var(--ink) / .025) calc(var(--reach) * .35),
+        rgb(var(--ink) / .09) calc(var(--reach) * .62), rgb(var(--ink) / .16) calc(var(--reach) - 46px),
+        rgb(var(--ink) / .24) calc(var(--reach) - 20px), rgb(var(--ink) / .47) calc(var(--reach) - 11px),
+        rgb(var(--ink) / .7) var(--reach), rgb(var(--ink) / .94) calc(var(--reach) + 18px),
+        rgb(var(--ink)) calc(var(--reach) + 36px));
+  }
+
+  .edition[data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > img {
+    border-radius: inherit;
+    mask-image: var(--headline-mask, linear-gradient(90deg, transparent, black 12%));
+  }
+
+  .edition[data-live-edition] [data-live-opening] :global(.public-cover-headline):has(> :global(.public-editorial-main-image) > img)
+    > :global(.public-cover-headline-copy) {
+    z-index: 2;
+  }
+
+  .edition[data-live-edition] [data-live-opening] :global(.public-cover-headline):has(> :global(.public-editorial-main-image) > img)
+    > :global(.public-cover-headline-copy) > :is(:global(.public-headline-author), p) {
+    color: #3d4b5c;
+  }
+}
+
 .edition [data-live-opening] :global(.public-side-editorial-label) {
   color: var(--edition-ink);
 }

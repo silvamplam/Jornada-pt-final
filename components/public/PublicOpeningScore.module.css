@@ -31,6 +31,7 @@ div:has(> .board) > img {
 }
 
 .board::before {
+  --score-light: radial-gradient(ellipse 15% 23% at 36% 9%, #0001 16%, black 97%);
   content: "";
   position: absolute;
   inset: 0;
@@ -39,7 +40,21 @@ div:has(> .board) > img {
     radial-gradient(ellipse 32% 65% at 0% 95%, rgb(var(--ink) / .43), transparent 90%),
     radial-gradient(ellipse 49% 62% at 1% 55%, rgb(var(--ink) / .93333) 5%, rgb(var(--ink) / .70196) 58%, transparent 100%),
     linear-gradient(90deg, #181818, rgb(var(--ink) / .93725) 13%, rgb(var(--ink) / .8) 24%, rgb(var(--ink) / .54118) 33%, rgb(var(--ink) / .20784) 42%, transparent 52%);
-  mask-image: radial-gradient(ellipse 15% 23% at 36% 9%, #0001 16%, black 97%);
+  mask-image: var(--score-light);
+}
+
+/* Fade only the backing, never the badges, names, clock or score. */
+@media (min-width: 761px) {
+  [data-live-edition] [data-live-opening] :global(.public-editorial-main-image):has(> .board) > img {
+    /* Override the inline default framing only while the board is present. */
+    object-position: 13% 42% !important;
+    --headline-mask: linear-gradient(90deg, transparent, #0002 9%, #000a 19%, black 27%);
+  }
+
+  [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board::before {
+    mask-image: linear-gradient(90deg, transparent, black 24%), var(--score-light);
+    mask-composite: intersect;
+  }
 }
 
 .panel {
