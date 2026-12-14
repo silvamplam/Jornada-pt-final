@@ -45,4 +45,4 @@ node --import tsx --test lib/redacao-automatica/agenda/*.test.ts lib/redacao-aut
 npm run build
 ```
 
-O teste SQL em `supabase/sql/test-newsroom-media-agenda.sql` destina-se a uma base local vazia com a migração aplicada. Verifica permissões, exclusão entre janelas, retenção da data original, idempotência, concorrência e consumo único do código de execução. Termina com rollback.
+O teste SQL em `supabase/sql/test-newsroom-media-agenda.sql` destina-se a uma base local vazia com as duas migrações da Agenda aplicadas. Verifica os filtros das escritas de estado, permissões, exclusão entre janelas, retenção da data original, idempotência, concorrência e consumo único do código de execução. Termina com rollback.
