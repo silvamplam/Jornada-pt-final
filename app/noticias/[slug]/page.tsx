@@ -55,12 +55,15 @@ const articlePageStyles = `
     font-family: Arial, Helvetica, sans-serif;
   }
 
+  /* Keep the strip background and rules inside the same margins as the article. */
+  .news-article-shell > .public-league-match-strip-scroll {
+    --edition-bleed: 0px;
+  }
+
   .news-article-layout {
     display: grid;
     grid-template-columns: minmax(0, 780px) 320px;
     gap: 42px;
-    width: min(1180px, calc(100% - 32px));
-    margin: 0 auto;
     padding: 24px 0 56px;
   }
 
@@ -158,8 +161,7 @@ const articlePageStyles = `
   }
 
   .news-article-layout:not(:has(.news-article-sidebar)) {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: 780px;
+    grid-template-columns: minmax(0, 780px);
   }
 
   .news-article-sidebar {
@@ -207,7 +209,7 @@ const articlePageStyles = `
     }
 
     .news-article-layout {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 780px);
       padding-top: 18px;
     }
 
@@ -313,7 +315,7 @@ export default async function NewsArticlePage({ params }: PageProps) {
           />
         </section>
       ) : null}
-      <main className="news-article-layout">
+      <main className={`news-article-layout ${editionStyles.articleFrame}`}>
         <article className="news-article-main">
           {label ? (
             <div className="news-article-kickers">
