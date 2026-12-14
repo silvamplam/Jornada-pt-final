@@ -42,49 +42,6 @@ div:has(> .board) > img {
   mask-image: radial-gradient(ellipse 15% 23% at 36% 9%, #0001 16%, black 97%);
 }
 
-/* Keep the placard in its original column. Its backing only covers the
-   lettering and fades out independently of the permanent headline paper. */
-@media (min-width: 761px) {
-  [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board {
-    --score-ramp: 17%;
-    left: var(--headline-inset);
-    overflow: visible;
-    clip-path: inset(0 0 0 calc(-1 * var(--headline-inset)) round 0 6px 6px 0);
-  }
-
-  /* Without the live dot, the first letter of Início sits further left. */
-  [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board[data-live="false"] {
-    --score-ramp: 10%;
-  }
-
-  [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board::before {
-    left: calc(-1 * var(--headline-inset));
-    /* A bright pitch needs more contrast behind the smaller clock than the goals. */
-    --score-body: rgb(0 0 0 / .86);
-    opacity: .7;
-    background: linear-gradient(90deg, transparent, rgb(var(--ink) / .14) calc(var(--score-ramp) * .18),
-      rgb(var(--ink) / .46) calc(var(--score-ramp) * .38),
-      rgb(var(--ink) / .84) calc(var(--score-ramp) * .69), rgb(var(--ink)) var(--score-ramp),
-      rgb(var(--ink)) 40.6%, rgb(var(--ink) / .71) 43%, rgb(var(--ink) / .19) 45.5%, transparent 48%);
-    mask-image: linear-gradient(180deg, transparent calc(53.3% - 30cqw),
-      black calc(53.3% - 17.5cqw), black calc(53.3% - 12cqw),
-      var(--score-body) calc(53.3% - 8cqw), var(--score-body) calc(53.3% + 15.8cqw),
-      transparent calc(53.3% + 26.4cqw));
-  }
-
-  @container (orientation: portrait) {
-    [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board::before {
-      content: none;
-    }
-
-    [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) .panel::before {
-      left: calc(-7cqw - var(--headline-inset));
-      background: linear-gradient(transparent, rgb(var(--ink) / .72) 38%, rgb(var(--ink) / .62));
-      mask-image: linear-gradient(90deg, transparent, black 9%);
-    }
-  }
-}
-
 .panel {
   position: absolute;
   top: 53.3%;

@@ -225,8 +225,9 @@ export const publicLiveOpeningStyles = `
     }
 
     ${latestOpening} .public-cover-headline-copy {
-      gap: var(--headline-copy-gap, 14px);
+      gap: 14px;
       align-self: stretch;
+      align-content: start;
     }
 
     ${latestOpening} .public-cover-headline :is(h1, h2) {
@@ -328,7 +329,7 @@ export const publicLiveOpeningStyles = `
 
     ${latestOpening} .public-matchday-main-column:has(.public-matchday-editorial) {
       align-content: stretch;
-      grid-template-rows: minmax(var(--headline-row-min, 270px), 1fr) auto;
+      grid-template-rows: minmax(270px, 1fr) auto;
       align-self: stretch;
       row-gap: 30px;
     }
