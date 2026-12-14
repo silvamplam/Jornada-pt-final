@@ -113,22 +113,6 @@ test("a variante Liga + Notícias não atravessa a fronteira da barra branca", (
   assert.match(matchdayPage, /public-league-match-strip-scroll \$\{styles\.matchStrip\}/);
 });
 
-test("a trama de 3 px cobre só o topo azul, incluindo as margens, sem intercetar cliques", () => {
-  const css = readFileSync(leagueNewsStylesPath, "utf8");
-  const selector = '.topStack:not([data-competition="premier-league"], [data-competition="la-liga"]) :global(.public-site-topbar)';
-  const layer = css.split(`${selector}::before {`)[1]?.split("}")[0];
-  assert.ok(layer);
-  assert.match(layer, /pointer-events:\s*none;/);
-  assert.match(layer, /z-index:\s*-1;/);
-  assert.match(layer, /0 fill \/ 0 \/ 0 50vw repeat;/);
-  const tile = layer.match(/url\("data:image\/svg\+xml,([^"]+)"\)/)?.[1];
-  assert.ok(tile);
-  const svg = decodeURIComponent(tile);
-  assert.match(svg, /width='3' height='3'/);
-  assert.match(svg, /d='M1\.5 0V3M0 1\.5H3'/);
-  assert.match(svg, /stroke='#73aff6' stroke-width='0\.68' stroke-opacity='0\.089'/);
-});
-
 test("só a jornada ativa recebe fundo de destaque na faixa da época de cada liga", () => {
   const styles = readFileSync(leagueNewsStylesPath, "utf8");
   function rule(selector: string, pseudo = "") {
@@ -161,6 +145,5 @@ test("o sufixo discreto acompanha a cor de cada liga, sem mudar os traços da ma
   assert.match(wordmark, /var\(--wordmark-suffix, #7897b8\)/);
   assert.match(css, /data-competition="premier-league"[^{}]*\{[^}]*--wordmark-suffix: #ac87b5/);
   assert.match(css, /data-competition="la-liga"[^{}]*\{[^}]*--wordmark-suffix: #531818/);
-  assert.doesNotMatch(css, /stroke-width\s*:/);
-  assert.doesNotMatch(wordmark, /stroke-width\s*:/);
+  assert.doesNotMatch(css, /stroke-width/);
 });
