@@ -68,4 +68,55 @@ begin
   select lease into held from public.newsroom_agenda_claim_v1(repeat('1',64));
   if held is null or exists(select from public.newsroom_agenda_claim_v1(repeat('1',64))) then raise exception 'One-time ticket failed'; end if;
 end $$;
+
+-- A manual collection can contain newly detected articles published days ago.
+-- Only their publication or revision times may put them in the current window.
+reset role;
+insert into public.newsroom_articles
+  (source_code, original_url, normalized_url, title, processing_status,
+   published_at, modified_at, detected_at, first_detected_at, last_detected_at)
+select src, link, link, label, status, now() - age_minutes * interval '1 minute',
+       case when revised then now() - interval '3 minutes' end, now(), now(), now()
+from (values
+  ('record','recent-record', 'detected',         5,false),
+  ('abola', 'recent-abola',  'detected',        10,false),
+  ('record','normalized',    'normalized',      60,false),
+  ('abola', 'review',        'ready_for_review',15,false),
+  ('record','earlier',       'detected',       120,false),
+  ('abola', 'amended',       'normalized',     180,true),
+  ('record','too-old',       'detected',      3000,false),
+  ('record','day-only',      'detected',         5,false),
+  ('abola', 'undated',       'detected',      null,false),
+  ('abola', 'future',        'detected',        -5,false),
+  ('record','duplicate',     'duplicate',        5,false),
+  ('abola', 'rejected',      'rejected',         5,false),
+  ('record','failed',        'failed',           5,false)
+) f(src,label,status,age_minutes,revised)
+cross join lateral (select 'https://www.' || src || '.pt/agenda-test/' || label as link) u;
+
+insert into public.newsroom_article_snapshots(article_id,content_hash,body,source_metadata,extracted_at)
+select id,'fixture','[]',case when title = 'day-only' then '{"publishedAtPrecision":"date"}'::jsonb
+                             else '{"publishedAtPrecision":"instant"}'::jsonb end, now()
+from public.newsroom_articles where normalized_url like '%/agenda-test/%';
+
+set local role service_role;
+do $$
+declare
+  expected record;
+  actual text[];
+begin
+  for expected in select * from (values
+    ('current',array['normalized','recent-abola','recent-record','review']),
+    ('context',array['amended','earlier']),
+    ('edits',array['amended'])
+  ) t(mode,titles) loop
+    select array_agg(item->>'title' order by item->>'title') into actual
+    from public.newsroom_agenda_read_v1(expected.mode,60)
+    cross join lateral jsonb_array_elements(snapshot->'articles') item
+    where item->>'source' in ('abola','record');
+    if actual is distinct from expected.titles then
+      raise exception 'Manual articles in %: expected %, got %',expected.mode,expected.titles,actual;
+    end if;
+  end loop;
+end $$;
 rollback;
