@@ -3,7 +3,6 @@ import { publicTopNavigationStyles } from "@/components/public/publicEditorialSt
 import { notFound } from "next/navigation";
 
 import { publicArticleParagraphs } from "@/lib/public-article-paragraphs";
-import { selectPublicMoreArticles } from "@/lib/public-article-more";
 import { editorialImageFramingProps } from "@/lib/editorial-image-framing";
 import PublicMasthead from "@/components/public/PublicMasthead";
 import PublicMatchdayHeader from "@/components/public/PublicMatchdayHeader";
@@ -160,12 +159,12 @@ const articlePageStyles = `
 
   .news-article-layout:not(:has(.news-article-sidebar)) {
     grid-template-columns: minmax(0, 1fr);
+    max-width: 780px;
   }
 
   .news-article-sidebar {
     display: grid;
     align-content: start;
-    gap: 20px;
     position: sticky;
     top: 128px;
   }
@@ -200,80 +199,6 @@ const articlePageStyles = `
     display: block;
     width: 100%;
     height: auto;
-  }
-
-  .news-article-side-panel {
-    background: #ffffff;
-  }
-
-  .news-article-side-list {
-    display: grid;
-    gap: 14px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .news-article-side-item {
-    display: grid;
-    grid-template-columns: 86px minmax(0, 1fr);
-    gap: 10px;
-    align-items: start;
-  }
-
-  .news-article-side-item img {
-    display: block;
-    width: 86px;
-    aspect-ratio: 4 / 3;
-    object-fit: cover;
-    background: #eef2f6;
-  }
-
-  .news-article-side-thumb-placeholder {
-    display: block;
-    width: 86px;
-    aspect-ratio: 4 / 3;
-    background: linear-gradient(135deg, #eef2f6, #dbe3eb);
-  }
-
-  .news-article-side-copy {
-    display: grid;
-    gap: 4px;
-    min-width: 0;
-  }
-
-  .news-article-side-label {
-    color: #c40012;
-    font-size: 11px;
-    font-weight: 900;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .news-article-side-item a {
-    color: #17202b;
-    font-size: 15px;
-    font-weight: 900;
-    line-height: 1.16;
-    text-decoration: none;
-  }
-
-  .news-article-side-item a:hover {
-    text-decoration: underline;
-  }
-
-  .news-article-side-subtitle {
-    margin: 0;
-    color: #5d6875;
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 1.25;
-  }
-
-  .news-article-side-date {
-    color: #7b8795;
-    font-size: 12px;
-    line-height: 1.1;
   }
 
   @media (max-width: 900px) {
@@ -320,40 +245,12 @@ function formatDate(value?: string | null) {
   }).format(new Date(value));
 }
 
-function formatShortDate(value?: string | null) {
-  if (!value) return null;
-
-  return new Intl.DateTimeFormat("pt-PT", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric"
-  }).format(new Date(value));
-}
-
-function publicArticleHref(article: EditorialArticle) {
-  return `/noticias/${encodeURIComponent(article.slug)}`;
-}
-
 async function readArticle(slug: string) {
   const rows = await fetchSupabaseAdminTable<EditorialArticle>(
     `editorial_articles?select=id,slug,title,subtitle,body,image_url,image_caption,label,author,competition_id,season_id,matchday_id,published_at,created_at&slug=eq.${encodeURIComponent(slug)}&status=eq.published&limit=1`
   );
 
   return rows[0] ?? null;
-}
-
-async function readMoreArticles(currentArticle: EditorialArticle) {
-  try {
-    return await selectPublicMoreArticles<EditorialArticle>(currentArticle, (scope, limit) =>
-      fetchSupabaseAdminTable<EditorialArticle>(
-        `editorial_articles?select=id,slug,title,subtitle,image_url,label,competition_id,season_id,matchday_id,published_at&status=eq.published&id=neq.${encodeURIComponent(
-          currentArticle.id
-        )}&${scope.filter}&order=published_at.desc.nullslast&limit=${limit}`
-      )
-    );
-  } catch {
-    return [];
-  }
 }
 
 export default async function NewsArticlePage({ params }: PageProps) {
@@ -364,8 +261,7 @@ export default async function NewsArticlePage({ params }: PageProps) {
     notFound();
   }
 
-  const [moreArticles, articleContext, publicCompetitionMenuBase] = await Promise.all([
-    readMoreArticles(article),
+  const [articleContext, publicCompetitionMenuBase] = await Promise.all([
     readPublicArticleMatchdayContext(article),
     getPublicCompetitionMenu().catch(() => [])
   ]);
@@ -449,41 +345,8 @@ export default async function NewsArticlePage({ params }: PageProps) {
           </div>
         </article>
 
-        {sideAdvertisement || moreArticles.length > 0 ? (
-          <aside className="news-article-sidebar">
-            {sideAdvertisement}
-            {moreArticles.length > 0 ? (
-              <section className="news-article-side-panel" aria-label="Artigos relacionados">
-                <ul className="news-article-side-list">
-                  {moreArticles.map((item) => {
-                    const itemLabel = firstText(item.label);
-                    const itemSubtitle = firstText(item.subtitle);
-                    const itemDate = formatShortDate(item.published_at);
-
-                    return (
-                      <li className="news-article-side-item" key={item.id}>
-                        {item.image_url ? (
-                          <PublicEditorialImage imageSize="thumbnail"
-                            {...editorialImageFramingProps("standard")}
-                            alt=""
-                            src={item.image_url}
-                          />
-                        ) : (
-                          <span className="news-article-side-thumb-placeholder" aria-hidden="true" />
-                        )}
-                        <div className="news-article-side-copy">
-                          {itemLabel ? <span className="news-article-side-label">{itemLabel}</span> : null}
-                          <a href={publicArticleHref(item)}>{item.title}</a>
-                          {itemSubtitle ? <p className="news-article-side-subtitle">{itemSubtitle}</p> : null}
-                          {itemDate ? <time className="news-article-side-date" dateTime={item.published_at ?? undefined}>{itemDate}</time> : null}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ) : null}
-          </aside>
+        {sideAdvertisement ? (
+          <aside className="news-article-sidebar">{sideAdvertisement}</aside>
         ) : null}
       </main>
     </div>

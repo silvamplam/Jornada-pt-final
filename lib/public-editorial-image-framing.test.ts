@@ -133,8 +133,13 @@ test("páginas editoriais públicas fora da Mesa reutilizam a mesma política", 
   for (const file of [
     "app/noticias/[slug]/page.tsx",
     "app/conteudos/[slug]/page.tsx",
-    "app/competicoes/[competitionSlug]/[seasonLabel]/jornadas/[matchdayNumber]/jogos/page.tsx",
   ]) {
     assert.match(source(file), /editorialImageFramingProps\(/u);
   }
+});
+
+test("a lista de jogos mantém os emblemas sem miniaturas de notícias", () => {
+  const games = source("app/competicoes/[competitionSlug]/[seasonLabel]/jornadas/[matchdayNumber]/jogos/page.tsx");
+  assert.match(games, /<PublicTeamBadge/u);
+  assert.doesNotMatch(games, /<PublicEditorialImage/u);
 });

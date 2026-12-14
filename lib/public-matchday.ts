@@ -795,11 +795,13 @@ export async function getPublicMatchdayContext({
 export async function getPublicMatchdayDiagnostic({
   competitionSlug,
   seasonLabel,
-  matchdayNumber
+  matchdayNumber,
+  includeLatestNews = true
 }: {
   competitionSlug: string;
   seasonLabel: string;
   matchdayNumber: number;
+  includeLatestNews?: boolean;
 }, structure?: PublicMatchdayStructuralReaders): Promise<PublicMatchdayDiagnosticResult> {
   const normalizedSeasonLabel = normalizeSeasonSegment(seasonLabel);
   const baseDiagnostic: PublicMatchdayDiagnostic = {
@@ -925,7 +927,7 @@ export async function getPublicMatchdayDiagnostic({
       readMatchdayEditorial(matchday.id),
       readPublishedMatchdayHighlights(matchday.id),
       readPublishedMatchdayRoundupItems(matchday.id),
-      readPublishedMatchdayLatestNews(matchday.id),
+      includeLatestNews ? readPublishedMatchdayLatestNews(matchday.id) : [],
       readPublishedMatchdayHorizontalNews(matchday.id),
       readMatchdayLiveLayoutItems(matchday.id),
       readMatchdayEditorialDeskControl(matchday.id),

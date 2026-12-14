@@ -44,7 +44,7 @@ test("a publicidade lateral mantém a sua configuração sem fallback", () => {
 
   assert.match(
     article,
-    /await PublicSideAdvertisement\(\{ className: "news-article-ad news-article-ad-link" \}\)/,
+    /PublicSideAdvertisement\(\{ className: "news-article-ad news-article-ad-link" \}\)/,
   );
 
   assert.doesNotMatch(
