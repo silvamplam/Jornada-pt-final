@@ -2,6 +2,7 @@
 // retain their existing presentation and editorial fields.
 const opening = '.public-editorial-layout-panel[data-editorial-scope="matchday"] .public-matchday-lead-grid[data-live-opening="true"]';
 const latestOpening = `${opening}[data-top-columns="3"][data-has-latest="true"][data-has-context="true"]`;
+const latestPhotoCopy = `[data-live-edition] ${latestOpening} .public-cover-headline:has(> .public-editorial-main-image > img) > .public-cover-headline-copy`;
 const balancedOpening = `${opening}[data-top-columns="2"][data-has-latest="false"][data-has-context="true"]`;
 const photoOpening = `${balancedOpening}:has(.public-editorial-main-image > img):has(> .public-side-editorial-block .public-side-editorial-image)`;
 const photoOpeningWithHighlights = `${photoOpening}:has(.public-below-headline-highlights)`;
@@ -225,6 +226,7 @@ export const publicLiveOpeningStyles = `
     }
 
     ${latestOpening} .public-cover-headline-copy {
+      --opening-title-leading: 1.13;
       gap: 14px;
       align-self: stretch;
       align-content: start;
@@ -232,7 +234,7 @@ export const publicLiveOpeningStyles = `
 
     ${latestOpening} .public-cover-headline :is(h1, h2) {
       font-size: clamp(24px, 2.38vw, 29px);
-      line-height: 1.13;
+      line-height: var(--opening-title-leading);
       letter-spacing: -0.023em;
       text-wrap: pretty;
     }
@@ -332,6 +334,25 @@ export const publicLiveOpeningStyles = `
       grid-template-rows: minmax(270px, 1fr) auto;
       align-self: stretch;
       row-gap: 30px;
+    }
+
+    /* Keep a 4:3 photo as the minimum (60% of the headline minus its gap).
+       Longer copy can grow the row with one title line free at either end. */
+    ${latestPhotoCopy} {
+      --opening-title-size: clamp(24px, 2.38vw, 28px);
+      min-block-size: calc((60cqw - 23px) * 0.75);
+      align-content: center;
+      padding-block: calc(var(--opening-title-size) * var(--opening-title-leading));
+    }
+
+    /* Borrow 8px from the gap for the title alone. */
+    ${latestPhotoCopy} > :is(h1, h2) {
+      margin: 0;
+      width: calc(100% + 8px);
+      max-width: none;
+      font-size: var(--opening-title-size);
+      text-wrap: balance;
+      overflow-wrap: anywhere;
     }
 
     ${latestOpening} > .public-side-editorial-block {
