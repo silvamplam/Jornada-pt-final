@@ -46,19 +46,15 @@ div:has(> .board) > img {
    lettering and fades out independently of the permanent headline paper. */
 @media (min-width: 761px) {
   [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board {
-    --score-ramp: 17%;
-    left: var(--headline-inset);
-    overflow: visible;
-    clip-path: inset(0 0 0 calc(-1 * var(--headline-inset)) round 0 6px 6px 0);
+    --score-ramp: 12%;
   }
 
   /* Without the live dot, the first letter of Início sits further left. */
   [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board[data-live="false"] {
-    --score-ramp: 10%;
+    --score-ramp: 6%;
   }
 
   [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board::before {
-    left: calc(-1 * var(--headline-inset));
     /* A bright pitch needs more contrast behind the smaller clock than the goals. */
     --score-body: rgb(0 0 0 / .86);
     opacity: .7;
@@ -78,7 +74,7 @@ div:has(> .board) > img {
     }
 
     [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) .panel::before {
-      left: calc(-7cqw - var(--headline-inset));
+      left: -7cqw;
       background: linear-gradient(transparent, rgb(var(--ink) / .72) 38%, rgb(var(--ink) / .62));
       mask-image: linear-gradient(90deg, transparent, black 9%);
     }
