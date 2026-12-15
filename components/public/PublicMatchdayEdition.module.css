@@ -73,6 +73,8 @@
 /* The strip uses the same warm paper as the opening, one shade deeper. */
 .matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) {
   --edition-strip-divider: #d3ccbf;
+  --edition-strip-highlight: #fff;
+  --edition-strip-rule-gap: 10px;
   --edition-strip-tint: rgb(24 24 24 / 1%);
   --edition-strip-top: 6px;
   --edition-strip-inner-rule: 81.6px;
@@ -85,8 +87,7 @@
 }
 
 .matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"])::before,
-.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] > .public-matchday-strip-shell)::before,
-.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] > .public-matchday-strip-shell)::after {
+.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"])::after {
   content: "";
   position: absolute;
   inset-inline: calc(-1 * var(--edition-bleed));
@@ -104,21 +105,28 @@
   background-image: linear-gradient(transparent var(--edition-strip-inner-rule), var(--edition-strip-tint) 0);
 }
 
-/* The two rules cross the arrow gutters and stay still when the games scroll. */
-.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] > .public-matchday-strip-shell)::before,
-.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] > .public-matchday-strip-shell)::after {
-  z-index: 3;
+/* Both rules use the same shadow and highlight. Only the lower one spans the gutters. */
+.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"])::after,
+.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) article[data-public-match-card]::after {
   height: 0;
   border-block-start: 1px solid var(--edition-strip-divider);
-  border-block-end: 1px solid white;
+  border-block-end: 1px solid var(--edition-strip-highlight);
 }
 
-.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] > .public-matchday-strip-shell)::before {
-  inset-block-start: var(--edition-strip-inner-rule);
-}
-
-.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] > .public-matchday-strip-shell)::after {
+.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"])::after {
+  z-index: 3;
   inset-block-end: calc(-1 * var(--edition-strip-trailing-gap, 0px));
+}
+
+/* Centre each segment between the dividers as its card scrolls. Both pixels
+   of the vertical rule sit at the trailing edge of the card. */
+.matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) article[data-public-match-card]::after {
+  content: "";
+  display: block;
+  position: absolute;
+  inset-block-start: calc(var(--edition-strip-inner-rule) - var(--edition-strip-top));
+  inset-inline: calc(var(--edition-strip-rule-gap) - 1px) calc(var(--edition-strip-rule-gap) + 1px);
+  pointer-events: none;
 }
 
 .matchStrip :global(.public-matchday-scoreboard-panel) [data-public-match-carousel][data-carousel-layout="fluid-peek"] > button:hover:not(:disabled) {
@@ -150,7 +158,7 @@
   /* Include the top inset in the scrolling paper without moving the games. */
   inset-block-start: calc(-1 * var(--edition-strip-top));
   padding-block-end: calc(var(--edition-strip-height) - var(--edition-strip-top) - var(--match-card-height));
-  /* At a scroll stop the visible edge includes a 1px divider and a 1px transparent border. */
+  /* Hide the trailing divider and its highlight at a scroll stop. */
   clip-path: inset(0 2px 0 0);
 }
 
@@ -185,9 +193,10 @@
   --edition-divider-gap: 12.8px;
   inset-block-start: calc(var(--edition-divider-gap) - var(--edition-strip-top));
   height: calc(var(--edition-strip-height) - 2 * var(--edition-divider-gap));
-  inset-inline-end: 0;
+  inset-inline-end: -1px;
   width: 0;
   border-inline-start: 1px solid var(--edition-strip-divider);
+  border-inline-end: 1px solid var(--edition-strip-highlight);
   background: none;
   clip-path: none;
   pointer-events: none;
