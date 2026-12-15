@@ -122,7 +122,7 @@
 
 /* TV logos, summaries and chronicles share the same centre below the rule. */
 .matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip) > article[data-public-match-card] {
-  --edition-strip-detail-axis: calc(var(--edition-strip-inner-rule) + 23px - var(--edition-strip-top));
+  --edition-strip-detail-axis: calc(var(--edition-strip-inner-rule) + 22.2px - var(--edition-strip-top));
   --match-card-detail-offset-y: 0px;
   /* Half the 14px line height plus 1px of bottom padding. */
   --match-card-action-end: calc(var(--match-card-height) - var(--edition-strip-detail-axis) - 8px);
