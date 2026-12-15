@@ -268,27 +268,21 @@
 }
 
 @media (min-width: 761px) {
-  /* Paint behind the existing grid. The copy and the photo keep their own
-     dimensions, including when a longer title makes the row grow. */
-  .edition[data-live-edition] [data-live-opening] :global(.public-cover-headline):has(> :global(.public-editorial-main-image) > img)::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 0 calc(-1 * var(--edition-bleed));
-    pointer-events: none;
+  /* The grid starts at the title. Keep its bottom spacing outside the paper. */
+  .edition[data-live-edition] [data-live-opening] :global(.public-cover-headline):has(> :global(.public-editorial-main-image) > img) {
+    background-color: #ebe8e1;
+    background-clip: content-box;
     border-radius: 6px;
-    background:
-      radial-gradient(ellipse 32% 146% at 46% 71%, rgb(24 24 24 / .094), rgb(24 24 24 / .046) 47%, transparent 86%),
-      linear-gradient(90deg, rgb(24 24 24 / .042), rgb(24 24 24 / .05) 29%, rgb(24 24 24 / .064) 49%, transparent 71%);
+  }
+
+  .edition[data-live-edition] [data-live-opening] :global(.public-cover-headline):has(> :global(.public-editorial-main-image) > img)
+    :global(.public-cover-headline-copy) > :is(:global(.public-headline-author), p) {
+    color: #354658;
   }
 
   .edition[data-live-edition] [data-live-opening] :global(.public-editorial-main-image):has(> img) {
-    mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / .04) 2.4px,
-      rgb(0 0 0 / .23) 7.2px, rgb(0 0 0 / .65) 16px, rgb(0 0 0 / .92) 26.4px, black 39.2px);
-  }
-
-  /* Stop before the clock and crests when the score appears. */
-  .edition[data-live-edition] [data-live-opening] :global(.public-editorial-main-image):has(> [data-match-score]) {
-    mask-image: linear-gradient(90deg, transparent, black 3.75%);
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
   }
 }
 
