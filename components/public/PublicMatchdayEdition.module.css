@@ -73,6 +73,7 @@
 /* The strip uses the same warm paper as the opening, one shade deeper. */
 .matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) {
   --edition-strip-divider: #d3ccbf;
+  --edition-strip-tint: rgb(24 24 24 / 3%);
   --edition-strip-top: 6px;
   --edition-strip-inner-rule: 81.6px;
   position: relative;
@@ -99,6 +100,8 @@
   height: var(--edition-strip-height);
   z-index: -1;
   background-color: inherit;
+  /* One continuous band under summaries, chronicles and TV, including both gutters. */
+  background-image: linear-gradient(transparent var(--edition-strip-inner-rule), var(--edition-strip-tint) 0);
 }
 
 /* The two rules cross the arrow gutters and stay still when the games scroll. */
@@ -144,9 +147,28 @@
 }
 
 .matchStrip [data-public-match-carousel] [data-public-match-carousel-viewport] {
+  /* Include the top inset in the scrolling paper without moving the games. */
+  inset-block-start: calc(-1 * var(--edition-strip-top));
   padding-block-end: calc(var(--edition-strip-height) - var(--edition-strip-top) - var(--match-card-height));
   /* At a scroll stop the visible edge includes a 1px divider and a 1px transparent border. */
   clip-path: inset(0 2px 0 0);
+}
+
+.matchStrip [data-public-match-carousel] [data-matchday-strip] {
+  padding-block-start: var(--edition-strip-top);
+  background: linear-gradient(90deg, var(--edition-strip-tint), rgb(24 24 24 / 1.5%) 47%, transparent 88%)
+    left top / var(--match-card-width) var(--edition-strip-inner-rule) repeat-x;
+}
+
+/* Continue the first game's tint behind the back arrow, up to the paper edge. */
+.matchStrip [data-public-match-carousel][data-carousel-layout="fluid-peek"]::before {
+  content: "";
+  inset-block-start: calc(-1 * var(--edition-strip-top));
+  inset-inline-start: max(calc(-1 * var(--edition-bleed)), (100% - 1232px) / 2);
+  inset-inline-end: calc(100% - var(--match-carousel-arrow-zone-width));
+  width: auto;
+  height: var(--edition-strip-inner-rule);
+  background: var(--edition-strip-tint);
 }
 
 .matchStrip [data-public-match-card] > button[aria-haspopup="dialog"]:focus-visible {
