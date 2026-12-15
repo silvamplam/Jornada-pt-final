@@ -1070,13 +1070,19 @@ function InterpretiveNewsCopy({
     return showEmptySlots ? <div className="composition-interpretive-slot-empty">Lugar ainda vazio · {slotKey}</div> : null;
   }
 
+  const isOpeningChronicle = HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.chronicles.some((key) => key === slotKey);
+
   return (
     <div className="composition-interpretive-copy">
       <span className="composition-interpretive-label">{slot.label_snapshot}</span>
       <h3 className="composition-interpretive-title" style={titleColor ? { color: titleColor } : undefined}>
         {slot.link_url_snapshot ? <a href={slot.link_url_snapshot}>{slot.title_snapshot}</a> : slot.title_snapshot}
       </h3>
-      {showSubtitle ? <p className="composition-interpretive-subtitle">{slot.subtitle_snapshot}</p> : null}
+      {showSubtitle ? (
+        <p className="composition-interpretive-subtitle">
+          {isOpeningChronicle ? <span>{slot.subtitle_snapshot}</span> : slot.subtitle_snapshot}
+        </p>
+      ) : null}
     </div>
   );
 }

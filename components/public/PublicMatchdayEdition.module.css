@@ -228,7 +228,8 @@
   pointer-events: none;
 }
 
-/* Both covers have an 18px inset plus the extra space below the strip. */
+/* Start at the strip rule and fade to the page over the full opening,
+   including the space above the headline and the supporting stories. */
 .edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening]),
 .historical :global(.public-league-match-strip-scroll) + :global(.public-matchday-hierarchical-region)
   > [data-public-hierarchical-layout="interpretive"]:first-child
@@ -236,31 +237,13 @@
   --edition-opening-rule: 0;
   --edition-opening-extra: 13px;
   --edition-opening-inset: calc(18px + var(--edition-opening-extra));
-  --edition-opening-blend: linear-gradient(to bottom, var(--edition-strip-paper), transparent)
-    top / 100% var(--edition-opening-inset) no-repeat;
+  --edition-opening-paper: linear-gradient(to bottom, var(--edition-strip-paper), #fff);
 }
 
 .edition :global(.public-matchday-cover):has(> [data-live-opening])::before,
 .edition :global(.composition-interpretive-opening)::after {
   border-top: var(--edition-opening-rule, 1px solid #cbd5e2);
-  background: var(--edition-opening-blend, none), var(--edition-opening-paper);
-}
-
-/* The lower gradient starts below the entire headline, including its padding. */
-.edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening]) {
-  --edition-opening-paper: #f3f0e9;
-  anchor-scope: --edition-headline;
-}
-
-.edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening])::after {
-  content: "";
-  position: absolute;
-  /* Keep the paper solid if the browser cannot locate the headline. */
-  inset: 100% calc(-1 * var(--edition-bleed)) 0;
-  top: anchor(--edition-headline bottom, 100%);
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(to bottom, var(--edition-opening-paper), #fcfbf8);
+  background: var(--edition-opening-paper);
 }
 
 .edition :global(.public-matchday-cover) > [data-live-opening],
@@ -280,8 +263,7 @@
 }
 
 .edition [data-live-opening] :global(.public-cover-headline) {
-  anchor-name: --edition-headline;
-  /* Keep the same spacing and gradient position without a visible divider. */
+  /* Keep the same spacing without a visible divider. */
   border-bottom-color: transparent;
 }
 
@@ -410,7 +392,7 @@
   gap: 32px 28px;
 }
 
-/* Secondary cards with block text use margins; grid-based copy uses row-gap. */
+/* Secondary cards keep their existing spacing between the label, title and summary. */
 .historical :is(
   :global(.composition-interpretive-chronicle),
   :global(.composition-interpretive-analysis-side-item),
@@ -425,6 +407,55 @@ main.historical :is(
   :global(.public-beyond-matchday-copy)
 ) {
   row-gap: 8px;
+}
+
+/* Only share the bottom edge while the three chronicles sit side by side.
+   The tallest headline sets the row height and is never clipped. */
+@media (min-width: 721px) {
+  .historical :global(.composition-interpretive-chronicle) {
+    grid-template-rows: auto 1fr;
+  }
+
+  main.historical :global(.composition-interpretive-chronicle .composition-interpretive-copy) {
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    row-gap: 0;
+  }
+
+  .historical :global(.composition-interpretive-chronicle .composition-interpretive-subtitle) {
+    align-self: end;
+  }
+
+  /* Use spare room below shorter headlines for up to two more complete lines.
+     The outer paragraph reserves three lines. Only its text can expand. */
+  @supports (container-type: size) and (height: 1lh) {
+    .historical :global(.composition-interpretive-chronicle .composition-interpretive-subtitle) {
+      container: chronicle-summary / size;
+      align-self: stretch;
+      min-block-size: 3lh;
+      display: grid;
+      align-items: end;
+    }
+
+    .historical :global(.composition-interpretive-chronicle .composition-interpretive-subtitle) > span {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      overflow: hidden;
+    }
+
+    @container chronicle-summary (min-height: 4lh) {
+      .historical :global(.composition-interpretive-chronicle .composition-interpretive-subtitle) > span {
+        -webkit-line-clamp: 4;
+      }
+    }
+
+    @container chronicle-summary (min-height: 5lh) {
+      .historical :global(.composition-interpretive-chronicle .composition-interpretive-subtitle) > span {
+        -webkit-line-clamp: 5;
+      }
+    }
+  }
 }
 
 .historical :global(.composition-interpretive-dominant .composition-interpretive-copy) {
