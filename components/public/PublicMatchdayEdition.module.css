@@ -268,6 +268,17 @@
 }
 
 @media (min-width: 761px) {
+  /* Paint into the gutters without changing the list's measured content area.
+     The lateral fade keeps 51% of the initial 3% opacity at 54% of its width. */
+  .edition[data-live-edition] [data-live-opening] > [data-public-latest-news] > :global(.public-news-list) {
+    border-image: linear-gradient(to right, rgb(24 24 24 / 3%), rgb(24 24 24 / 1.53%) 54%, transparent)
+      0 fill / 0 / 0 10px;
+  }
+
+  .edition[data-live-edition] [data-live-opening] > [data-public-latest-news] > h3 + :global(.public-news-list) {
+    border-image-outset: 6px 10px 0;
+  }
+
   /* The shadow follows the existing grid without changing the copy or photo. */
   .edition[data-live-edition] [data-live-opening] :global(.public-cover-headline):has(> :global(.public-editorial-main-image) > img) {
     container-type: inline-size;
