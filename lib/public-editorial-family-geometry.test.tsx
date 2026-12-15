@@ -6,6 +6,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "cheerio";
 import { createPublicFlexibleZone, PublicFlexibleZoneContent } from "@/components/public/PublicFlexibleZoneRenderers";
+import { HEADLINE_TITLE_COLOR_BY_CLASSIFICATION } from "./editorial-classifications";
 import type { EditorialVisualFamily } from "./editorial-visual-families";
 
 Object.assign(globalThis, { React });
@@ -89,8 +90,17 @@ test("tiered lead shares the lower row's columns and retains the previous height
   assert.match(css, /@media \(max-width: 680px\)[\s\S]*?data-editorial-tier="lead"[^}]*grid-template-columns: minmax\(0, 1fr\); gap: 18px/);
 });
 
-test("six_news breathes only between central and right articles, preserving column spans and the dominant", () => {
-  const css = familyCSS("six_news", 6);
+test("six_news mantém a geometria e as entradas da histórica publicada e da pré-visualização", () => {
+  for (const key of ["historical:zone", "historical-preview:zone"]) {
+    const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent
+      zone={zone(key, "six_news", 6, "Sporting")} matchdayNumber={14} />));
+    assert.equal($(".composition-interpretive-analysis-grid").length, 1);
+    assert.equal($(".composition-interpretive-subtitle").length, 6);
+    assert.equal($("[data-left-lead], h3[style]").length, 0);
+  }
+  const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent
+    zone={zone("historical:zone", "six_news", 6)} matchdayNumber={14} />));
+  const css = $("style").map((_, element) => $(element).text()).get().join("\n");
   const prefix = ".composition-interpretive-analysis-";
   assert.match(rule(css, prefix + "grid"), /grid-template-columns: repeat\(12, minmax\(0, 1fr\)\);[\s\S]*gap: 28px/);
   for (const [name, span] of [["main", 4], ["center", 5], ["side", 3]] as const) {
@@ -105,6 +115,60 @@ test("six_news breathes only between central and right articles, preserving colu
   }
   assert.match(rule(css, prefix + "medium .composition-interpretive-media"), /aspect-ratio: 4 \/ 3/);
   assert.match(rule(css, prefix + "side-item .composition-interpretive-media"), /aspect-ratio: 2.45 \/ 1/);
+});
+
+test("six_news na viva mantém as seis posições e só a entrada principal, independentemente da jornada", () => {
+  const original = zone("nova-zona", "six_news", 6, "Sporting");
+  const labels = ["TAÇA | Sporting-Atlético", "MUNDIAL 2030 | Sporting", "Gil Vicente 0-4 Sporting",
+    "SPORTING | Mercado", "SPORTING | 1ª LIGA", "Hóquei em patins | Sporting 2-4 Porto"];
+  const sporting = { ...original, slots: original.slots.map((slot, i) => ({
+    ...slot, item: { ...slot.item!, label: labels[i] },
+  })) };
+  for (const number of [1, 15, 34]) {
+    const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent zone={sporting} matchdayNumber={number} />));
+    const grid = $("[data-left-lead] .composition-left-lead-grid");
+    const css = $("style").map((_, el) => $(el).text()).get().join("\n");
+    for (const [part, span, count] of [["main", 5, 1], ["center", 4, 3], ["side", 3, 2]] as const) {
+      assert.match(css, new RegExp(`^\\s*\\.composition-left-lead-${part}\\s*\\{[^}]*grid-column: span ${span};`, "m"));
+      assert.equal(grid.find(".composition-left-lead-" + part + " h3").length, count);
+    }
+    assert.deepEqual(grid.find("article").map((_, el) => $(el).attr("data-slot")).get(), sporting.slots.map(s => s.key));
+    assert.deepEqual(grid.find("h3 a").map((_, el) => $(el).attr("href")).get(), sporting.slots.map(s => s.item.linkUrl));
+    assert.deepEqual(grid.find("img").map((_, el) => $(el).attr("src")).get(), sporting.slots.map(s => s.item.imageUrl));
+    assert.equal(grid.find(".composition-interpretive-subtitle").length, 1);
+    assert.equal(grid.find(".composition-interpretive-subtitle").text(), "Pós-título 1");
+    assert.deepEqual(grid.find(".composition-interpretive-label").map((_, el) => $(el).text()).get(),
+      ["TAÇA Sporting-Atlético", "MUNDIAL 2030", "Gil Vicente 0-4 Sporting", "Mercado", "1ª LIGA", "Hóquei em patins Sporting 2-4 Porto"]);
+  }
+});
+
+test("a zona determina a cor do destaque mesmo com outra notícia ou com o cabeçalho partilhado", () => {
+  const colors = HEADLINE_TITLE_COLOR_BY_CLASSIFICATION;
+  for (const [name, expected] of [["SPORTING", colors.sporting], ["Benfica", colors.benfica],
+    ["Porto", colors.fc_porto], ["FC Porto", colors.fc_porto], ["Atualidade", null], ["", null]] as const) {
+    const section = zone("zona", "six_news", 6, name);
+    for (const title of ["O dérbi regressa 49 anos depois", "O Sporting vence no Porto"]) {
+      const slots = section.slots.map((slot, i) => i === 0 ? { ...slot, item: { ...slot.item!, title } } : slot);
+      const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent zone={{ ...section, slots }}
+        showTitle={false} matchdayNumber={2} />));
+      assert.equal($("article h3").first().text(), title);
+      assert.equal($("article h3").first().attr("style"), expected ? "color:" + expected : undefined);
+      assert.equal($("article h3").slice(1).filter("[style]").length, 0);
+    }
+  }
+});
+
+test("um lugar vazio não promove outra notícia e o modelo 1+2+3 continua autónomo", () => {
+  const section = zone("qualquer", "six_news", 6, "Benfica");
+  const slots = section.slots.map((slot, index) => index === 0 ? { ...slot, item: null } : slot);
+  const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent zone={{ ...section, slots }} matchdayNumber={7} />));
+  assert.equal($(".composition-left-lead-main").text(), "");
+  assert.equal($("h3").length, 5);
+  assert.equal($("h3[style], .composition-interpretive-subtitle").length, 0);
+  const tiered = load(renderToStaticMarkup(<PublicFlexibleZoneContent zone={zone("zone", "six_news_1_2_3", 6, "Benfica")}
+    matchdayNumber={7} />));
+  assert.equal(tiered("[data-left-lead]").length, 0);
+  assert.equal(tiered(".public-six-news-tiered-subtitle").length, 6);
 });
 
 test("these family renderers remain independent of browser geometry and mount effects", () => {

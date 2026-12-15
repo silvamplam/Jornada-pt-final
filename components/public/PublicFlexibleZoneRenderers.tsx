@@ -177,6 +177,7 @@ function HierarchicalZoneRenderer({
       <PublicHierarchicalLiveLayouts
         allowPartialSlots
         ariaLabel={ariaLabel}
+        historical={zoneKey.startsWith("historical:") || zoneKey.startsWith("historical-preview:")}
         beyondMatchdayItems={[]}
         matchdayNumber={matchdayNumber}
         slots={toHierarchicalSlots(slots)}

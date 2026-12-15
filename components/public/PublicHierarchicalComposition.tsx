@@ -1,6 +1,8 @@
 import PublicEditorialImage from "./PublicEditorialImage";
 import { Fragment, type ReactNode } from "react";
 
+import { HEADLINE_TITLE_COLOR_BY_CLASSIFICATION } from "@/lib/editorial-classifications";
+import { leftLeadStyles } from "./publicLeftLeadStyles";
 import {
   hierarchicalCompositionMediaSnapshot,
   isPublishableHierarchicalCompositionEditorial,
@@ -1020,10 +1022,12 @@ function InterpretiveMedia({
   slot,
   slotKey,
   showEmptySlots,
+  liveCardSize,
 }: {
   slot: HierarchicalCompositionSlot | null;
   slotKey: HierarchicalCompositionSlotKey;
   showEmptySlots: boolean;
+  liveCardSize?: "half" | "card";
 }) {
   if (!slot && !showEmptySlots) return null;
 
@@ -1037,7 +1041,9 @@ function InterpretiveMedia({
           media={inlineMedia}
         />
       ) : slot?.image_url_snapshot ? (
-        <PublicEditorialImage imageSize={slotKey === "dominant_main" ? "headline" : "card"}
+        <PublicEditorialImage
+          imageSize={liveCardSize ?? (slotKey === "dominant_main" ? "headline" : "card")}
+          loading={liveCardSize ? "lazy" : undefined}
           {...hierarchicalEditorialImageFramingProps(slotKey)}
           alt=""
           src={slot.image_url_snapshot}
@@ -1049,8 +1055,42 @@ function InterpretiveMedia({
   );
 
   return slot?.link_url_snapshot && !inlineMedia ? (
-    <a className="composition-interpretive-media-link" href={slot.link_url_snapshot}>{media}</a>
+    <a className="composition-interpretive-media-link" href={slot.link_url_snapshot}
+      aria-label={liveCardSize ? slot.title_snapshot ?? undefined : undefined}>{media}</a>
   ) : media;
+}
+
+function clubForHeading(text: string) {
+  switch (text.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-PT")) {
+    case "sporting":
+    case "sporting cp": return "sporting";
+    case "benfica":
+    case "sl benfica": return "benfica";
+    case "porto":
+    case "fc porto": return "fc_porto";
+    default: return null;
+  }
+}
+
+type LeftLead = { club: ReturnType<typeof clubForHeading> };
+
+function LeftLeadLabel({ label, club }: LeftLead & { label: string | null }) {
+  const parts = label?.split("|").map(part => part.trim()).filter(Boolean) ?? [];
+  // Only remove a redundant club tag, never part of a match or a score.
+  const [topic, ...context] = parts.filter(part => !club || clubForHeading(part) !== club);
+  if (!topic) return null;
+  return (
+    <span className="composition-interpretive-label">
+      {topic}
+      {context.length > 0 ? <> <span>{context.join(" | ")}</span></> : null}
+    </span>
+  );
+}
+
+// Keep short quantities together without changing the saved headline or its text.
+function leftLeadTitle(title: string) {
+  const quantity = /(\b\d+(?:[.,]\d+)? (?:anos?|mês|meses|dias?|horas?|minutos?|jogos?|golos?|pontos?|milhão|milhões)\b)/iu;
+  return title.split(quantity).map((part, i) => i % 2 ? <span key={i}>{part}</span> : part);
 }
 
 function InterpretiveNewsCopy({
@@ -1059,24 +1099,31 @@ function InterpretiveNewsCopy({
   showEmptySlots,
   showSubtitle = true,
   titleColor = null,
+  leftLead,
 }: {
   slot: HierarchicalCompositionSlot | null;
   slotKey: HierarchicalCompositionSlotKey;
   showEmptySlots: boolean;
   showSubtitle?: boolean;
   titleColor?: string | null;
+  leftLead?: LeftLead;
 }) {
   if (!slot) {
     return showEmptySlots ? <div className="composition-interpretive-slot-empty">Lugar ainda vazio · {slotKey}</div> : null;
   }
 
   const isOpeningChronicle = HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.chronicles.some((key) => key === slotKey);
+  const title = leftLead && slotKey === HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.analysis.dominant && slot.title_snapshot
+    ? leftLeadTitle(slot.title_snapshot)
+    : slot.title_snapshot;
 
   return (
     <div className="composition-interpretive-copy">
-      <span className="composition-interpretive-label">{slot.label_snapshot}</span>
+      {leftLead
+        ? <LeftLeadLabel label={slot.label_snapshot} club={leftLead.club} />
+        : <span className="composition-interpretive-label">{slot.label_snapshot}</span>}
       <h3 className="composition-interpretive-title" style={titleColor ? { color: titleColor } : undefined}>
-        {slot.link_url_snapshot ? <a href={slot.link_url_snapshot}>{slot.title_snapshot}</a> : slot.title_snapshot}
+        {slot.link_url_snapshot ? <a href={slot.link_url_snapshot}>{title}</a> : title}
       </h3>
       {showSubtitle ? (
         <p className="composition-interpretive-subtitle">
@@ -1129,15 +1176,37 @@ function InterpretiveAnalysisSection({
   slotsByKey,
   showEmptySlots,
   heading = "Arbitragem e reações",
+  leftLead,
   wrapSection,
 }: {
   slotsByKey: InterpretiveSlotsByKey;
   showEmptySlots: boolean;
   heading?: string | null;
+  leftLead?: LeftLead;
   wrapSection?: PublicHierarchicalCompositionProps["wrapLegacySection"];
 }) {
   const analysisMainKey = HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.analysis.dominant;
-  const analysisMainSlot = slotsByKey.get(analysisMainKey) ?? null;
+  const layout = leftLead ? "composition-left-lead" : "composition-interpretive-analysis";
+  const accent = leftLead?.club ? HEADLINE_TITLE_COLOR_BY_CLASSIFICATION[leftLead.club] : null;
+
+  function story(slotKey: HierarchicalCompositionSlotKey) {
+    const slot = slotsByKey.get(slotKey) ?? null;
+    const main = slotKey === analysisMainKey;
+    return (
+      <>
+        <InterpretiveMedia showEmptySlots={showEmptySlots} slot={slot} slotKey={slotKey}
+          liveCardSize={leftLead ? (main ? "half" : "card") : undefined} />
+        <InterpretiveNewsCopy
+          showEmptySlots={showEmptySlots}
+          slot={slot}
+          slotKey={slotKey}
+          showSubtitle={main || !leftLead}
+          titleColor={main ? accent : null}
+          leftLead={leftLead}
+        />
+      </>
+    );
+  }
 
   const section = (
     <section
@@ -1148,47 +1217,25 @@ function InterpretiveAnalysisSection({
       aria-labelledby={heading ? "public-interpretive-analysis-title" : undefined}
     >
       {heading ? <h2 className="composition-interpretive-section-heading" data-public-editorial-heading={wrapSection ? true : undefined} id="public-interpretive-analysis-title">{heading}</h2> : null}
-      <div className="composition-interpretive-analysis-grid">
-        <article className="composition-interpretive-analysis-main" data-editorial-weight="main" data-slot={analysisMainKey}>
-          <InterpretiveMedia showEmptySlots={showEmptySlots} slot={analysisMainSlot} slotKey={analysisMainKey} />
-          <InterpretiveNewsCopy showEmptySlots={showEmptySlots} slot={analysisMainSlot} slotKey={analysisMainKey} />
+      <div className={`${layout}-grid`}>
+        <article className={`${layout}-main`} data-editorial-weight="main" data-slot={analysisMainKey}>
+          {story(analysisMainKey)}
         </article>
 
-        <div className="composition-interpretive-analysis-center" data-editorial-weight="development">
-          {HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.analysis.center.map((slotKey) => {
-            const slot = slotsByKey.get(slotKey) ?? null;
-            return (
-              <article
-                className="composition-interpretive-analysis-medium"
-                data-orientation="media-copy"
-                data-slot={slotKey}
-                key={slotKey}
-              >
-                <InterpretiveMedia showEmptySlots={showEmptySlots} slot={slot} slotKey={slotKey} />
-                <InterpretiveNewsCopy
-                  showEmptySlots={showEmptySlots}
-                  slot={slot}
-                  slotKey={slotKey}
-                />
-              </article>
-            );
-          })}
+        <div className={`${layout}-center`} data-editorial-weight="development">
+          {HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.analysis.center.map((slotKey) => (
+            <article className={`${layout}-medium`} data-orientation="media-copy" data-slot={slotKey} key={slotKey}>
+              {story(slotKey)}
+            </article>
+          ))}
         </div>
 
-        <div className="composition-interpretive-analysis-side" data-editorial-weight="complement">
-          {HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.analysis.side.map((slotKey) => {
-            const slot = slotsByKey.get(slotKey) ?? null;
-            return (
-              <article className="composition-interpretive-analysis-side-item" data-orientation="media-above" data-slot={slotKey} key={slotKey}>
-                <InterpretiveMedia showEmptySlots={showEmptySlots} slot={slot} slotKey={slotKey} />
-                <InterpretiveNewsCopy
-                  showEmptySlots={showEmptySlots}
-                  slot={slot}
-                  slotKey={slotKey}
-                />
-              </article>
-            );
-          })}
+        <div className={`${layout}-side`} data-editorial-weight="complement">
+          {HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.analysis.side.map((slotKey) => (
+            <article className={`${layout}-side-item`} data-orientation="media-above" data-slot={slotKey} key={slotKey}>
+              {story(slotKey)}
+            </article>
+          ))}
         </div>
       </div>
     </section>
@@ -1260,7 +1307,10 @@ export function PublicHierarchicalLiveLayouts({
   matchdayNumber,
   ariaLabel = "Layouts editoriais da atualidade",
   allowPartialSlots = false,
-}: Pick<PublicHierarchicalCompositionProps, "slots" | "beyondMatchdayItems" | "matchdayNumber" | "ariaLabel" | "allowPartialSlots">) {
+  historical = false,
+}: Pick<PublicHierarchicalCompositionProps, "slots" | "beyondMatchdayItems" | "matchdayNumber" | "ariaLabel" | "allowPartialSlots"> & {
+  historical?: boolean;
+}) {
   const slotsByKey = new Map(slots.map((slot) => [slot.slot_key, slot] as const));
   const showAnalysis = allowPartialSlots
     ? hasAnyInterpretiveSlot(slotsByKey, LIVE_ANALYSIS_SLOT_KEYS)
@@ -1271,16 +1321,24 @@ export function PublicHierarchicalLiveLayouts({
   const showBeyondMatchday = beyondMatchdayItems.length === 5;
 
   if (!showAnalysis && !showOtherGames && !showBeyondMatchday) return null;
+  const leftLead: LeftLead | undefined = showAnalysis && !historical
+    ? { club: clubForHeading(ariaLabel) }
+    : undefined;
 
   return (
     <section
       className="public-matchday-panel public-hierarchical-composition public-hierarchical-live-layouts"
       aria-label={ariaLabel}
       data-public-hierarchical-layout="live-selected"
+      data-left-lead={leftLead ? true : undefined}
     >
       <style>{hierarchicalCompositionStyles}</style>
+      {leftLead ? <style>{leftLeadStyles}</style> : null}
       <div className="composition-interpretive-preview">
-        {showAnalysis ? <InterpretiveAnalysisSection heading={null} showEmptySlots={false} slotsByKey={slotsByKey} /> : null}
+        {showAnalysis ? (
+          <InterpretiveAnalysisSection heading={null} leftLead={leftLead}
+            showEmptySlots={false} slotsByKey={slotsByKey} />
+        ) : null}
         {showOtherGames ? <InterpretiveOtherGamesSection heading={null} showEmptySlots={false} slotsByKey={slotsByKey} /> : null}
         {showBeyondMatchday ? (
           <PublicBeyondMatchdayNews
