@@ -301,18 +301,12 @@
     border-image-outset: 6px 10px 0;
   }
 
-  /* The shadow follows the existing grid without changing the copy or photo. */
+  /* Keep the flat tint on the copy side of the existing grid. */
   .edition[data-live-edition] [data-live-opening] :global(.public-cover-headline):has(> :global(.public-editorial-main-image) > img) {
     container-type: inline-size;
-    --headline-paper: 243 239 234;
-    --headline-ink: 24 24 24;
-    --headline-join: rgb(var(--headline-ink) / .224);
   }
 
   .edition[data-live-edition] [data-live-opening] :global(.public-editorial-main-image):has(> img) {
-    /* Allow the 3px overlap at fractional zoom. The image and score
-       retain their own clipping on the outer corners. */
-    overflow: visible;
     border-radius: 0 6px 6px 0;
   }
 
@@ -330,27 +324,7 @@
     width: calc(100cqw - 100%);
     border-radius: 6px 0 0 6px;
     pointer-events: none;
-    background:
-      linear-gradient(90deg, rgb(var(--headline-ink) / .04), rgb(var(--headline-ink) / .058) 40%,
-        rgb(var(--headline-ink) / .082) 73%, rgb(var(--headline-ink) / .104) 85%,
-        rgb(var(--headline-ink) / .136) 92%, rgb(var(--headline-ink) / .183) 97%, var(--headline-join)),
-      rgb(var(--headline-paper));
-  }
-
-  .edition[data-live-edition] [data-live-opening] :global(.public-editorial-main-image):has(> img)::after {
-    content: "";
-    position: absolute;
-    /* Cover the image edge at fractional zoom. Both stops have the same tint. */
-    inset: 0 0 0 -3px;
-    mask-image: linear-gradient(90deg, transparent, black 2px);
-    pointer-events: none;
-    background:
-      linear-gradient(90deg, var(--headline-join) 2px, rgb(var(--headline-ink) / .279) 3.7%,
-        rgb(var(--headline-ink) / .254) 6.5%, rgb(var(--headline-ink) / .167) 10%,
-        rgb(var(--headline-ink) / .061) 14.3%, rgb(var(--headline-ink) / .013) 18.6%, transparent 22%),
-      linear-gradient(90deg, rgb(var(--headline-paper)) 2px, rgb(var(--headline-paper) / .92) 1.45%,
-        rgb(var(--headline-paper) / .66) 3.36%, rgb(var(--headline-paper) / .34) 5.6%,
-        rgb(var(--headline-paper) / .09) 8%, transparent 10.8%);
+    background-color: rgb(24 24 24 / 1%);
   }
 
   .edition[data-live-edition] [data-live-opening] :global(.public-cover-headline):has(> :global(.public-editorial-main-image) > img)
