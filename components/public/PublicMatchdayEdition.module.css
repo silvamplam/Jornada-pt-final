@@ -46,11 +46,9 @@
   --edition-bleed: 16px;
   --edition-opening-gap: 12px;
   --edition-strip-paper: #ede8de;
-}
-
-.edition,
-.matchStrip {
   --edition-strip-height: 120px;
+  --edition-strip-inner-rule: 80.8px;
+  --edition-strip-shade: 1%;
 }
 
 .edition {
@@ -59,13 +57,20 @@
   --edition-opening-paper: linear-gradient(110deg, #f5f1e9, #fbfaf6 64%, #f7f4ed);
 }
 
-/* The opening and article templates already reserve the last part of the strip. */
+/* With an opening, stop the solid paper at the rule and keep the controls
+   above the opening's background. The strip still reserves its full space. */
 .edition :global(.public-league-match-strip-scroll):has(
-  + section [data-live-opening],
+  + section > :global(.public-matchday-cover) > [data-live-opening],
   + :global(.public-matchday-hierarchical-region) > [data-public-hierarchical-layout="interpretive"]:first-child
     > :global(.composition-interpretive-preview) > :global(.composition-interpretive-opening):first-child
 )
-  :global(.public-matchday-scoreboard-panel),
+  :global(.public-matchday-scoreboard-panel) {
+  --edition-strip-trailing-gap: var(--edition-opening-gap);
+  --edition-strip-fill: var(--edition-strip-inner-rule);
+  background-color: transparent;
+  z-index: 1;
+}
+
 .articleStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) {
   --edition-strip-trailing-gap: var(--edition-opening-gap);
 }
@@ -73,9 +78,8 @@
 /* The strip uses the same warm paper as the opening, one shade deeper. */
 .matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) {
   --edition-strip-divider: #d3ccbf;
-  --edition-strip-tint: rgb(24 24 24 / 1%);
+  --edition-strip-tint: rgb(24 24 24 / var(--edition-strip-shade));
   --edition-strip-top: 6px;
-  --edition-strip-inner-rule: 80.8px;
   position: relative;
   isolation: isolate;
   height: calc(var(--edition-strip-height) - var(--edition-strip-trailing-gap, 0px));
@@ -92,10 +96,10 @@
   margin-inline: auto;
   pointer-events: none;
   inset-block-start: 0;
-  height: var(--edition-strip-height);
+  height: var(--edition-strip-fill, var(--edition-strip-height));
   z-index: -1;
-  background-color: inherit;
-  /* One continuous band under summaries, chronicles and TV, including both gutters. */
+  background-color: var(--edition-strip-paper);
+  /* Standalone strips retain the band under summaries, chronicles and TV. */
   background-image: linear-gradient(transparent var(--edition-strip-inner-rule), var(--edition-strip-tint) 0);
 }
 
@@ -219,8 +223,8 @@
   pointer-events: none;
 }
 
-/* Start at the strip rule and fade to the page over the full opening,
-   including the space above the headline and the supporting stories. */
+/* One gradient from the TV / summary rule to the end of the opening.
+   Start with the same 1% tint as the standalone strip. */
 .edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening]),
 .historical :global(.public-league-match-strip-scroll) + :global(.public-matchday-hierarchical-region)
   > [data-public-hierarchical-layout="interpretive"]:first-child
@@ -228,11 +232,17 @@
   --edition-opening-rule: 0;
   --edition-opening-extra: 13px;
   --edition-opening-inset: calc(18px + var(--edition-opening-extra));
-  --edition-opening-paper: linear-gradient(to bottom, var(--edition-strip-paper), #fff);
+  --edition-opening-start: calc(var(--edition-strip-inner-rule) - var(--edition-strip-height));
+  --edition-opening-paper: linear-gradient(
+    to bottom,
+    color-mix(in srgb, #181818 var(--edition-strip-shade), var(--edition-strip-paper)),
+    #fff
+  );
 }
 
 .edition :global(.public-matchday-cover):has(> [data-live-opening])::before,
 .edition :global(.composition-interpretive-opening)::after {
+  inset-block-start: var(--edition-opening-start, 0px);
   border-top: var(--edition-opening-rule, 1px solid #cbd5e2);
   background: var(--edition-opening-paper);
 }
