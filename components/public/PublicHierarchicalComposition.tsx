@@ -3,6 +3,7 @@ import { Fragment, type ReactNode } from "react";
 
 import { HEADLINE_TITLE_COLOR_BY_CLASSIFICATION } from "@/lib/editorial-classifications";
 import { leftLeadStyles } from "./publicLeftLeadStyles";
+import { clubForHeading, groupedNewsTitle, LiveNewsLabel, type LiveHeading } from "./PublicLiveNewsText";
 import { twoLeadStyles } from "./publicTwoLeadStyles";
 import {
   hierarchicalCompositionMediaSnapshot,
@@ -1061,44 +1062,11 @@ function InterpretiveMedia({
   ) : media;
 }
 
-function clubForHeading(text: string) {
-  switch (text.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-PT")) {
-    case "sporting":
-    case "sporting cp": return "sporting";
-    case "benfica":
-    case "sl benfica": return "benfica";
-    case "porto":
-    case "fc porto": return "fc_porto";
-    default: return null;
-  }
-}
-
-type LiveHeading = { club: ReturnType<typeof clubForHeading> };
-
-function LiveNewsLabel({ label, club }: LiveHeading & { label: string | null }) {
-  const parts = label?.split("|").map(part => part.trim()).filter(Boolean) ?? [];
-  // Only remove a redundant club tag, never part of a match or a score.
-  const [topic, ...context] = parts.filter(part => !club || clubForHeading(part) !== club);
-  if (!topic) return null;
-  return (
-    <span className="composition-interpretive-label">
-      {topic}
-      {context.length > 0 ? <> <span>{context.join(" | ")}</span></> : null}
-    </span>
-  );
-}
-
-// Group short expressions visually, leaving the saved headline and its text intact.
 function liveTitle(title: string, slotKey: HierarchicalCompositionSlotKey) {
-  let group: RegExp;
   if (slotKey === HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.analysis.dominant) {
-    group = /(\b\d+(?:[.,]\d+)? (?:anos?|mês|meses|dias?|horas?|minutos?|jogos?|golos?|pontos?|milhão|milhões)\b)/iu;
-  } else if (LIVE_OTHER_GAMES_SLOT_KEYS.includes(slotKey)) {
-    group = /(\b(?:Canal|Liga|Sport TV|Fórmula) \d{1,2}\b|\p{Lu}\p{L}+-\p{Lu}\p{L}+)/u;
-  } else {
-    return title;
+    return groupedNewsTitle(title, /(\b\d+(?:[.,]\d+)? (?:anos?|mês|meses|dias?|horas?|minutos?|jogos?|golos?|pontos?|milhão|milhões)\b)/iu);
   }
-  return title.split(group).map((part, i) => i % 2 ? <span key={i}>{part}</span> : part);
+  return LIVE_OTHER_GAMES_SLOT_KEYS.includes(slotKey) ? groupedNewsTitle(title) : title;
 }
 
 function InterpretiveNewsCopy({
@@ -1128,7 +1096,7 @@ function InterpretiveNewsCopy({
   return (
     <div className="composition-interpretive-copy">
       {liveHeading
-        ? <LiveNewsLabel label={slot.label_snapshot} club={liveHeading.club} />
+        ? <LiveNewsLabel className="composition-interpretive-label" label={slot.label_snapshot} club={liveHeading.club} />
         : <span className="composition-interpretive-label">{slot.label_snapshot}</span>}
       <h3 className="composition-interpretive-title" style={titleColor ? { color: titleColor } : undefined}>
         {slot.link_url_snapshot ? <a href={slot.link_url_snapshot}>{title}</a> : title}
@@ -1363,6 +1331,7 @@ export function PublicHierarchicalLiveLayouts({
         {showBeyondMatchday ? (
           <PublicBeyondMatchdayNews
             ariaLabel="Zona editorial de 5 notícias"
+            cleanGrid={!historical}
             contextLabel=""
             heading={null}
             items={beyondMatchdayItems}

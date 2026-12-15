@@ -150,6 +150,10 @@ function toHierarchicalSlots(
   });
 }
 
+function isHistoricalZone(key: string) {
+  return key.startsWith("historical:") || key.startsWith("historical-preview:");
+}
+
 function HierarchicalZoneRenderer({
   ariaLabel,
   matchdayNumber,
@@ -177,7 +181,7 @@ function HierarchicalZoneRenderer({
       <PublicHierarchicalLiveLayouts
         allowPartialSlots
         ariaLabel={ariaLabel}
-        historical={zoneKey.startsWith("historical:") || zoneKey.startsWith("historical-preview:")}
+        historical={isHistoricalZone(zoneKey)}
         beyondMatchdayItems={[]}
         matchdayNumber={matchdayNumber}
         slots={toHierarchicalSlots(slots)}
@@ -209,6 +213,7 @@ function SecondaryNewsZoneRenderer({
       {hasItems ? (
         <PublicBeyondMatchdayNews
           ariaLabel={ariaLabel}
+          cleanGrid={!isHistoricalZone(zoneKey)}
           contextLabel=""
           heading={publicTitle || null}
           ownsSectionBoundary={false}

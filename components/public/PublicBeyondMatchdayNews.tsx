@@ -1,4 +1,6 @@
 import PublicBeyondMatchdayImage from "./PublicBeyondMatchdayImage";
+import { groupedNewsTitle, LiveNewsLabel } from "./PublicLiveNewsText";
+import { cleanGridStyles } from "./publicCleanGridStyles";
 import { editorialImageFramingProps } from "@/lib/editorial-image-framing";
 
 export type PublicBeyondMatchdayNewsItem = {
@@ -17,6 +19,7 @@ type PublicBeyondMatchdayNewsProps = {
   heading?: string | null;
   ariaLabel?: string;
   ownsSectionBoundary?: boolean;
+  cleanGrid?: boolean;
 };
 
 const styles = `
@@ -274,11 +277,13 @@ const styles = `
   }
 `;
 
-function StoryMedia({ item }: { item: PublicBeyondMatchdayNewsItem }) {
+function StoryMedia({ item, alignTop = false }: { item: PublicBeyondMatchdayNewsItem; alignTop?: boolean }) {
+  const framing = editorialImageFramingProps("wide");
   return (
     <a className="public-beyond-matchday-media" href={item.linkUrl} aria-label={item.title}>
       <PublicBeyondMatchdayImage imageSize="half"
-        {...editorialImageFramingProps("wide")}
+        {...framing}
+        style={alignTop ? { objectPosition: "center top" } : framing.style}
         src={item.imageUrl?.trim() || ""}
         alt=""
         loading="lazy"
@@ -291,17 +296,24 @@ function StoryCopy({
   item,
   lead = false,
   showSubtitle = false,
+  cleanGrid = false,
 }: {
   item: PublicBeyondMatchdayNewsItem;
   lead?: boolean;
   showSubtitle?: boolean;
+  cleanGrid?: boolean;
 }) {
+  const title = (
+    <a className="public-beyond-matchday-title" href={item.linkUrl}>
+      {cleanGrid ? groupedNewsTitle(item.title) : item.title}
+    </a>
+  );
   return (
     <div className="public-beyond-matchday-copy">
-      {item.label ? <span className="public-beyond-matchday-label">{item.label}</span> : null}
-      <a className="public-beyond-matchday-title" href={item.linkUrl}>
-        {item.title}
-      </a>
+      {cleanGrid ? (
+        <LiveNewsLabel className="public-beyond-matchday-label" label={item.label ?? null} club={null} />
+      ) : item.label ? <span className="public-beyond-matchday-label">{item.label}</span> : null}
+      {cleanGrid ? <h3>{title}</h3> : title}
       {(lead || showSubtitle) && item.subtitle ? (
         <p className="public-beyond-matchday-subtitle">{item.subtitle}</p>
       ) : null}
@@ -315,6 +327,7 @@ export default function PublicBeyondMatchdayNews({
   heading = "PARA LÁ DA JORNADA",
   ariaLabel = "Para lá da jornada",
   ownsSectionBoundary = true,
+  cleanGrid = false,
 }: PublicBeyondMatchdayNewsProps) {
   const visibleSlots = items
     .slice(0, 5)
@@ -337,10 +350,12 @@ export default function PublicBeyondMatchdayNews({
     <section
       className="public-beyond-matchday"
       aria-label={ariaLabel}
+      data-clean-grid={cleanGrid || undefined}
       data-owns-section-boundary={ownsSectionBoundary}
       data-public-editorial-flow={!ownsSectionBoundary && showHeader ? "single" : undefined}
     >
       <style>{styles}</style>
+      {cleanGrid ? <style>{cleanGridStyles}</style> : null}
       {showHeader ? (
         <header className="public-beyond-matchday-header" data-public-editorial-heading>
           {visibleHeading ? <h2>{visibleHeading}</h2> : null}
@@ -355,8 +370,8 @@ export default function PublicBeyondMatchdayNews({
       >
         {lead ? (
           <article className="public-beyond-matchday-lead" data-public-slot-position="1">
-            <StoryMedia item={lead} />
-            <StoryCopy item={lead} lead />
+            <StoryMedia item={lead} alignTop={cleanGrid} />
+            <StoryCopy item={lead} lead cleanGrid={cleanGrid} />
           </article>
         ) : null}
 
@@ -382,7 +397,7 @@ export default function PublicBeyondMatchdayNews({
                   key={item.id}
                 >
                   <StoryMedia item={item} />
-                  <StoryCopy item={item} showSubtitle />
+                  {cleanGrid ? <StoryCopy item={item} cleanGrid /> : <StoryCopy item={item} showSubtitle />}
                 </article>
               );
             })}

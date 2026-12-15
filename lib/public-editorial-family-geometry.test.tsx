@@ -231,8 +231,67 @@ test("Dois destaques deixa a histórica, a pré-visualização e os outros model
   }
 });
 
+test("Grelha limpa na viva mantém as cinco fotografias e apenas a entrada do destaque", () => {
+  for (const [number, heading, showTitle] of [[1, "Atualidade", true], [15, "Benfica", false], [34, "", true]] as const) {
+    const original = zone("zona-" + number, "five_news_secondary", 5, heading);
+    const slots = original.slots.map((slot, i) => ({ ...slot, item: { ...slot.item!,
+      label: i === 0 ? "FPF | Canal 11" : "JORNADA",
+      title: i === 0 ? "A direção do Canal 11 responde" : "Notícia " + (i + 1),
+    } }));
+    const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent zone={{ ...original, slots }}
+      showTitle={showTitle} matchdayNumber={number} />));
+    const grid = $("[data-clean-grid] .public-beyond-matchday-grid");
+    assert.equal(grid.length, 1);
+    assert.equal($("h2").length, heading && showTitle ? 1 : 0);
+    assert.deepEqual(grid.find("article").map((_, el) => $(el).attr("data-public-slot-position")).get(),
+      ["1", "2", "3", "4", "5"]);
+    assert.deepEqual(grid.find("h3").map((_, el) => $(el).text()).get(), slots.map(s => s.item.title));
+    assert.deepEqual(grid.find("h3 a").map((_, el) => $(el).attr("href")).get(), slots.map(s => s.item.linkUrl));
+    assert.deepEqual(grid.find("img[loading=lazy]").map((_, el) => $(el).attr("src")).get(), slots.map(s => s.item.imageUrl));
+    assert.equal(grid.find(".public-beyond-matchday-label span").text(), "Canal 11");
+    assert.equal(grid.find("h3 span").text(), "Canal 11");
+    assert.equal(grid.find(".public-beyond-matchday-lead img").attr("style"), "object-position:center top");
+    assert.equal(grid.find(".public-beyond-matchday-secondary-card img").first().attr("style"), "object-position:center 38%");
+    assert.equal(grid.find(".public-beyond-matchday-subtitle").text(), "Pós-título 1");
+    assert.equal(grid.find(".public-beyond-matchday-secondary-grid h3").length, 4);
+    assert.equal(grid.find(".public-beyond-matchday-secondary-grid p").length, 0);
+  }
+  const css = familyCSS("five_news_secondary", 5);
+  assert.match(rule(css, "[data-clean-grid] .public-beyond-matchday-secondary-grid"), /repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(rule(css, "[data-clean-grid] .public-beyond-matchday-subtitle"), /overflow: visible/);
+  assert.match(css, /@container clean-grid \(max-width: 820px\)[\s\S]*?grid-template-columns: minmax\(0, 1fr\)/);
+});
+
+test("a grelha respeita posições por preencher e o percurso direto da viva", () => {
+  const original = zone("flex", "five_news_secondary", 5);
+  const slots = original.slots.map(slot => [1, 3].includes(slot.position) ? { ...slot, item: null } : slot);
+  const partial = load(renderToStaticMarkup(<PublicFlexibleZoneContent zone={{ ...original, slots }} matchdayNumber={2} />));
+  assert.equal(partial("[data-clean-grid] article").length, 3);
+  assert.equal(partial(".public-beyond-matchday-lead, .public-beyond-matchday-subtitle").length, 0);
+  assert.equal(partial("[data-public-slot-position='3']").hasClass("public-beyond-matchday-slot-empty"), true);
+  assert.equal(partial("[data-public-slot-position='5'] h3").text(), "Notícia 5");
+
+  const items = original.slots.map(slot => ({ ...slot.item!, label: null }));
+  const direct = load(renderToStaticMarkup(<PublicHierarchicalLiveLayouts slots={[]} beyondMatchdayItems={items} />));
+  assert.equal(direct("[data-clean-grid] h3").length, 5);
+  assert.equal(direct(".public-beyond-matchday-subtitle").text(), "Pós-título 1");
+  assert.equal(direct(".public-beyond-matchday-label").length, 0);
+});
+
+test("Grelha limpa exclui a histórica, a sua pré-visualização e as cinco equilibradas", () => {
+  for (const key of ["historical:zone", "historical-preview:zone"]) {
+    const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent
+      zone={zone(key, "five_news_secondary", 5)} matchdayNumber={14} />));
+    assert.equal($("[data-clean-grid]").length, 0);
+    assert.equal($(".public-beyond-matchday-subtitle").length, 5);
+    assert.equal($(".public-beyond-matchday-lead img").attr("style"), "object-position:center 38%");
+    assert.doesNotMatch($("style").text(), /clean-grid/);
+  }
+  assert.doesNotMatch(familyCSS("five_news_balanced", 5), /clean-grid/);
+});
+
 test("these family renderers remain independent of browser geometry and mount effects", () => {
-  for (const file of ["PublicEditorialColumnRunLayout", "PublicSixNewsTiered", "PublicHierarchicalComposition"]) {
+  for (const file of ["PublicEditorialColumnRunLayout", "PublicSixNewsTiered", "PublicHierarchicalComposition", "PublicBeyondMatchdayNews"]) {
     const source = readFileSync(`components/public/${file}.tsx`, "utf8");
     assert.doesNotMatch(source, /ResizeObserver|getBoundingClientRect|useLayoutEffect|useEffect|style\.setProperty|window\./);
   }
