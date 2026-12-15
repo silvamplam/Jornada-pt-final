@@ -5,6 +5,7 @@ import { excludeSelectedEditorialItemsFromLatest } from "@/lib/public-four-news-
 import { editorialImageFramingProps } from "@/lib/editorial-image-framing";
 import PublicContextPostTitle from "./PublicContextPostTitle";
 import PublicLatestNewsBlock from "./PublicLatestNewsBlock";
+import PublicOpeningTitle from "./PublicOpeningTitle";
 import RoundupVideoSwitcher, { type RoundupVideoItem } from "./RoundupVideoSwitcher";
 import YouTubeEmbedWithFallback from "./YouTubeEmbedWithFallback";
 
@@ -871,7 +872,7 @@ export function PublicSideBlock({
   );
 }
 
-export function PublicHeadlineBlock({ data }: { data: PublicHeadlineData }) {
+export function PublicHeadlineBlock({ data, alignPhotoTitle = false }: { data: PublicHeadlineData; alignPhotoTitle?: boolean }) {
   const title = data.title || data.fallbackTitle;
   const subtitle = data.subtitle || data.fallbackSubtitle;
   const linkUrl = data.linkUrl?.trim();
@@ -898,7 +899,11 @@ export function PublicHeadlineBlock({ data }: { data: PublicHeadlineData }) {
 
   const copy = (
     <div className="public-cover-headline-copy">
-      <TitleTag style={data.titleColor ? { color: data.titleColor } : undefined}>{title}</TitleTag>
+      {alignPhotoTitle && data.imageUrl && !inlineMedia ? (
+        <PublicOpeningTitle tag={TitleTag} color={data.titleColor} title={title} />
+      ) : (
+        <TitleTag style={data.titleColor ? { color: data.titleColor } : undefined}>{title}</TitleTag>
+      )}
       {data.author ? <small className="public-headline-author">{data.author}</small> : null}
       <p>{subtitle}</p>
     </div>
@@ -1175,7 +1180,9 @@ export function PublicEditorialLayout({
           >
             {hasMainColumn ? (
               <div className="public-matchday-main-column">
-                {showHeadline ? <PublicHeadlineBlock data={headline} /> : null}
+                {showHeadline ? (
+                  <PublicHeadlineBlock data={headline} alignPhotoTitle={scope === "matchday" && topColumnCount === 3} />
+                ) : null}
                 <PublicHighlightsSection data={belowHeadline} imageTitleOnly={scope === "matchday"} />
               </div>
             ) : null}

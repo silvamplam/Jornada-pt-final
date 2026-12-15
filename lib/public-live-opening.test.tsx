@@ -61,3 +61,30 @@ test("a apresentação compacta mantém a ocupação editorial sem criar peças 
     assert.equal($(".public-cover-story span, .public-cover-story small, .public-cover-story p").length, 0);
   }
 });
+
+test("a régua de 12 px da Viva preserva a manchete completa, a cor e a reserva da foto", () => {
+  const title = "Jardim vê o Sporting a dez pontos e lembra como foi campeão no Brasil";
+  const $ = load(renderToStaticMarkup(<PublicEditorialLayout
+    scope="matchday"
+    headline={{
+      title, titleTag: "h1", titleColor: "#146b3a", author: "Redação Jornada",
+      subtitle: "Entrada", imageUrl: "/jardim.jpg", linkUrl: "/jardim", fallbackTitle: "", fallbackSubtitle: "",
+    }}
+    sideBlock={{ isPublished: true, title: "Lateral" }}
+    belowHeadline={{ highlightHeading: "", highlights, roundupItems: [], showRoundupVideo: false, complementary: { isPublished: false } }}
+    latestNews={[{ id: "ultima", title: "Última" }]}
+  />));
+  const headline = $('[data-live-opening="true"][data-top-columns="3"] a.public-cover-headline');
+  const copy = headline.children(".public-cover-headline-copy");
+  assert.equal(headline.attr("href"), "/jardim");
+  assert.equal(headline.find(".public-editorial-main-image > img").attr("src"), "/jardim.jpg");
+  assert.equal(copy.children("h1").text(), title);
+  assert.equal(copy.children("h1").attr("style"), "color:#146b3a");
+  assert.deepEqual(copy.children().map((_, el) => $(el).text()).get(), [title, "Redação Jornada", "Entrada"]);
+  const desktop = $("style").text().split("@media (min-width: 1051px)").slice(1).join("");
+  const rule = desktop.split("}").find(block => block.includes("--opening-title-top:"));
+  assert.ok(rule?.includes("[data-live-edition]"));
+  assert.ok(rule?.includes("--opening-title-top: calc(12px / 1.25)"));
+  assert.ok(rule?.includes("padding-block: var(--opening-line)"));
+  assert.doesNotMatch(render("home")("style").text(), /--opening-title-top/);
+});
