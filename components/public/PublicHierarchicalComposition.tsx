@@ -3,6 +3,7 @@ import { Fragment, type ReactNode } from "react";
 
 import { HEADLINE_TITLE_COLOR_BY_CLASSIFICATION } from "@/lib/editorial-classifications";
 import { leftLeadStyles } from "./publicLeftLeadStyles";
+import { twoLeadStyles } from "./publicTwoLeadStyles";
 import {
   hierarchicalCompositionMediaSnapshot,
   isPublishableHierarchicalCompositionEditorial,
@@ -1072,9 +1073,9 @@ function clubForHeading(text: string) {
   }
 }
 
-type LeftLead = { club: ReturnType<typeof clubForHeading> };
+type LiveHeading = { club: ReturnType<typeof clubForHeading> };
 
-function LeftLeadLabel({ label, club }: LeftLead & { label: string | null }) {
+function LiveNewsLabel({ label, club }: LiveHeading & { label: string | null }) {
   const parts = label?.split("|").map(part => part.trim()).filter(Boolean) ?? [];
   // Only remove a redundant club tag, never part of a match or a score.
   const [topic, ...context] = parts.filter(part => !club || clubForHeading(part) !== club);
@@ -1087,10 +1088,17 @@ function LeftLeadLabel({ label, club }: LeftLead & { label: string | null }) {
   );
 }
 
-// Keep short quantities together without changing the saved headline or its text.
-function leftLeadTitle(title: string) {
-  const quantity = /(\b\d+(?:[.,]\d+)? (?:anos?|mês|meses|dias?|horas?|minutos?|jogos?|golos?|pontos?|milhão|milhões)\b)/iu;
-  return title.split(quantity).map((part, i) => i % 2 ? <span key={i}>{part}</span> : part);
+// Group short expressions visually, leaving the saved headline and its text intact.
+function liveTitle(title: string, slotKey: HierarchicalCompositionSlotKey) {
+  let group: RegExp;
+  if (slotKey === HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.analysis.dominant) {
+    group = /(\b\d+(?:[.,]\d+)? (?:anos?|mês|meses|dias?|horas?|minutos?|jogos?|golos?|pontos?|milhão|milhões)\b)/iu;
+  } else if (LIVE_OTHER_GAMES_SLOT_KEYS.includes(slotKey)) {
+    group = /(\b(?:Canal|Liga|Sport TV|Fórmula) \d{1,2}\b|\p{Lu}\p{L}+-\p{Lu}\p{L}+)/u;
+  } else {
+    return title;
+  }
+  return title.split(group).map((part, i) => i % 2 ? <span key={i}>{part}</span> : part);
 }
 
 function InterpretiveNewsCopy({
@@ -1099,28 +1107,28 @@ function InterpretiveNewsCopy({
   showEmptySlots,
   showSubtitle = true,
   titleColor = null,
-  leftLead,
+  liveHeading,
 }: {
   slot: HierarchicalCompositionSlot | null;
   slotKey: HierarchicalCompositionSlotKey;
   showEmptySlots: boolean;
   showSubtitle?: boolean;
   titleColor?: string | null;
-  leftLead?: LeftLead;
+  liveHeading?: LiveHeading;
 }) {
   if (!slot) {
     return showEmptySlots ? <div className="composition-interpretive-slot-empty">Lugar ainda vazio · {slotKey}</div> : null;
   }
 
   const isOpeningChronicle = HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.chronicles.some((key) => key === slotKey);
-  const title = leftLead && slotKey === HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.analysis.dominant && slot.title_snapshot
-    ? leftLeadTitle(slot.title_snapshot)
+  const title = liveHeading && slot.title_snapshot
+    ? liveTitle(slot.title_snapshot, slotKey)
     : slot.title_snapshot;
 
   return (
     <div className="composition-interpretive-copy">
-      {leftLead
-        ? <LeftLeadLabel label={slot.label_snapshot} club={leftLead.club} />
+      {liveHeading
+        ? <LiveNewsLabel label={slot.label_snapshot} club={liveHeading.club} />
         : <span className="composition-interpretive-label">{slot.label_snapshot}</span>}
       <h3 className="composition-interpretive-title" style={titleColor ? { color: titleColor } : undefined}>
         {slot.link_url_snapshot ? <a href={slot.link_url_snapshot}>{title}</a> : title}
@@ -1182,7 +1190,7 @@ function InterpretiveAnalysisSection({
   slotsByKey: InterpretiveSlotsByKey;
   showEmptySlots: boolean;
   heading?: string | null;
-  leftLead?: LeftLead;
+  leftLead?: LiveHeading;
   wrapSection?: PublicHierarchicalCompositionProps["wrapLegacySection"];
 }) {
   const analysisMainKey = HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.analysis.dominant;
@@ -1202,7 +1210,7 @@ function InterpretiveAnalysisSection({
           slotKey={slotKey}
           showSubtitle={main || !leftLead}
           titleColor={main ? accent : null}
-          leftLead={leftLead}
+          liveHeading={leftLead}
         />
       </>
     );
@@ -1247,17 +1255,34 @@ function InterpretiveOtherGamesSection({
   slotsByKey,
   showEmptySlots,
   heading = "Outros jogos da jornada",
+  twoLeads = false,
   wrapSection,
 }: {
   slotsByKey: InterpretiveSlotsByKey;
   showEmptySlots: boolean;
   heading?: string | null;
+  twoLeads?: boolean;
   wrapSection?: PublicHierarchicalCompositionProps["wrapLegacySection"];
 }) {
-  const otherFeaturedKey = HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.otherGames.primary;
-  const otherFeaturedSlot = slotsByKey.get(otherFeaturedKey) ?? null;
-  const otherSecondKey = HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.otherGames.second;
-  const otherSecondSlot = slotsByKey.get(otherSecondKey) ?? null;
+  const { primary, second, compact } = HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.otherGames;
+  const layout = twoLeads ? "composition-two-leads" : "composition-interpretive-other";
+  const liveHeading = twoLeads ? { club: null } : undefined;
+
+  function story(slotKey: HierarchicalCompositionSlotKey) {
+    const slot = slotsByKey.get(slotKey) ?? null;
+    const featured = slotKey === primary || slotKey === second;
+    return (
+      <>
+        <InterpretiveMedia showEmptySlots={showEmptySlots} slot={slot} slotKey={slotKey}
+          liveCardSize={twoLeads ? (slotKey === primary ? "half" : "card") : undefined} />
+        <InterpretiveNewsCopy showEmptySlots={showEmptySlots} slot={slot} slotKey={slotKey}
+          showSubtitle={featured} liveHeading={liveHeading} />
+        {!twoLeads && !featured && slot?.subtitle_snapshot ? (
+          <p className="composition-interpretive-subtitle">{slot.subtitle_snapshot}</p>
+        ) : null}
+      </>
+    );
+  }
 
   const section = (
     <section
@@ -1268,32 +1293,23 @@ function InterpretiveOtherGamesSection({
       aria-labelledby={heading ? "public-interpretive-other-games-title" : undefined}
     >
       {heading ? <h2 className="composition-interpretive-section-heading" data-public-editorial-heading={wrapSection ? true : undefined} id="public-interpretive-other-games-title">{heading}</h2> : null}
-      <div className="composition-interpretive-other-games-layout">
-        <div className="composition-interpretive-other-left">
-          <article className="composition-interpretive-other-featured" data-editorial-weight="featured-primary" data-slot={otherFeaturedKey}>
-            <InterpretiveMedia showEmptySlots={showEmptySlots} slot={otherFeaturedSlot} slotKey={otherFeaturedKey} />
-            <InterpretiveNewsCopy showEmptySlots={showEmptySlots} slot={otherFeaturedSlot} slotKey={otherFeaturedKey} />
+      <div className={twoLeads ? "composition-two-leads-grid" : "composition-interpretive-other-games-layout"}>
+        <div className={`${layout}-left`}>
+          <article className={`${layout}-featured`} data-editorial-weight="featured-primary" data-slot={primary}>
+            {story(primary)}
           </article>
 
-          <article className="composition-interpretive-other-second-featured" data-editorial-weight="featured-secondary" data-orientation="media-copy" data-slot={otherSecondKey}>
-            <InterpretiveMedia showEmptySlots={showEmptySlots} slot={otherSecondSlot} slotKey={otherSecondKey} />
-            <InterpretiveNewsCopy showEmptySlots={showEmptySlots} slot={otherSecondSlot} slotKey={otherSecondKey} />
+          <article className={`${layout}-second-featured`} data-editorial-weight="featured-secondary" data-orientation="media-copy" data-slot={second}>
+            {story(second)}
           </article>
         </div>
 
-        <div className="composition-interpretive-other-compact-column">
-          {HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.otherGames.compact.map((slotKey) => {
-            const slot = slotsByKey.get(slotKey) ?? null;
-            return (
-              <article className="composition-interpretive-other-compact" data-editorial-weight="compact" data-orientation="media-copy" data-slot={slotKey} key={slotKey}>
-                <InterpretiveMedia showEmptySlots={showEmptySlots} slot={slot} slotKey={slotKey} />
-                <InterpretiveNewsCopy showEmptySlots={showEmptySlots} showSubtitle={false} slot={slot} slotKey={slotKey} />
-                {slot?.subtitle_snapshot ? (
-                  <p className="composition-interpretive-subtitle">{slot.subtitle_snapshot}</p>
-                ) : null}
-              </article>
-            );
-          })}
+        <div className={`${layout}-compact-column`}>
+          {compact.map((slotKey) => (
+            <article className={`${layout}-compact`} data-editorial-weight="compact" data-orientation="media-copy" data-slot={slotKey} key={slotKey}>
+              {story(slotKey)}
+            </article>
+          ))}
         </div>
       </div>
     </section>
@@ -1321,7 +1337,8 @@ export function PublicHierarchicalLiveLayouts({
   const showBeyondMatchday = beyondMatchdayItems.length === 5;
 
   if (!showAnalysis && !showOtherGames && !showBeyondMatchday) return null;
-  const leftLead: LeftLead | undefined = showAnalysis && !historical
+  const twoLeads = showOtherGames && !historical;
+  const leftLead: LiveHeading | undefined = showAnalysis && !historical
     ? { club: clubForHeading(ariaLabel) }
     : undefined;
 
@@ -1331,15 +1348,18 @@ export function PublicHierarchicalLiveLayouts({
       aria-label={ariaLabel}
       data-public-hierarchical-layout="live-selected"
       data-left-lead={leftLead ? true : undefined}
+      data-two-leads={twoLeads || undefined}
     >
       <style>{hierarchicalCompositionStyles}</style>
       {leftLead ? <style>{leftLeadStyles}</style> : null}
+      {twoLeads ? <style>{twoLeadStyles}</style> : null}
       <div className="composition-interpretive-preview">
         {showAnalysis ? (
           <InterpretiveAnalysisSection heading={null} leftLead={leftLead}
             showEmptySlots={false} slotsByKey={slotsByKey} />
         ) : null}
-        {showOtherGames ? <InterpretiveOtherGamesSection heading={null} showEmptySlots={false} slotsByKey={slotsByKey} /> : null}
+        {showOtherGames ? <InterpretiveOtherGamesSection heading={null} twoLeads={twoLeads}
+          showEmptySlots={false} slotsByKey={slotsByKey} /> : null}
         {showBeyondMatchday ? (
           <PublicBeyondMatchdayNews
             ariaLabel="Zona editorial de 5 notícias"

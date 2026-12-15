@@ -6,6 +6,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "cheerio";
 import { createPublicFlexibleZone, PublicFlexibleZoneContent } from "@/components/public/PublicFlexibleZoneRenderers";
+import { PublicHierarchicalLiveLayouts } from "@/components/public/PublicHierarchicalComposition";
 import { HEADLINE_TITLE_COLOR_BY_CLASSIFICATION } from "./editorial-classifications";
 import type { EditorialVisualFamily } from "./editorial-visual-families";
 
@@ -169,6 +170,65 @@ test("um lugar vazio não promove outra notícia e o modelo 1+2+3 continua autó
     matchdayNumber={7} />));
   assert.equal(tiered("[data-left-lead]").length, 0);
   assert.equal(tiered(".public-six-news-tiered-subtitle").length, 6);
+});
+
+test("cinco equilibradas na viva usam sempre dois destaques e três complementares", () => {
+  for (const [number, heading, showTitle] of [[1, "Atualidade", true], [15, "", true], [34, "Braga", false]] as const) {
+    const original = zone("zona-" + number, "five_news_balanced", 5, heading);
+    const slots = original.slots.map((slot, i) => ({ ...slot, item: { ...slot.item!,
+      label: i === 0 ? "FPF | Canal 11" : "JORNADA",
+      title: i === 0 ? "A direção do Canal 11 responde" : "A notícia " + (i + 1),
+    } }));
+    const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent zone={{ ...original, slots }}
+      showTitle={showTitle} matchdayNumber={number} />));
+    const grid = $("[data-two-leads] .composition-two-leads-grid");
+    assert.equal(grid.length, 1);
+    assert.equal($("h2").length, heading && showTitle ? 1 : 0);
+    assert.deepEqual(grid.find("article").map((_, el) => $(el).attr("data-slot")).get(), slots.map(s => s.key));
+    assert.deepEqual(grid.find("h3").map((_, el) => $(el).text()).get(), slots.map(s => s.item.title));
+    assert.deepEqual(grid.find("h3 a").map((_, el) => $(el).attr("href")).get(), slots.map(s => s.item.linkUrl));
+    assert.deepEqual(grid.find("img[loading=lazy]").map((_, el) => $(el).attr("src")).get(), slots.map(s => s.item.imageUrl));
+    assert.equal(grid.find(".composition-interpretive-label span").text(), "Canal 11");
+    assert.equal(grid.find("h3 span").text(), "Canal 11");
+    assert.deepEqual(grid.find(".composition-interpretive-subtitle").map((_, el) => $(el).text()).get(),
+      ["Pós-título 1", "Pós-título 2"]);
+    assert.equal(grid.find(".composition-two-leads-compact-column h3").length, 3);
+    assert.equal(grid.find(".composition-two-leads-compact-column p").length, 0);
+  }
+  const css = familyCSS("five_news_balanced", 5);
+  assert.match(css, /^\s*\.composition-two-leads-left\s*\{[^}]*grid-column: span 7;/m);
+  assert.match(css, /^\s*\.composition-two-leads-compact-column\s*\{[^}]*grid-column: span 5;/m);
+  assert.match(rule(css, ".composition-two-leads-left .composition-interpretive-subtitle"), /overflow: visible/);
+  assert.match(css, /@container two-leads \(max-width: 548px\)[\s\S]*?\.composition-two-leads-second-featured \.composition-interpretive-subtitle \{ display: none/);
+});
+
+test("o percurso direto da viva usa os mesmos dois destaques e preserva as posições incompletas", () => {
+  const slots = (["secondary_3", "secondary_4", "closing_1", "closing_2", "closing_3"] as const).map(slot_key => ({
+    id: slot_key, composition_id: "", slot_key, bank_item_id: null, source_identity: slot_key,
+    title_snapshot: "Título " + slot_key, label_snapshot: null, subtitle_snapshot: "Entrada " + slot_key,
+    image_url_snapshot: "/imagem.jpg", link_url_snapshot: "/noticias/" + slot_key,
+  }));
+  const full = load(renderToStaticMarkup(<PublicHierarchicalLiveLayouts slots={slots} />));
+  assert.equal(full("[data-two-leads] .composition-interpretive-subtitle").length, 2);
+  assert.equal(full(".composition-interpretive-label").length, 0);
+  const partial = load(renderToStaticMarkup(<PublicHierarchicalLiveLayouts allowPartialSlots slots={slots.slice(1)} />));
+  assert.equal(partial("[data-slot=secondary_3]").is(":empty"), true);
+  assert.equal(partial(".composition-interpretive-subtitle").text(), "Entrada secondary_4");
+  assert.equal(partial(".composition-two-leads-compact h3").length, 3);
+});
+
+test("Dois destaques deixa a histórica, a pré-visualização e os outros modelos intactos", () => {
+  for (const key of ["historical:zone", "historical-preview:zone"]) {
+    const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent
+      zone={zone(key, "five_news_balanced", 5)} matchdayNumber={14} />));
+    assert.equal($("[data-two-leads]").length, 0);
+    assert.equal($(".composition-interpretive-other-games-layout .composition-interpretive-subtitle").length, 5);
+    assert.equal($(".composition-interpretive-other-compact > p").length, 3);
+    assert.doesNotMatch($("style").text(), /composition-two-leads/);
+  }
+  for (const family of ["five_news_secondary", "five_news_column", "six_news"] as const) {
+    assert.doesNotMatch(familyCSS(family, family === "six_news" ? 6 : 5), /composition-two-leads/);
+  }
 });
 
 test("these family renderers remain independent of browser geometry and mount effects", () => {
