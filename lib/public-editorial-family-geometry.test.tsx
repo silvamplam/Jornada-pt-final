@@ -91,31 +91,24 @@ test("tiered lead shares the lower row's columns and retains the previous height
   assert.match(css, /@media \(max-width: 680px\)[\s\S]*?data-editorial-tier="lead"[^}]*grid-template-columns: minmax\(0, 1fr\); gap: 18px/);
 });
 
-test("six_news mantém a geometria e as entradas da histórica publicada e da pré-visualização", () => {
-  for (const key of ["historical:zone", "historical-preview:zone"]) {
+const historicalKeys = ["historical:zone", "historical-preview:zone"];
+
+test("Reações e arbitragem usa o destaque à esquerda e mantém os resultados sem atribuir um clube à zona", () => {
+  for (const key of historicalKeys) {
+    const original = zone(key, "six_news", 6, "Reações e arbitragem");
+    const slots = original.slots.map((slot, i) => ({
+      ...slot, item: { ...slot.item!, label: i ? "ARBITRAGEM | Porto 3-2 Estrela da Amadora" : "REAÇÕES | Benfica 3-2 Braga" },
+    }));
     const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent
-      zone={zone(key, "six_news", 6, "Sporting")} matchdayNumber={14} />));
-    assert.equal($(".composition-interpretive-analysis-grid").length, 1);
-    assert.equal($(".composition-interpretive-subtitle").length, 6);
-    assert.equal($("[data-left-lead], h3[style]").length, 0);
+      zone={{ ...original, slots }} matchdayNumber={14} />));
+    const grid = $("[data-left-lead] .composition-left-lead-grid");
+    assert.equal(grid.find(".composition-left-lead-main .composition-interpretive-label span").text(), "Benfica 3-2 Braga");
+    assert.equal(grid.find(".composition-interpretive-subtitle").text(), "Pós-título 1");
+    assert.equal(grid.find("h3[style]").length, 0);
+    assert.deepEqual(grid.find("article").map((_, el) => $(el).attr("data-slot")).get(), slots.map(slot => slot.key));
+    assert.deepEqual(grid.find("h3 a").map((_, el) => $(el).attr("href")).get(), slots.map(slot => slot.item.linkUrl));
+    assert.deepEqual(grid.find("img").map((_, el) => $(el).attr("src")).get(), slots.map(slot => slot.item.imageUrl));
   }
-  const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent
-    zone={zone("historical:zone", "six_news", 6)} matchdayNumber={14} />));
-  const css = $("style").map((_, element) => $(element).text()).get().join("\n");
-  const prefix = ".composition-interpretive-analysis-";
-  assert.match(rule(css, prefix + "grid"), /grid-template-columns: repeat\(12, minmax\(0, 1fr\)\);[\s\S]*gap: 28px/);
-  for (const [name, span] of [["main", 4], ["center", 5], ["side", 3]] as const) {
-    assert.match(rule(css, prefix + name), new RegExp(`grid-column: span ${span}`));
-  }
-  assert.match(rule(css, prefix + "main"), /gap: 9px/);
-  assert.match(rule(css, prefix + "main .composition-interpretive-media"), /aspect-ratio: 2 \/ 1/);
-  for (const name of ["center", "side"]) assert.match(rule(css, prefix + name), /gap: 18px/);
-  for (const name of ["medium", "side-item"]) {
-    assert.match(rule(css, prefix + name), /padding-bottom: 18px;\s*border-bottom: 1px solid/);
-    assert.match(rule(css, prefix + name + ":last-child"), /padding-bottom: 0;\s*border-bottom: 0/);
-  }
-  assert.match(rule(css, prefix + "medium .composition-interpretive-media"), /aspect-ratio: 4 \/ 3/);
-  assert.match(rule(css, prefix + "side-item .composition-interpretive-media"), /aspect-ratio: 2.45 \/ 1/);
 });
 
 test("six_news na viva mantém as seis posições e só a entrada principal, independentemente da jornada", () => {
@@ -168,20 +161,40 @@ test("só a notícia dominante recebe a cor da zona do clube, mesmo com cabeçal
   }
 });
 
-test("a cor não passa para um lugar secundário, uma grelha sem dominante ou uma zona histórica", () => {
+test("a histórica e a sua pré-visualização usam a mesma cor e a mesma hierarquia da viva nos cinco modelos", () => {
   for (const family of leadFamilies) {
-    const section = zone("zona", family, editorialVisualFamilyCapacity(family), "Benfica");
-    const slots = section.slots.map(slot => slot.position === 1 ? { ...slot, item: null } : slot);
-    for (const sample of [{ ...section, slots }, { ...section, key: "historical:zone" },
-      { ...section, key: "historical-preview:zone" }]) {
-      const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent zone={sample} matchdayNumber={14} />));
-      assert.equal($("article [style*='color:']").length, 0, family + " " + sample.key);
+    for (const title of ["Sporting CP", "Benfica", "FC Porto", "Reações e arbitragem", ""]) {
+      const section = zone("zona", family, editorialVisualFamilyCapacity(family), title);
+      for (const showTitle of [true, false]) {
+        const render = (key: string) => {
+          const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent
+            zone={{ ...section, key }} matchdayNumber={14} showTitle={showTitle} />));
+          return $("article").map((_, el) => ({
+            title: $(el).find("h3").text(), color: $(el).find("h3").attr("style"),
+            entry: $(el).find("p").text(), link: $(el).find("h3 a").attr("href"),
+          })).get();
+        };
+        const live = render("zona");
+        assert.equal(live.length, section.slots.length);
+        for (const key of historicalKeys) assert.deepEqual(render(key), live, family + " " + key + " " + title);
+      }
     }
   }
-  const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent
-    zone={zone("zona", "four_news", 4, "Sporting")} matchdayNumber={8} />));
-  assert.equal($(".public-four-news-title").length, 4);
-  assert.equal($(".public-four-news-title[style]").length, 0);
+});
+
+test("um lugar de destaque vazio e uma grelha sem dominante não atribuem a cor a uma secundária", () => {
+  for (const key of ["zona", ...historicalKeys]) {
+    for (const family of leadFamilies) {
+      const section = zone(key, family, editorialVisualFamilyCapacity(family), "Benfica");
+      const slots = section.slots.map(slot => slot.position === 1 ? { ...slot, item: null } : slot);
+      const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent zone={{ ...section, slots }} matchdayNumber={14} />));
+      assert.equal($("article [style*='color:']").length, 0, family + " " + key);
+    }
+    const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent
+      zone={zone(key, "four_news", 4, "Sporting")} matchdayNumber={8} />));
+    assert.equal($(".public-four-news-title").length, 4);
+    assert.equal($(".public-four-news-title[style]").length, 0);
+  }
 });
 
 test("cada coluna usa o seu clube e mantém a cor editorial do cabeçalho", () => {
@@ -255,14 +268,16 @@ test("o percurso direto da viva usa os mesmos dois destaques e preserva as posi�
   assert.equal(partial(".composition-two-leads-compact h3").length, 3);
 });
 
-test("Dois destaques deixa a histórica, a pré-visualização e os outros modelos intactos", () => {
-  for (const key of ["historical:zone", "historical-preview:zone"]) {
+test("a histórica usa dois destaques e três complementares apenas no modelo equilibrado", () => {
+  for (const key of historicalKeys) {
     const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent
-      zone={zone(key, "five_news_balanced", 5)} matchdayNumber={14} />));
-    assert.equal($("[data-two-leads]").length, 0);
-    assert.equal($(".composition-interpretive-other-games-layout .composition-interpretive-subtitle").length, 5);
-    assert.equal($(".composition-interpretive-other-compact > p").length, 3);
-    assert.doesNotMatch($("style").text(), /composition-two-leads/);
+      zone={zone(key, "five_news_balanced", 5, "Benfica")} matchdayNumber={14} />));
+    const grid = $("[data-two-leads] .composition-two-leads-grid");
+    assert.equal(grid.find(".composition-two-leads-left h3").length, 2);
+    assert.equal(grid.find(".composition-two-leads-compact h3").length, 3);
+    assert.equal(grid.find(".composition-interpretive-subtitle").length, 2);
+    assert.equal(grid.find(".composition-two-leads-compact p").length, 0);
+    assert.equal(grid.find(".composition-two-leads-second-featured h3[style]").length, 0);
   }
   for (const family of ["five_news_secondary", "five_news_column", "six_news"] as const) {
     assert.doesNotMatch(familyCSS(family, family === "six_news" ? 6 : 5), /composition-two-leads/);
@@ -316,14 +331,15 @@ test("a grelha respeita posições por preencher e o percurso direto da viva", (
   assert.equal(direct(".public-beyond-matchday-label").length, 0);
 });
 
-test("Grelha limpa exclui a histórica, a sua pré-visualização e as cinco equilibradas", () => {
-  for (const key of ["historical:zone", "historical-preview:zone"]) {
+test("a grelha limpa na histórica guarda as cinco imagens e apenas a entrada da primeira peça", () => {
+  for (const key of historicalKeys) {
     const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent
-      zone={zone(key, "five_news_secondary", 5)} matchdayNumber={14} />));
-    assert.equal($("[data-clean-grid]").length, 0);
-    assert.equal($(".public-beyond-matchday-subtitle").length, 5);
-    assert.equal($(".public-beyond-matchday-lead img").attr("style"), "object-position:center 38%");
-    assert.doesNotMatch($("style").text(), /clean-grid/);
+      zone={zone(key, "five_news_secondary", 5, "Porto")} matchdayNumber={14} />));
+    assert.equal($("[data-clean-grid] article img").length, 5);
+    assert.equal($(".public-beyond-matchday-secondary-card h3").length, 4);
+    assert.equal($(".public-beyond-matchday-subtitle").text(), "Pós-título 1");
+    assert.equal($(".public-beyond-matchday-lead img").attr("style"), "object-position:center top");
+    assert.equal($(".public-beyond-matchday-secondary-card img").first().attr("style"), "object-position:center 38%");
   }
   assert.doesNotMatch(familyCSS("five_news_balanced", 5), /clean-grid/);
 });

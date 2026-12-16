@@ -152,10 +152,6 @@ function toHierarchicalSlots(
   });
 }
 
-function isHistoricalZone(key: string) {
-  return key.startsWith("historical:") || key.startsWith("historical-preview:");
-}
-
 function HierarchicalZoneRenderer({
   ariaLabel,
   liveHeading,
@@ -184,7 +180,6 @@ function HierarchicalZoneRenderer({
       <PublicHierarchicalLiveLayouts
         allowPartialSlots
         ariaLabel={ariaLabel}
-        historical={isHistoricalZone(zoneKey)}
         liveHeading={liveHeading}
         beyondMatchdayItems={[]}
         matchdayNumber={matchdayNumber}
@@ -218,7 +213,7 @@ function SecondaryNewsZoneRenderer({
       {hasItems ? (
         <PublicBeyondMatchdayNews
           ariaLabel={ariaLabel}
-          cleanGrid={!isHistoricalZone(zoneKey)}
+          cleanGrid
           leadTitleColor={liveHeading?.leadTitleColor}
           contextLabel=""
           heading={publicTitle || null}
@@ -364,7 +359,7 @@ export function PublicFlexibleZoneContent({
   return (
     <Renderer
       ariaLabel={publicTitle || "Bloco editorial"}
-      liveHeading={isHistoricalZone(zone.key) ? undefined : liveZoneHeading(publicTitle)}
+      liveHeading={liveZoneHeading(publicTitle)}
       matchdayNumber={matchdayNumber}
       publicTitle={showTitle ? publicTitle : ""}
       publicTitleColor={zone.publicTitleColor}

@@ -31,7 +31,7 @@ window.measureFixture = () => {
       headingBackground: head.backgroundColor, pseudoPosition: pseudo.position, pseudoContent: pseudo.content };
   }).filter(Boolean);
   const subgrids = {};
-  for (const selector of [".composition-interpretive-analysis-grid", ".composition-interpretive-other-games-layout", ".public-beyond-matchday-grid"]) {
+  for (const selector of [".composition-left-lead-grid", ".composition-two-leads-grid", ".public-beyond-matchday-grid"]) {
     const element = root.querySelector(selector);
     if (element) subgrids[selector] = geometry(element);
   }

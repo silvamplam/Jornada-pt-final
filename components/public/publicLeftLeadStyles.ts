@@ -1,6 +1,6 @@
 // The same section can have the full page width or share it with Últimas.
 export const leftLeadStyles = `
-  .public-hierarchical-live-layouts[data-left-lead] {
+  .composition-interpretive-analysis[data-left-lead] {
     width: 100%;
     container: left-lead / inline-size;
   }

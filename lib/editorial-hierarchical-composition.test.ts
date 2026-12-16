@@ -41,6 +41,8 @@ const publicPage = source("app/competicoes/[competitionSlug]/[seasonLabel]/jorna
 const publicLoader = source("lib/public-matchday.ts");
 const currentSync = source("lib/editorial-current-reference-composition-sync.ts");
 const renderer = source("components/public/PublicHierarchicalComposition.tsx");
+const leftLead = source("components/public/publicLeftLeadStyles.ts");
+const twoLeads = source("components/public/publicTwoLeadStyles.ts");
 const beyondRenderer = source("components/public/PublicBeyondMatchdayNews.tsx");
 const roundupSwitcher = source("components/public/RoundupVideoSwitcher.tsx");
 const interpretivePreview = source("components/admin/HierarchicalCompositionInterpretivePreview.tsx");
@@ -595,8 +597,8 @@ test("o renderer público usa a arquitetura interpretativa validada e mantém os
   assert.equal(mappedSlotKeys.length, HIERARCHICAL_COMPOSITION_SLOT_KEYS.length);
   assert.match(renderer, /data-public-hierarchical-layout="interpretive"/);
   assert.match(renderer, /composition-interpretive-opening/);
-  assert.match(renderer, /composition-interpretive-analysis-grid/);
-  assert.match(renderer, /composition-interpretive-other-games-layout/);
+  assert.match(renderer, /composition-left-lead-grid/);
+  assert.match(renderer, /composition-two-leads-grid/);
   assert.match(renderer, /slot\.image_url_snapshot/);
   assert.match(renderer, /slot\.label_snapshot/);
   assert.match(renderer, /slot\.title_snapshot/);
@@ -607,11 +609,11 @@ test("o renderer público usa a arquitetura interpretativa validada e mantém os
 test("o renderer público conserva a hierarquia visual do preview e usa Editorial autónomo quando completo", () => {
   assert.match(renderer, /composition-interpretive-dominant[\s\S]*grid-template-columns: minmax\(0, 5fr\) minmax\(0, 4fr\)/);
   assert.match(renderer, /composition-interpretive-chronicles[\s\S]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
-  assert.match(renderer, /composition-interpretive-analysis-main[\s\S]*grid-column: span 4/);
-  assert.match(renderer, /composition-interpretive-analysis-center[\s\S]*grid-column: span 5/);
-  assert.match(renderer, /composition-interpretive-analysis-side[\s\S]*grid-column: span 3/);
-  assert.match(renderer, /composition-interpretive-other-left[\s\S]*grid-column: span 7/);
-  assert.match(renderer, /composition-interpretive-other-compact-column[\s\S]*grid-column: span 5/);
+  assert.match(leftLead, /composition-left-lead-main[\s\S]*grid-column: span 5/);
+  assert.match(leftLead, /composition-left-lead-center[\s\S]*grid-column: span 4/);
+  assert.match(leftLead, /composition-left-lead-side[\s\S]*grid-column: span 3/);
+  assert.match(twoLeads, /composition-two-leads-left[\s\S]*grid-column: span 7/);
+  assert.match(twoLeads, /composition-two-leads-compact-column[\s\S]*grid-column: span 5/);
   assert.match(renderer, /composition-interpretive-news-full \{\s*grid-column: 1 \/ -1;/);
   assert.match(renderer, /data-editorial-source="hierarchical-composition"/);
   assert.match(renderer, /hasEditorial \? \(/);
@@ -621,20 +623,11 @@ test("o renderer público conserva a hierarquia visual do preview e usa Editoria
 });
 
 test("a abertura interpretativa V4 existe apenas no preview e distribui os 15 slots sem repetições", () => {
-  const slotMapSource = interpretivePreview.match(
-    /HIERARCHICAL_INTERPRETIVE_PREVIEW_SLOT_MAP = \{([\s\S]*?)\n\} as const;/,
-  )?.[1] ?? "";
-  const mappedSlotKeys = HIERARCHICAL_COMPOSITION_SLOT_KEYS.filter((slotKey) => {
-    const occurrences = slotMapSource.match(new RegExp(`"${slotKey}"`, "g")) ?? [];
-    assert.equal(occurrences.length, 1, `${slotKey} deve ocorrer uma única vez no mapa do preview`);
-    return occurrences.length === 1;
-  });
-
+  assert.match(interpretivePreview, /HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP as HIERARCHICAL_INTERPRETIVE_PREVIEW_SLOT_MAP/);
+  assert.doesNotMatch(interpretivePreview, /HIERARCHICAL_INTERPRETIVE_PREVIEW_SLOT_MAP = /);
   assert.match(compositionPage, /HierarchicalCompositionInterpretivePreview/);
   assert.doesNotMatch(publicPage, /HierarchicalCompositionInterpretivePreview|backofficePreviewMomentKeys/);
   assert.doesNotMatch(interpretivePreview, /<PublicHierarchicalComposition[\s/>]|backofficePreviewMomentKeys/);
-  assert.equal(mappedSlotKeys.length, HIERARCHICAL_COMPOSITION_SLOT_KEYS.length);
-
   assert.match(interpretivePreview, /data-preview-only="hierarchical-interpretive-opening"/);
   assert.match(interpretivePreview, /max-width: 1200px/);
   assert.match(interpretivePreview, /grid-template-columns: repeat\(12, minmax\(0, 1fr\)\)/);
@@ -668,69 +661,27 @@ test("a abertura V3 permanece 9+3 com dominante 5+4, três crónicas e Editorial
 
 
 
-test("Arbitragem e reações mantém 4+5+3 com distribuição vertical matemática e pós-títulos binários", () => {
-  const openingIndex = interpretivePreview.indexOf('className="composition-interpretive-opening"');
-  const analysisIndex = interpretivePreview.indexOf('className="composition-interpretive-section composition-interpretive-analysis"');
-  const otherGamesIndex = interpretivePreview.indexOf('className="composition-interpretive-section composition-interpretive-other-games"');
-
-  assert.ok(openingIndex >= 0 && analysisIndex > openingIndex && otherGamesIndex > analysisIndex);
-  assert.doesNotMatch(interpretivePreview, /composition-interpretive-statements|data-grid-span="(12|6)"/);
-  assert.match(interpretivePreview, /\{zone1Title\}<\/h2>/);
-  assert.match(interpretivePreview, /composition-interpretive-analysis-grid[\s\S]*grid-template-columns: repeat\(12, minmax\(0, 1fr\)\);[\s\S]*align-items: stretch;[\s\S]*gap: 28px/);
-  assert.match(interpretivePreview, /composition-interpretive-analysis-main \{[\s\S]*grid-column: span 4/);
-  assert.match(interpretivePreview, /composition-interpretive-analysis-center \{[\s\S]*grid-column: span 5;[\s\S]*grid-template-rows: repeat\(3, auto\);[\s\S]*align-content: space-between;[\s\S]*height: 100%/);
-  assert.match(interpretivePreview, /composition-interpretive-analysis-side \{[\s\S]*grid-column: span 3;[\s\S]*grid-template-rows: repeat\(2, auto\);[\s\S]*align-content: space-between;[\s\S]*height: 100%/);
-  assert.match(interpretivePreview, /dominant: "secondary_strong_1"/);
-  assert.match(interpretivePreview, /center: \["secondary_strong_2", "secondary_1", "secondary_2"\]/);
-  assert.match(interpretivePreview, /side: \["dominant_side_top", "dominant_side_bottom"\]/);
-  assert.match(interpretivePreview, /data-editorial-weight="main"/);
-  assert.match(interpretivePreview, /data-editorial-weight="development"/);
-  assert.match(interpretivePreview, /data-editorial-weight="complement"/);
-  assert.match(interpretivePreview, /composition-interpretive-analysis-main \.composition-interpretive-media \{[\s\S]*aspect-ratio: 2 \/ 1/);
-  assert.match(interpretivePreview, /composition-interpretive-analysis-main \.composition-interpretive-title \{[\s\S]*font-size: 24px;[\s\S]*line-height: 1\.12/);
-  assert.match(interpretivePreview, /composition-interpretive-analysis-medium \{[\s\S]*grid-template-columns: minmax\(156px, 1\.08fr\) minmax\(0, 1\.72fr\)[\s\S]*gap: 14px;[\s\S]*align-items: stretch;[\s\S]*padding-bottom: 12px/);
-  assert.match(interpretivePreview, /composition-interpretive-analysis-medium \.composition-interpretive-media \{[\s\S]*aspect-ratio: 16 \/ 9;[\s\S]*height: auto;[\s\S]*min-height: 0/);
-  assert.match(interpretivePreview, /composition-interpretive-analysis-medium \.composition-interpretive-title \{[\s\S]*font-size: 16px;[\s\S]*font-weight: 800;[\s\S]*line-height: 1\.12/);
-  assert.match(
-    interpretivePreview,
-    /HIERARCHICAL_INTERPRETIVE_PREVIEW_SLOT_MAP\.analysis\.center\.map\(\(slotKey\) => \{[\s\S]*<PreviewNewsCopy[\s\S]*showSubtitle=\{false\}[\s\S]*slot=\{slot\}[\s\S]*slotKey=\{slotKey\}/,
-  );
-  assert.match(interpretivePreview, /composition-interpretive-analysis-side-item \.composition-interpretive-media \{[\s\S]*aspect-ratio: 2\.45 \/ 1/);
-  assert.match(interpretivePreview, /composition-interpretive-analysis-side-item \.composition-interpretive-title \{[\s\S]*font-size: 15px;[\s\S]*font-weight: 800;[\s\S]*line-height: 1\.15/);
-  assert.match(
-    interpretivePreview,
-    /HIERARCHICAL_INTERPRETIVE_PREVIEW_SLOT_MAP\.analysis\.side\.map\(\(slotKey\) => \{[\s\S]*<PreviewNewsCopy[\s\S]*showSubtitle=\{false\}[\s\S]*slot=\{slot\}[\s\S]*slotKey=\{slotKey\}/,
-  );
-  assert.match(interpretivePreview, /composition-interpretive-analysis-main \.composition-interpretive-title \{[\s\S]*-webkit-line-clamp: 3/);
-  assert.doesNotMatch(interpretivePreview, /composition-interpretive-reactions|composition-interpretive-reaction|repeat\(6, minmax/);
+test("a pré-visualização de seis notícias usa a mesma grelha, título e ordem da composição", () => {
+  const opening = interpretivePreview.indexOf('className="composition-interpretive-opening"');
+  const analysis = interpretivePreview.indexOf("<InterpretiveAnalysisSection");
+  const otherGames = interpretivePreview.indexOf("<InterpretiveOtherGamesSection");
+  assert.ok(opening >= 0 && analysis > opening && otherGames > analysis);
+  assert.match(interpretivePreview, /<InterpretiveAnalysisSection\s+heading=\{zone1Title\}\s+order=\{blockOrderIndex\("zone_1"\)\}\s+showEmptySlots\s+slotsByKey=\{slotsByKey\}/);
+  assert.match(renderer, /data-editorial-weight="main"[\s\S]*data-editorial-weight="development"[\s\S]*data-editorial-weight="complement"/);
+  assert.match(leftLead, /composition-left-lead-center::after \{ grid-row: 4/);
+  assert.match(leftLead, /composition-left-lead-medium \{[\s\S]*grid-template-columns: 39% minmax\(0, 1fr\)/);
+  assert.match(leftLead, /composition-left-lead-medium \.composition-interpretive-media \{ aspect-ratio: 4 \/ 3/);
+  assert.doesNotMatch(interpretivePreview, /composition-left-lead-grid|composition-interpretive-reactions/);
 });
 
-test("Outros jogos mantém 7+5 com duas peças à esquerda, três à direita e compactos com altura alinhada ao título", () => {
-  assert.match(interpretivePreview, /\{zone2Title\}<\/h2>/);
-  assert.match(interpretivePreview, /primary: "secondary_3"/);
-  assert.match(interpretivePreview, /second: "secondary_4"/);
-  assert.match(interpretivePreview, /compact: \["closing_1", "closing_2", "closing_3"\]/);
-  assert.match(interpretivePreview, /composition-interpretive-other-games-layout[\s\S]*grid-template-columns: repeat\(12, minmax\(0, 1fr\)\);[\s\S]*align-items: stretch;[\s\S]*gap: 28px/);
-  assert.match(interpretivePreview, /composition-interpretive-other-left \{[\s\S]*grid-column: span 7;[\s\S]*grid-template-rows: repeat\(2, auto\);[\s\S]*align-content: space-between;[\s\S]*gap: 24px;[\s\S]*height: 100%/);
-  assert.match(interpretivePreview, /composition-interpretive-other-compact-column \{[\s\S]*grid-column: span 5;[\s\S]*grid-template-rows: repeat\(3, minmax\(0, 1fr\)\);[\s\S]*align-content: stretch;[\s\S]*height: 100%/);
-  assert.match(interpretivePreview, /composition-interpretive-other-featured \.composition-interpretive-media \{[\s\S]*aspect-ratio: 3 \/ 1/);
-  assert.match(interpretivePreview, /composition-interpretive-other-featured \.composition-interpretive-title \{[\s\S]*font-size: 22px/);
-  assert.match(interpretivePreview, /composition-interpretive-other-second-featured \{[\s\S]*grid-template-columns: minmax\(0, 0\.82fr\) minmax\(0, 1\.58fr\)/);
-  assert.match(interpretivePreview, /composition-interpretive-other-second-featured \.composition-interpretive-media \{[\s\S]*aspect-ratio: 16 \/ 9/);
-  assert.match(interpretivePreview, /data-editorial-weight="featured-primary"[\s\S]*<PreviewNewsCopy slot=\{otherFeaturedSlot\} slotKey=\{otherFeaturedKey\} \/>/);
-  assert.match(interpretivePreview, /data-editorial-weight="featured-secondary"[\s\S]*<PreviewNewsCopy slot=\{otherSecondSlot\} slotKey=\{otherSecondKey\} \/>/);
-  assert.match(interpretivePreview, /composition-interpretive-other-second-featured \.composition-interpretive-subtitle \{[\s\S]*font-size: 12\.5px;[\s\S]*-webkit-line-clamp: 3/);
-  assert.match(interpretivePreview, /HIERARCHICAL_INTERPRETIVE_PREVIEW_SLOT_MAP\.otherGames\.compact\.map/);
-  assert.match(interpretivePreview, /composition-interpretive-other-compact \{[\s\S]*grid-template-columns: minmax\(128px, 0\.94fr\) minmax\(0, 1\.46fr\)[\s\S]*column-gap: 14px;[\s\S]*row-gap: 6px;[\s\S]*align-items: stretch;[\s\S]*padding-block: 14px/);
-  assert.match(interpretivePreview, /composition-interpretive-other-compact \.composition-interpretive-media-link \{[\s\S]*display: block;[\s\S]*height: auto[\s\S]*\}[\s\S]*composition-interpretive-other-compact \.composition-interpretive-media \{[\s\S]*aspect-ratio: 16 \/ 9;[\s\S]*height: auto;[\s\S]*min-height: 0/);
-  assert.match(
-    interpretivePreview,
-    /HIERARCHICAL_INTERPRETIVE_PREVIEW_SLOT_MAP\.otherGames\.compact\.map[\s\S]*<PreviewNewsCopy showSubtitle=\{false\} slot=\{slot\} slotKey=\{slotKey\} \/>[\s\S]*slot\?\.subtitle_snapshot[\s\S]*\{slot\.subtitle_snapshot\}/,
-  );
-  assert.match(interpretivePreview, /composition-interpretive-other-compact \.composition-interpretive-title \{[\s\S]*min-height: calc\(3 \* 15px \* 1\.17\);[\s\S]*-webkit-line-clamp: 3/);
-  assert.doesNotMatch(interpretivePreview, /composition-interpretive-other-secondary-grid|repeat\(2, minmax\(0, 1fr\)\)/);
-  assert.doesNotMatch(interpretivePreview, /composition-interpretive-other-games-grid|composition-interpretive-other-game(?:\s|\.)/);
-  assert.doesNotMatch(interpretivePreview, /Empate deixa primeiro aviso|André Silva revive|article_id|source_identity\s*===/);
+test("Outros jogos partilha o modelo de dois destaques e três compactas no editor", () => {
+  assert.match(interpretivePreview, /<InterpretiveOtherGamesSection\s+heading=\{zone2Title\}\s+order=\{blockOrderIndex\("zone_2"\)\}\s+showEmptySlots\s+slotsByKey=\{slotsByKey\}/);
+  assert.match(renderer, /data-editorial-weight="featured-primary"[\s\S]*data-editorial-weight="featured-secondary"[\s\S]*data-editorial-weight="compact"/);
+  assert.match(twoLeads, /composition-two-leads-grid \{[\s\S]*grid-template-columns: repeat\(12, minmax\(0, 1fr\)\);[\s\S]*column-gap: 28px/);
+  assert.match(twoLeads, /composition-two-leads-compact-column::after \{ grid-row: 4/);
+  assert.match(twoLeads, /composition-two-leads-second-featured \{[\s\S]*grid-template-columns: 34% minmax\(0, 1fr\)/);
+  assert.match(twoLeads, /composition-two-leads-compact \.composition-interpretive-media \{ aspect-ratio: 1\.43/);
+  assert.doesNotMatch(interpretivePreview, /composition-two-leads-grid|article_id|source_identity\s*===/);
 });
 
 test("o Editorial da Jornada é autónomo, persistido na composição e obrigatório nas novas publicações hierarchical", () => {
@@ -765,16 +716,16 @@ test("o Editorial da Jornada é autónomo, persistido na composição e obrigat�
   assert.doesNotMatch(editorialMarkup, /<img/);
 });
 
-test("a página pública preserva a composição 4+5+3 de Arbitragem e reações", () => {
+test("a página pública aplica a composição 5+4+3 de Arbitragem e reações", () => {
   assert.match(renderer, /heading = "Arbitragem e reações"/);
   assert.match(renderer, /\{heading \? <h2[^>]+>\{heading\}<\/h2> : null\}/);
   assert.match(renderer, /dominant: "secondary_strong_1"/);
   assert.match(renderer, /center: \["secondary_strong_2", "secondary_1", "secondary_2"\]/);
   assert.match(renderer, /side: \["dominant_side_top", "dominant_side_bottom"\]/);
-  assert.match(renderer, /composition-interpretive-analysis-grid[\s\S]*grid-template-columns: repeat\(12, minmax\(0, 1fr\)\)/);
-  assert.match(renderer, /composition-interpretive-analysis-main[\s\S]*grid-column: span 4/);
-  assert.match(renderer, /composition-interpretive-analysis-center[\s\S]*grid-column: span 5/);
-  assert.match(renderer, /composition-interpretive-analysis-side[\s\S]*grid-column: span 3/);
+  assert.match(leftLead, /composition-left-lead-grid[\s\S]*grid-template-columns: repeat\(12, minmax\(0, 1fr\)\)/);
+  assert.match(leftLead, /composition-left-lead-main[\s\S]*grid-column: span 5/);
+  assert.match(leftLead, /composition-left-lead-center[\s\S]*grid-column: span 4/);
+  assert.match(leftLead, /composition-left-lead-side[\s\S]*grid-column: span 3/);
 });
 
 test("a página pública preserva Outros jogos em 7+5 com duas peças e três compactas", () => {
@@ -783,8 +734,8 @@ test("a página pública preserva Outros jogos em 7+5 com duas peças e três co
   assert.match(renderer, /primary: "secondary_3"/);
   assert.match(renderer, /second: "secondary_4"/);
   assert.match(renderer, /compact: \["closing_1", "closing_2", "closing_3"\]/);
-  assert.match(renderer, /composition-interpretive-other-left[\s\S]*grid-column: span 7/);
-  assert.match(renderer, /composition-interpretive-other-compact-column[\s\S]*grid-column: span 5/);
+  assert.match(twoLeads, /composition-two-leads-left[\s\S]*grid-column: span 7/);
+  assert.match(twoLeads, /composition-two-leads-compact-column[\s\S]*grid-column: span 5/);
 });
 
 test("hierarchical inválida falha controladamente e os vídeos permanecem depois dos 15", () => {
@@ -794,7 +745,7 @@ test("hierarchical inválida falha controladamente e os vídeos permanecem depoi
   assert.match(renderer, /public-hierarchical-videos/);
   assert.match(renderer, /<PublicEditorialLayout/);
   assert.doesNotMatch(renderer, /<RoundupVideoSwitcher/);
-  assert.ok(renderer.indexOf('className="composition-interpretive-other-games-layout"') < renderer.lastIndexOf("<PublicHierarchicalPosteriorMoments"));
+  assert.ok(renderer.indexOf('className="composition-two-leads-grid"') < renderer.lastIndexOf("<PublicHierarchicalPosteriorMoments"));
 });
 
 test("o renderer posterior existe apenas na composição hierárquica e conserva a ordem editorial 1+4", () => {

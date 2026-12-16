@@ -28,7 +28,7 @@ test("a política comum favorece progressivamente o topo conforme o formato alar
   );
 });
 
-test("o mapa hierárquico cobre 3:2, 16:9, 2:1, 2.45:1 e 3:1", () => {
+test("o mapa hierárquico cobre desde a abertura às imagens panorâmicas das zonas", () => {
   assert.equal(
     HIERARCHICAL_EDITORIAL_IMAGE_FRAMING.dominant_main,
     "standard",
@@ -64,16 +64,20 @@ for (const file of [
     );
     assert.match(fileSource, /aspect-ratio: 3 \/ 2;/u);
     assert.match(fileSource, /aspect-ratio: 16 \/ 9;/u);
-    assert.match(fileSource, /aspect-ratio: 2 \/ 1;/u);
-    assert.match(fileSource, /aspect-ratio: 2\.45 \/ 1;/u);
-    assert.match(fileSource, /aspect-ratio: 3 \/ 1;/u);
+    assert.match(fileSource, /<InterpretiveAnalysisSection/u);
+    assert.match(fileSource, /<InterpretiveOtherGamesSection/u);
+    const leftLead = source("components/public/publicLeftLeadStyles.ts");
+    assert.match(leftLead, /\.composition-left-lead-main \.composition-interpretive-media \{ aspect-ratio: 1\.92;/u);
+    assert.match(leftLead, /\.composition-left-lead-side-item \.composition-interpretive-media \{ aspect-ratio: 2\.43;/u);
+    assert.match(source("components/public/publicTwoLeadStyles.ts"),
+      /\.composition-two-leads-featured \.composition-interpretive-media \{ aspect-ratio: 860 \/ 286;/u);
     assert.match(
       fileSource,
       /composition-interpretive-media img,[\s\S]*object-fit: cover;/u,
     );
     assert.doesNotMatch(
       fileSource,
-      /other-featured \.composition-interpretive-media img/u,
+      /two-leads-featured \.composition-interpretive-media img/u,
     );
   });
 }

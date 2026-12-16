@@ -176,6 +176,7 @@ const hierarchicalCompositionStyles = `
   }
 
   .public-hierarchical-live-layouts {
+    width: 100%;
     margin-top: 0;
     padding-top: 0;
   }
@@ -422,22 +423,13 @@ const hierarchicalCompositionStyles = `
     min-width: 0;
   }
 
-  .composition-interpretive-chronicle,
-  .composition-interpretive-analysis-main,
-  .composition-interpretive-analysis-medium,
-  .composition-interpretive-analysis-side-item,
-  .composition-interpretive-other-featured,
-  .composition-interpretive-other-second-featured,
-  .composition-interpretive-other-compact {
+  .composition-interpretive-chronicle {
     min-width: 0;
     padding: 0;
     border: 0;
     border-radius: 0;
     background: transparent;
     box-shadow: none;
-  }
-
-  .composition-interpretive-chronicle {
     display: grid;
     align-content: start;
     gap: 8px;
@@ -541,286 +533,6 @@ const hierarchicalCompositionStyles = `
     letter-spacing: 0;
     line-height: 1.15;
     text-transform: uppercase;
-  }
-
-  .composition-interpretive-analysis-grid {
-    display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    align-items: stretch;
-    gap: 28px;
-    min-width: 0;
-  }
-
-  .composition-interpretive-analysis-main {
-    display: grid;
-    grid-column: span 4;
-    align-content: start;
-    gap: 9px;
-  }
-
-  .composition-interpretive-analysis-main .composition-interpretive-media {
-    aspect-ratio: 2 / 1;
-  }
-
-  .composition-interpretive-analysis-main .composition-interpretive-copy {
-    display: grid;
-    gap: 7px;
-  }
-
-  .composition-interpretive-analysis-main .composition-interpretive-title {
-    font-size: 24px;
-    font-weight: 800;
-    line-height: 1.22;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-  }
-
-  .composition-interpretive-analysis-main .composition-interpretive-subtitle {
-    font-size: 14px;
-    line-height: 1.48;
-    -webkit-line-clamp: 4;
-    line-clamp: 4;
-  }
-
-  .composition-interpretive-analysis-center {
-    display: grid;
-    grid-column: span 5;
-    grid-template-rows: repeat(3, auto);
-    align-content: space-between;
-    gap: 18px;
-    height: 100%;
-  }
-
-  .composition-interpretive-analysis-medium {
-    display: grid;
-    grid-template-columns: minmax(156px, 1.08fr) minmax(0, 1.72fr);
-    gap: 14px;
-    align-items: stretch;
-    padding-bottom: 18px;
-    border-bottom: 1px solid #dfe5eb;
-  }
-
-  .composition-interpretive-analysis-medium:last-child {
-    padding-bottom: 0;
-    border-bottom: 0;
-  }
-
-  .composition-interpretive-analysis-medium .composition-interpretive-media-link {
-    display: block;
-    align-self: start;
-    height: auto;
-  }
-
-  .composition-interpretive-analysis-medium .composition-interpretive-media {
-    aspect-ratio: 4 / 3;
-    height: auto;
-    min-height: 0;
-  }
-
-  .composition-interpretive-analysis-medium .composition-interpretive-copy {
-    display: grid;
-    align-content: start;
-    gap: 6px;
-    min-height: 96px;
-  }
-
-  .composition-interpretive-analysis-medium .composition-interpretive-title {
-    font-size: 16px;
-    font-weight: 800;
-    line-height: 1.22;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-  }
-
-  .composition-interpretive-analysis-medium .composition-interpretive-subtitle {
-    font-size: 11px;
-    line-height: 1.46;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-  }
-
-  .composition-interpretive-analysis-side {
-    display: grid;
-    grid-column: span 3;
-    grid-template-rows: repeat(2, auto);
-    align-content: space-between;
-    gap: 18px;
-    height: 100%;
-  }
-
-  .composition-interpretive-analysis-side-item {
-    display: grid;
-    align-content: start;
-    gap: 6px;
-    padding-bottom: 18px;
-    border-bottom: 1px solid #dfe5eb;
-  }
-
-  .composition-interpretive-analysis-side-item:last-child {
-    padding-bottom: 0;
-    border-bottom: 0;
-  }
-
-  .composition-interpretive-analysis-side-item .composition-interpretive-media {
-    aspect-ratio: 2.45 / 1;
-  }
-
-  .composition-interpretive-analysis-side-item .composition-interpretive-title {
-    font-size: 15px;
-    font-weight: 800;
-    line-height: 1.22;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-  }
-
-  .composition-interpretive-analysis-side-item .composition-interpretive-subtitle {
-    font-size: 10.5px;
-    line-height: 1.45;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-  }
-
-  .composition-interpretive-other-games-layout {
-    display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    align-items: stretch;
-    gap: 28px;
-    min-width: 0;
-  }
-
-  .composition-interpretive-other-left {
-    display: grid;
-    grid-column: span 7;
-    grid-template-rows: repeat(2, auto);
-    align-content: space-between;
-    gap: 24px;
-    height: 100%;
-    min-width: 0;
-  }
-
-  .composition-interpretive-other-featured {
-    display: grid;
-    align-content: start;
-    gap: 9px;
-  }
-
-  .composition-interpretive-other-featured .composition-interpretive-media {
-    aspect-ratio: 3 / 1;
-  }
-
-  .composition-interpretive-other-featured .composition-interpretive-title {
-    font-size: 22px;
-    font-weight: 800;
-    line-height: 1.22;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-  }
-
-  .composition-interpretive-other-featured .composition-interpretive-subtitle {
-    font-size: 12.5px;
-    line-height: 1.48;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-  }
-
-  .composition-interpretive-other-second-featured {
-    display: grid;
-    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.58fr);
-    gap: 14px;
-    align-items: start;
-    padding-top: 20px;
-    border-top: 1px solid #dfe5eb;
-  }
-
-  .composition-interpretive-other-second-featured .composition-interpretive-media {
-    aspect-ratio: 16 / 9;
-  }
-
-  .composition-interpretive-other-second-featured .composition-interpretive-copy {
-    display: grid;
-    align-content: start;
-    gap: 7px;
-  }
-
-  .composition-interpretive-other-second-featured .composition-interpretive-title {
-    font-size: 18px;
-    font-weight: 800;
-    line-height: 1.22;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-  }
-
-  .composition-interpretive-other-second-featured .composition-interpretive-subtitle {
-    font-size: 12.5px;
-    line-height: 1.48;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-  }
-
-  .composition-interpretive-other-compact-column {
-    display: grid;
-    grid-column: span 5;
-    grid-template-rows: repeat(3, minmax(0, 1fr));
-    align-content: stretch;
-    gap: 0;
-    height: 100%;
-    min-width: 0;
-  }
-
-  .composition-interpretive-other-compact {
-    display: grid;
-    grid-template-columns: minmax(128px, 0.94fr) minmax(0, 1.46fr);
-    column-gap: 14px;
-    row-gap: 6px;
-    align-items: stretch;
-    padding-block: 14px;
-    border-top: 1px solid #dfe5eb;
-  }
-
-  .composition-interpretive-other-compact:first-child {
-    padding-top: 0;
-    border-top: 0;
-  }
-
-  .composition-interpretive-other-compact:last-child {
-    padding-bottom: 0;
-  }
-
-  .composition-interpretive-other-compact .composition-interpretive-media-link {
-    display: block;
-    align-self: start;
-    height: auto;
-  }
-
-  .composition-interpretive-other-compact .composition-interpretive-media {
-    aspect-ratio: 16 / 9;
-    height: auto;
-    min-height: 0;
-  }
-
-  .composition-interpretive-other-compact .composition-interpretive-copy {
-    display: grid;
-    align-content: start;
-    gap: 6px;
-    min-height: 92px;
-  }
-
-  .composition-interpretive-other-compact .composition-interpretive-title {
-    min-height: calc(3 * 15px * 1.17);
-    font-size: 15px;
-    font-weight: 750;
-    line-height: 1.22;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-  }
-
-  .composition-interpretive-other-compact > .composition-interpretive-subtitle {
-    grid-column: 1 / -1;
-    align-self: start;
-    font-size: 12.5px;
-    line-height: 1.48;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
   }
 
   .composition-interpretive-media {
@@ -956,29 +668,6 @@ const hierarchicalCompositionStyles = `
       border-top: 1px solid #dfe5eb;
       border-left: 0;
     }
-
-    .composition-interpretive-analysis-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .composition-interpretive-analysis-main,
-    .composition-interpretive-analysis-center,
-    .composition-interpretive-analysis-side {
-      grid-column: 1;
-    }
-
-    .composition-interpretive-other-games-layout {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .composition-interpretive-other-left,
-    .composition-interpretive-other-compact-column {
-      grid-column: 1;
-    }
-
-    .composition-interpretive-analysis-medium .composition-interpretive-media {
-      aspect-ratio: 16 / 9;
-    }
   }
 
   @media (max-width: 720px) {
@@ -996,21 +685,9 @@ const hierarchicalCompositionStyles = `
     }
 
     .composition-interpretive-dominant,
-    .composition-interpretive-chronicles,
-    .composition-interpretive-analysis-medium,
-    .composition-interpretive-other-second-featured,
-    .composition-interpretive-other-compact {
+    .composition-interpretive-chronicles {
       grid-template-columns: minmax(0, 1fr);
     }
-
-    .composition-interpretive-other-compact-column {
-      grid-template-rows: repeat(3, auto);
-    }
-
-    .composition-interpretive-other-compact .composition-interpretive-title {
-      min-height: 0;
-    }
-
   }
 
   .composition-interpretive-news-full {
@@ -1147,21 +824,26 @@ function hasAnyInterpretiveSlot(
   );
 }
 
-function InterpretiveAnalysisSection({
-  slotsByKey,
-  showEmptySlots,
-  heading = "Arbitragem e reações",
-  leftLead,
-  wrapSection,
-}: {
+type InterpretiveZoneProps = {
   slotsByKey: InterpretiveSlotsByKey;
   showEmptySlots: boolean;
   heading?: string | null;
-  leftLead?: LiveHeading;
+  zoneHeading?: LiveHeading;
   wrapSection?: PublicHierarchicalCompositionProps["wrapLegacySection"];
-}) {
+  order?: number;
+};
+
+// Fixed archives and their editor supply a heading here. Flexible zones can
+// render it outside this section, including in a shared row of club headings.
+export function InterpretiveAnalysisSection({
+  slotsByKey,
+  showEmptySlots,
+  heading = "Arbitragem e reações",
+  zoneHeading = liveZoneHeading(heading ?? ""),
+  wrapSection,
+  order,
+}: InterpretiveZoneProps) {
   const analysisMainKey = HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.analysis.dominant;
-  const layout = leftLead ? "composition-left-lead" : "composition-interpretive-analysis";
 
   function story(slotKey: HierarchicalCompositionSlotKey) {
     const slot = slotsByKey.get(slotKey) ?? null;
@@ -1169,14 +851,14 @@ function InterpretiveAnalysisSection({
     return (
       <>
         <InterpretiveMedia showEmptySlots={showEmptySlots} slot={slot} slotKey={slotKey}
-          liveCardSize={leftLead ? (main ? "half" : "card") : undefined} />
+          liveCardSize={main ? "half" : "card"} />
         <InterpretiveNewsCopy
           showEmptySlots={showEmptySlots}
           slot={slot}
           slotKey={slotKey}
-          showSubtitle={main || !leftLead}
-          titleColor={main ? leftLead?.leadTitleColor : null}
-          liveHeading={leftLead}
+          showSubtitle={main}
+          titleColor={main ? zoneHeading.leadTitleColor : null}
+          liveHeading={zoneHeading}
         />
       </>
     );
@@ -1185,28 +867,31 @@ function InterpretiveAnalysisSection({
   const section = (
     <section
       className="composition-interpretive-section composition-interpretive-analysis"
+      data-left-lead
+      style={order === undefined ? undefined : { order }}
       data-owns-section-boundary={wrapSection ? "false" : undefined}
       data-public-editorial-flow={wrapSection && heading ? "single" : undefined}
       aria-label={heading ? undefined : "Zona editorial de 6 notícias"}
       aria-labelledby={heading ? "public-interpretive-analysis-title" : undefined}
     >
       {heading ? <h2 className="composition-interpretive-section-heading" data-public-editorial-heading={wrapSection ? true : undefined} id="public-interpretive-analysis-title">{heading}</h2> : null}
-      <div className={`${layout}-grid`}>
-        <article className={`${layout}-main`} data-editorial-weight="main" data-slot={analysisMainKey}>
+      <style>{leftLeadStyles}</style>
+      <div className="composition-left-lead-grid">
+        <article className="composition-left-lead-main" data-editorial-weight="main" data-slot={analysisMainKey}>
           {story(analysisMainKey)}
         </article>
 
-        <div className={`${layout}-center`} data-editorial-weight="development">
+        <div className="composition-left-lead-center" data-editorial-weight="development">
           {HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.analysis.center.map((slotKey) => (
-            <article className={`${layout}-medium`} data-orientation="media-copy" data-slot={slotKey} key={slotKey}>
+            <article className="composition-left-lead-medium" data-orientation="media-copy" data-slot={slotKey} key={slotKey}>
               {story(slotKey)}
             </article>
           ))}
         </div>
 
-        <div className={`${layout}-side`} data-editorial-weight="complement">
+        <div className="composition-left-lead-side" data-editorial-weight="complement">
           {HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.analysis.side.map((slotKey) => (
-            <article className={`${layout}-side-item`} data-orientation="media-above" data-slot={slotKey} key={slotKey}>
+            <article className="composition-left-lead-side-item" data-orientation="media-above" data-slot={slotKey} key={slotKey}>
               {story(slotKey)}
             </article>
           ))}
@@ -1217,24 +902,15 @@ function InterpretiveAnalysisSection({
   return wrapSection ? wrapSection(section, "zone_1") : section;
 }
 
-function InterpretiveOtherGamesSection({
+export function InterpretiveOtherGamesSection({
   slotsByKey,
   showEmptySlots,
   heading = "Outros jogos da jornada",
-  twoLeads = false,
-  leadTitleColor,
+  zoneHeading = liveZoneHeading(heading ?? ""),
   wrapSection,
-}: {
-  slotsByKey: InterpretiveSlotsByKey;
-  showEmptySlots: boolean;
-  heading?: string | null;
-  twoLeads?: boolean;
-  leadTitleColor?: string;
-  wrapSection?: PublicHierarchicalCompositionProps["wrapLegacySection"];
-}) {
+  order,
+}: InterpretiveZoneProps) {
   const { primary, second, compact } = HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.otherGames;
-  const layout = twoLeads ? "composition-two-leads" : "composition-interpretive-other";
-  const liveHeading = twoLeads ? { club: null } : undefined;
 
   function story(slotKey: HierarchicalCompositionSlotKey) {
     const slot = slotsByKey.get(slotKey) ?? null;
@@ -1242,13 +918,10 @@ function InterpretiveOtherGamesSection({
     return (
       <>
         <InterpretiveMedia showEmptySlots={showEmptySlots} slot={slot} slotKey={slotKey}
-          liveCardSize={twoLeads ? (slotKey === primary ? "half" : "card") : undefined} />
+          liveCardSize={slotKey === primary ? "half" : "card"} />
         <InterpretiveNewsCopy showEmptySlots={showEmptySlots} slot={slot} slotKey={slotKey}
-          titleColor={slotKey === primary ? leadTitleColor : null}
-          showSubtitle={featured} liveHeading={liveHeading} />
-        {!twoLeads && !featured && slot?.subtitle_snapshot ? (
-          <p className="composition-interpretive-subtitle">{slot.subtitle_snapshot}</p>
-        ) : null}
+          titleColor={slotKey === primary ? zoneHeading.leadTitleColor : null}
+          showSubtitle={featured} liveHeading={{ club: null }} />
       </>
     );
   }
@@ -1256,26 +929,29 @@ function InterpretiveOtherGamesSection({
   const section = (
     <section
       className="composition-interpretive-section composition-interpretive-other-games"
+      data-two-leads
+      style={order === undefined ? undefined : { order }}
       data-owns-section-boundary={wrapSection ? "false" : undefined}
       data-public-editorial-flow={wrapSection && heading ? "single" : undefined}
       aria-label={heading ? undefined : "Zona editorial de 5 notícias"}
       aria-labelledby={heading ? "public-interpretive-other-games-title" : undefined}
     >
       {heading ? <h2 className="composition-interpretive-section-heading" data-public-editorial-heading={wrapSection ? true : undefined} id="public-interpretive-other-games-title">{heading}</h2> : null}
-      <div className={twoLeads ? "composition-two-leads-grid" : "composition-interpretive-other-games-layout"}>
-        <div className={`${layout}-left`}>
-          <article className={`${layout}-featured`} data-editorial-weight="featured-primary" data-slot={primary}>
+      <style>{twoLeadStyles}</style>
+      <div className="composition-two-leads-grid">
+        <div className="composition-two-leads-left">
+          <article className="composition-two-leads-featured" data-editorial-weight="featured-primary" data-slot={primary}>
             {story(primary)}
           </article>
 
-          <article className={`${layout}-second-featured`} data-editorial-weight="featured-secondary" data-orientation="media-copy" data-slot={second}>
+          <article className="composition-two-leads-second-featured" data-editorial-weight="featured-secondary" data-orientation="media-copy" data-slot={second}>
             {story(second)}
           </article>
         </div>
 
-        <div className={`${layout}-compact-column`}>
+        <div className="composition-two-leads-compact-column">
           {compact.map((slotKey) => (
-            <article className={`${layout}-compact`} data-editorial-weight="compact" data-orientation="media-copy" data-slot={slotKey} key={slotKey}>
+            <article className="composition-two-leads-compact" data-editorial-weight="compact" data-orientation="media-copy" data-slot={slotKey} key={slotKey}>
               {story(slotKey)}
             </article>
           ))}
@@ -1292,10 +968,8 @@ export function PublicHierarchicalLiveLayouts({
   matchdayNumber,
   ariaLabel = "Layouts editoriais da atualidade",
   allowPartialSlots = false,
-  historical = false,
   liveHeading: zoneHeading,
 }: Pick<PublicHierarchicalCompositionProps, "slots" | "beyondMatchdayItems" | "matchdayNumber" | "ariaLabel" | "allowPartialSlots"> & {
-  historical?: boolean;
   liveHeading?: LiveHeading;
 }) {
   const slotsByKey = new Map(slots.map((slot) => [slot.slot_key, slot] as const));
@@ -1308,34 +982,27 @@ export function PublicHierarchicalLiveLayouts({
   const showBeyondMatchday = beyondMatchdayItems.length === 5;
 
   if (!showAnalysis && !showOtherGames && !showBeyondMatchday) return null;
-  const liveHeading = historical ? undefined : zoneHeading ?? liveZoneHeading(ariaLabel);
-  const twoLeads = showOtherGames && !historical;
-  const leftLead = showAnalysis ? liveHeading : undefined;
+  const liveHeading = zoneHeading ?? liveZoneHeading(ariaLabel);
 
   return (
     <section
       className="public-matchday-panel public-hierarchical-composition public-hierarchical-live-layouts"
       aria-label={ariaLabel}
       data-public-hierarchical-layout="live-selected"
-      data-left-lead={leftLead ? true : undefined}
-      data-two-leads={twoLeads || undefined}
     >
       <style>{hierarchicalCompositionStyles}</style>
-      {leftLead ? <style>{leftLeadStyles}</style> : null}
-      {twoLeads ? <style>{twoLeadStyles}</style> : null}
       <div className="composition-interpretive-preview">
         {showAnalysis ? (
-          <InterpretiveAnalysisSection heading={null} leftLead={leftLead}
+          <InterpretiveAnalysisSection heading={null} zoneHeading={liveHeading}
             showEmptySlots={false} slotsByKey={slotsByKey} />
         ) : null}
-        {showOtherGames ? <InterpretiveOtherGamesSection heading={null} twoLeads={twoLeads}
-          leadTitleColor={liveHeading?.leadTitleColor}
+        {showOtherGames ? <InterpretiveOtherGamesSection heading={null} zoneHeading={liveHeading}
           showEmptySlots={false} slotsByKey={slotsByKey} /> : null}
         {showBeyondMatchday ? (
           <PublicBeyondMatchdayNews
             ariaLabel="Zona editorial de 5 notícias"
-            cleanGrid={!historical}
-            leadTitleColor={liveHeading?.leadTitleColor}
+            cleanGrid
+            leadTitleColor={liveHeading.leadTitleColor}
             contextLabel=""
             heading={null}
             items={beyondMatchdayItems}
@@ -1363,6 +1030,7 @@ export function PublicHierarchicalPosteriorMoments({
 
   const beyondSection = beyondMatchdayItems.length > 0 ? (
     <PublicBeyondMatchdayNews
+      cleanGrid
       contextLabel={`ATUALIDADE NO MOMENTO DA JORNADA ${String(matchdayNumber ?? "").padStart(2, "0")}`}
       items={beyondMatchdayItems}
       ownsSectionBoundary={!wrapLegacySection}
@@ -1591,8 +1259,18 @@ export default function PublicHierarchicalComposition({
         {configuredBlocks ?? (
           <>
             {openingBlock}
-            <InterpretiveAnalysisSection wrapSection={wrapLegacySection} showEmptySlots={showEmptySlots} slotsByKey={slotsByKey} />
-            <InterpretiveOtherGamesSection wrapSection={wrapLegacySection} showEmptySlots={showEmptySlots} slotsByKey={slotsByKey} />
+            <InterpretiveAnalysisSection
+              heading={zone1Title?.trim() || undefined}
+              wrapSection={wrapLegacySection}
+              showEmptySlots={showEmptySlots}
+              slotsByKey={slotsByKey}
+            />
+            <InterpretiveOtherGamesSection
+              heading={zone2Title?.trim() || undefined}
+              wrapSection={wrapLegacySection}
+              showEmptySlots={showEmptySlots}
+              slotsByKey={slotsByKey}
+            />
             {wrapVideoSection && hasVideoBlock ? (
               <div
                 className="public-hierarchical-posterior-moments public-hierarchical-framed-video-group"

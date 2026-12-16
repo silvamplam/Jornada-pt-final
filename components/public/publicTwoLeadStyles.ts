@@ -1,7 +1,6 @@
-// Live five_news_balanced can also sit beside Últimas. Size it to its own column.
+// A five_news_balanced zone can also sit beside Últimas. Size it to its own column.
 export const twoLeadStyles = `
-  .public-hierarchical-live-layouts[data-two-leads] { width: 100%; }
-  [data-two-leads] .composition-interpretive-other-games {
+  .composition-interpretive-other-games[data-two-leads] {
     container: two-leads / inline-size;
   }
   .composition-two-leads-grid {

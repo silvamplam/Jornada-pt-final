@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import { leftLeadStyles } from "../components/public/publicLeftLeadStyles";
+import { twoLeadStyles } from "../components/public/publicTwoLeadStyles";
+
 const layout = readFileSync(
   "components/public/PublicEditorialLayout.tsx",
   "utf8",
@@ -153,30 +156,11 @@ test("as métricas tipográficas validadas no browser são preservadas", () => {
     hierarchical,
     /\.composition-interpretive-chronicle \.composition-interpretive-title \{[^}]*line-height: 1\.22;/,
   );
-  assert.match(
-    hierarchical,
-    /\.composition-interpretive-analysis-main \.composition-interpretive-title \{[^}]*line-height: 1\.22;/,
-  );
-  assert.match(
-    hierarchical,
-    /\.composition-interpretive-analysis-medium \.composition-interpretive-title \{[^}]*line-height: 1\.22;/,
-  );
-  assert.match(
-    hierarchical,
-    /\.composition-interpretive-analysis-side-item \.composition-interpretive-title \{[^}]*line-height: 1\.22;/,
-  );
-  assert.match(
-    hierarchical,
-    /\.composition-interpretive-other-featured \.composition-interpretive-title \{[^}]*line-height: 1\.22;/,
-  );
-  assert.match(
-    hierarchical,
-    /\.composition-interpretive-other-second-featured \.composition-interpretive-title \{[^}]*line-height: 1\.22;/,
-  );
-  assert.match(
-    hierarchical,
-    /\.composition-interpretive-other-compact \.composition-interpretive-title \{[^}]*line-height: 1\.22;/,
-  );
+  for (const styles of [leftLeadStyles, twoLeadStyles]) {
+    assert.match(styles, /-grid \.composition-interpretive-title \{[^}]*font: 700 clamp\([^)]+\)\/1\.14 Georgia/);
+    assert.match(styles, /(?:-main|-leads-featured) \.composition-interpretive-title \{[^}]*line-height: 1\.09;/);
+    assert.doesNotMatch(styles, /\.composition-interpretive-title \{[^}]*(?:line-clamp|overflow: hidden|max-height:)/);
+  }
   assert.match(
     hierarchical,
     /\.composition-interpretive-title \{[^}]*padding-block: 0\.11em;[^}]*box-sizing: border-box;/,

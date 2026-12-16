@@ -80,49 +80,54 @@ function assertDeclaration(rule: string, property: string, value: string) {
   assert.match(rule, new RegExp(`${escapedProperty}:\\s*${escapedValue}(?:;|\\s*$)`));
 }
 
-function assertSubtitlePolicy(markup: string) {
-  const $ = load(markup);
-
-  const visibleSlots = [
-    "dominant_main",
-    "other_chronicle_1",
-    "other_chronicle_2",
-    "other_chronicle_3",
-    "secondary_strong_1",
-    "secondary_strong_2",
-    "secondary_1",
-    "secondary_2",
-    "dominant_side_top",
-    "dominant_side_bottom",
-    "secondary_3",
-    "secondary_4",
-    "closing_1",
-    "closing_2",
-    "closing_3",
-  ];
-
-  for (const slotKey of visibleSlots) {
-    assert.equal(
-      $(
-        `[data-slot="${slotKey}"] .composition-interpretive-subtitle`
-      ).length,
-      1,
-      slotKey
-    );
+test("público e pré-visualização preservam os 15 lugares e reservam entradas para os destaques e a abertura", () => {
+  const withEntry = new Set([
+    "dominant_main", "other_chronicle_1", "other_chronicle_2", "other_chronicle_3",
+    "secondary_strong_1", "secondary_3", "secondary_4",
+  ]);
+  for (const markup of [publicMarkup, previewMarkup]) {
+    const $ = load(markup);
+    for (const slot of slots) {
+      const article = $(`article[data-slot="${slot.slot_key}"]`);
+      assert.equal(article.length, 1, slot.slot_key);
+      assert.equal(article.find("h3 a").text(), slot.title_snapshot);
+      assert.equal(article.find("h3 a").attr("href"), slot.link_url_snapshot);
+      assert.equal(article.find("img").attr("src"), slot.image_url_snapshot);
+      assert.equal(article.find(".composition-interpretive-subtitle").text(),
+        withEntry.has(slot.slot_key) ? slot.subtitle_snapshot : "", slot.slot_key);
+    }
   }
-}
-
-test("público e preview aplicam a mesma política editorial de pós-títulos aos 15 slots", () => {
-  assertSubtitlePolicy(publicMarkup);
-  assertSubtitlePolicy(previewMarkup);
 });
 
-test("Para Lá apresenta as cinco imagens editoriais e pós-títulos no público e preview", () => {
+test("arquivo fixo e pré-visualização distinguem a cor da manchete, os destaques dos clubes e as peças secundárias", () => {
+  for (const order of [undefined, ["zone_2", "opening", "zone_1", "beyond", "video"] as const]) {
+    const props = {
+      slots, zone1Title: "Sporting", zone2Title: "FC Porto", headlineTitleColor: "#B4232C",
+      blockOrder: order ? [...order] : undefined,
+    };
+    for (const Component of [PublicHierarchicalComposition, HierarchicalCompositionInterpretivePreview]) {
+      const $ = load(renderToStaticMarkup(<Component {...props} />));
+      assert.equal($(".composition-interpretive-dominant h3").attr("style"), "color:#B4232C");
+      assert.equal($(".composition-left-lead-main h3").attr("style"), "color:#146B3A");
+      assert.equal($(".composition-two-leads-featured h3").attr("style"), "color:#1E4F91");
+      assert.equal($("article h3[style]").length, 3);
+      assert.equal($("[data-left-lead] h2").text(), "Sporting");
+      assert.equal($("[data-two-leads] h2").text(), "FC Porto");
+      if (Component === HierarchicalCompositionInterpretivePreview && order) {
+        assert.equal($("[data-left-lead]").attr("style"), "order:2");
+        assert.equal($("[data-two-leads]").attr("style"), "order:0");
+      }
+    }
+  }
+});
+
+test("Para Lá apresenta as cinco imagens e uma entrada no público e na pré-visualização", () => {
   for (const markup of [publicMarkup, previewMarkup]) {
     const $ = load(markup);
     assert.equal($(".public-beyond-matchday-lead .public-beyond-matchday-subtitle").length, 1);
     assert.equal($("[data-secondary-presentation='image']").length, 4);
-    assert.equal($("[data-secondary-presentation='image'] .public-beyond-matchday-subtitle").length, 4);
+    assert.equal($("[data-clean-grid] .public-beyond-matchday-secondary-card h3").length, 4);
+    assert.equal($("[data-secondary-presentation='image'] .public-beyond-matchday-subtitle").length, 0);
     assert.equal($("[data-secondary-presentation='text']").length, 0);
     for (const [index, item] of beyondMatchdayItems.entries()) {
       const card = $(`.public-beyond-matchday [data-public-slot-position='${index + 1}']`);
@@ -155,15 +160,16 @@ test("Para Lá usa a identidade Jornada quando a imagem falta e preserva os slot
   assert.equal(partial("[data-public-slot-position='5'] img").attr("src"), items[4].imageUrl);
 });
 
-test("as imagens públicas ganham verticalidade apenas no centro da composição de seis", () => {
+test("os formatos das fotografias são os mesmos na histórica e na pré-visualização", () => {
   const sharedExpectedRatios = new Map([
     [".composition-interpretive-dominant .composition-interpretive-media", "3 / 2"],
     [".composition-interpretive-chronicle .composition-interpretive-media", "16 / 9"],
-    [".composition-interpretive-analysis-main .composition-interpretive-media", "2 / 1"],
-    [".composition-interpretive-analysis-side-item .composition-interpretive-media", "2.45 / 1"],
-    [".composition-interpretive-other-featured .composition-interpretive-media", "3 / 1"],
-    [".composition-interpretive-other-second-featured .composition-interpretive-media", "16 / 9"],
-    [".composition-interpretive-other-compact .composition-interpretive-media", "16 / 9"],
+    [".composition-left-lead-main .composition-interpretive-media", "1.92"],
+    [".composition-left-lead-medium .composition-interpretive-media", "4 / 3"],
+    [".composition-left-lead-side-item .composition-interpretive-media", "2.43"],
+    [".composition-two-leads-featured .composition-interpretive-media", "860 / 286"],
+    [".composition-two-leads-second-featured .composition-interpretive-media", "1.61"],
+    [".composition-two-leads-compact .composition-interpretive-media", "1.43"],
   ]);
 
   for (const css of [cssFrom(publicMarkup), cssFrom(previewMarkup)]) {
@@ -171,51 +177,32 @@ test("as imagens públicas ganham verticalidade apenas no centro da composição
       assertDeclaration(cssRule(css, selector), "aspect-ratio", ratio);
     }
     assertDeclaration(cssRule(css, ".public-beyond-matchday-lead .public-beyond-matchday-media"), "aspect-ratio", "16 / 9");
-    assertDeclaration(cssRule(css, ".public-beyond-matchday-secondary-card .public-beyond-matchday-media"), "aspect-ratio", "16 / 9");
+    assertDeclaration(cssRule(css, "[data-clean-grid] .public-beyond-matchday-secondary-card .public-beyond-matchday-media"), "aspect-ratio", "16 / 9");
   }
-
-  const publicCss = cssFrom(publicMarkup);
-  const previewCss = cssFrom(previewMarkup);
-  const tabletStart = publicCss.indexOf("@media (max-width: 980px)");
-  const mobileStart = publicCss.indexOf("@media (max-width: 720px)", tabletStart);
-  const tabletCss = publicCss.slice(tabletStart, mobileStart);
-  const compactMediaSelector = ".composition-interpretive-other-compact .composition-interpretive-media";
-  const analysisMediumMediaSelector = ".composition-interpretive-analysis-medium .composition-interpretive-media";
-
-  assertDeclaration(cssRule(publicCss, compactMediaSelector), "aspect-ratio", "16 / 9");
-  assertDeclaration(cssRule(previewCss, compactMediaSelector), "aspect-ratio", "16 / 9");
-  assert.ok(tabletStart >= 0 && mobileStart > tabletStart);
-  assert.doesNotMatch(tabletCss, /\.composition-interpretive-other-compact\s+\.composition-interpretive-media\s*\{/);
-  assertDeclaration(cssRule(publicCss, analysisMediumMediaSelector), "aspect-ratio", "4 / 3");
-  assertDeclaration(cssRule(previewCss, analysisMediumMediaSelector), "aspect-ratio", "16 / 9");
-  assertDeclaration(cssRule(tabletCss, analysisMediumMediaSelector), "aspect-ratio", "16 / 9");
 });
 
-test("a página pública liberta títulos e o preview preserva os clamps semânticos", () => {
+test("as zonas deixam os títulos completos e conservam as regras próprias da abertura", () => {
   const titleClamps = new Map([
     [".composition-interpretive-dominant .composition-interpretive-title", "4"],
     [".composition-interpretive-chronicle .composition-interpretive-title", "4"],
-    [".composition-interpretive-analysis-main .composition-interpretive-title", "3"],
-    [".composition-interpretive-analysis-medium .composition-interpretive-title", "3"],
-    [".composition-interpretive-analysis-side-item .composition-interpretive-title", "3"],
-    [".composition-interpretive-other-featured .composition-interpretive-title", "2"],
-    [".composition-interpretive-other-second-featured .composition-interpretive-title", "3"],
-    [".composition-interpretive-other-compact .composition-interpretive-title", "3"],
   ]);
 
   const subtitleClamps = new Map([
     [".composition-interpretive-dominant .composition-interpretive-subtitle", "6"],
     [".composition-interpretive-chronicle .composition-interpretive-subtitle", "3"],
-    [".composition-interpretive-analysis-main .composition-interpretive-subtitle", "4"],
-    [".composition-interpretive-analysis-medium .composition-interpretive-subtitle", "2"],
-    [".composition-interpretive-analysis-side-item .composition-interpretive-subtitle", "2"],
-    [".composition-interpretive-other-featured .composition-interpretive-subtitle", "3"],
-    [".composition-interpretive-other-second-featured .composition-interpretive-subtitle", "3"],
-    [".composition-interpretive-other-compact > .composition-interpretive-subtitle", "2"],
   ]);
 
   const publicCss = cssFrom(publicMarkup);
   const previewCss = cssFrom(previewMarkup);
+  const previewTitleRule = cssRule(previewCss, ".composition-interpretive-section .composition-interpretive-title");
+  assertDeclaration(previewTitleRule, "display", "block");
+  assertDeclaration(previewTitleRule, "overflow", "visible");
+  for (const css of [publicCss, previewCss]) {
+    for (const selector of [".composition-left-lead-main .composition-interpretive-subtitle",
+      ".composition-two-leads-left .composition-interpretive-subtitle", "[data-clean-grid] .public-beyond-matchday-subtitle"]) {
+      assertDeclaration(cssRule(css, selector), "overflow", "visible");
+    }
+  }
 
   for (const [selector, lines] of titleClamps) {
     assertDeclaration(
@@ -289,24 +276,18 @@ test("a página pública liberta títulos e o preview preserva os clamps semânt
   }
 });
 
-test("a principal 2 elimina o corte silencioso e as compactas usam uma reserva comum", () => {
-  for (const css of [cssFrom(publicMarkup), cssFrom(previewMarkup)]) {
-    const secondSubtitle = cssRule(css, ".composition-interpretive-other-second-featured .composition-interpretive-subtitle");
-    assert.doesNotMatch(secondSubtitle, /max-height/);
-    assertDeclaration(secondSubtitle, "font-size", "12.5px");
-    assertDeclaration(cssRule(css, ".composition-interpretive-other-compact-column"), "grid-template-rows", "repeat(3, minmax(0, 1fr))");
-    assertDeclaration(cssRule(css, ".composition-interpretive-other-compact .composition-interpretive-title"), "min-height", "calc(3 * 15px * 1.17)");
-    assertDeclaration(cssRule(css, ".composition-interpretive-other-compact > .composition-interpretive-subtitle"), "grid-column", "1 / -1");
-  }
-
+test("os dois destaques têm entradas e os três complementares distribuem o espaço sem alturas fixas", () => {
   for (const markup of [publicMarkup, previewMarkup]) {
     const $ = load(markup);
-    const compactCards = $(".composition-interpretive-other-compact");
-    assert.equal(compactCards.length, 3);
-    compactCards.each((_, element) => {
-      assert.equal($(element).children(".composition-interpretive-subtitle").length, 1);
-      assert.equal($(element).find(".composition-interpretive-copy .composition-interpretive-subtitle").length, 0);
-    });
+    const css = cssFrom(markup);
+    assert.equal($(".composition-two-leads-left .composition-interpretive-subtitle").length, 2);
+    assert.equal($(".composition-two-leads-compact h3").length, 3);
+    assert.equal($(".composition-two-leads-compact p").length, 0);
+    const secondSubtitle = cssRule(css, ".composition-two-leads-second-featured .composition-interpretive-subtitle");
+    assert.doesNotMatch(secondSubtitle, /max-height|line-clamp/);
+    const compact = cssRule(css, ".composition-two-leads-compact-column");
+    assertDeclaration(compact, "grid-template-rows", "auto minmax(35.2px, 1fr) auto minmax(35.2px, 1fr) auto");
+    assert.doesNotMatch(compact, /(?:min-|max-)?height:/);
   }
 });
 
@@ -322,9 +303,11 @@ test("o Editorial continua livre e Para Lá equilibra as linhas sem alturas fixa
     const css = cssFrom(markup);
     const editorialBody = cssRule(css, ".composition-interpretive-editorial-body");
     assert.doesNotMatch(editorialBody, /line-clamp|max-height|overflow/);
-    const secondaryGrid = cssRule(css, ".public-beyond-matchday-secondary-grid");
-    assertDeclaration(secondaryGrid, "grid-auto-rows", "1fr");
+    const secondaryGrid = cssRule(css, "[data-clean-grid] .public-beyond-matchday-secondary-grid");
+    assertDeclaration(secondaryGrid, "grid-auto-rows", "auto");
+    assertDeclaration(secondaryGrid, "align-content", "space-between");
     assert.doesNotMatch(secondaryGrid, /(?:min-|max-)?height:/);
-    assert.equal($("[data-secondary-presentation='image'] .public-beyond-matchday-subtitle").length, 4);
+    assert.equal($("[data-clean-grid] .public-beyond-matchday-secondary-card h3").length, 4);
+    assert.equal($("[data-secondary-presentation='image'] .public-beyond-matchday-subtitle").length, 0);
   }
 });

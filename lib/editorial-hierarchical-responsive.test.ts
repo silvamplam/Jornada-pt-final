@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import { leftLeadStyles } from "../components/public/publicLeftLeadStyles";
+import { twoLeadStyles } from "../components/public/publicTwoLeadStyles";
+
 const renderer = readFileSync("components/public/PublicHierarchicalComposition.tsx", "utf8");
 const compositionStyles = renderer.match(/const hierarchicalCompositionStyles = `([\s\S]*?)`;/)?.[1] ?? "";
 const posteriorStyles = renderer.match(/const hierarchicalPosteriorMomentsStyles = `([\s\S]*?)`;/)?.[1] ?? "";
@@ -19,11 +22,11 @@ test("desktop público usa a arquitetura interpretativa promovida do preview", (
 
   assert.match(desktop, /composition-interpretive-dominant[\s\S]*grid-template-columns: minmax\(0, 5fr\) minmax\(0, 4fr\)/);
   assert.match(desktop, /composition-interpretive-chronicles[\s\S]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
-  assert.match(desktop, /composition-interpretive-analysis-main[\s\S]*grid-column: span 4/);
-  assert.match(desktop, /composition-interpretive-analysis-center[\s\S]*grid-column: span 5/);
-  assert.match(desktop, /composition-interpretive-analysis-side[\s\S]*grid-column: span 3/);
-  assert.match(desktop, /composition-interpretive-other-left[\s\S]*grid-column: span 7/);
-  assert.match(desktop, /composition-interpretive-other-compact-column[\s\S]*grid-column: span 5/);
+  assert.match(leftLeadStyles, /composition-left-lead-main \{\s*grid-column: span 5/);
+  assert.match(leftLeadStyles, /composition-left-lead-center \{\s*grid-column: span 4/);
+  assert.match(leftLeadStyles, /composition-left-lead-side \{\s*grid-column: span 3/);
+  assert.match(twoLeadStyles, /composition-two-leads-left \{\s*grid-column: span 7/);
+  assert.match(twoLeadStyles, /composition-two-leads-compact-column \{\s*grid-column: span 5/);
   assert.match(desktop, /composition-interpretive-news \{[\s\S]*grid-column: span 9/);
   assert.match(desktop, /composition-interpretive-editorial \{[\s\S]*grid-column: span 3/);
   assert.match(compositionStyles, /composition-interpretive-news-full \{\s*grid-column: 1 \/ -1;/);
@@ -33,21 +36,16 @@ test("tablet reorganiza os blocos interpretativos sem alterar a ordem editorial"
   const tablet = mediaBlock(compositionStyles, 980, 720);
 
   assert.match(tablet, /composition-interpretive-opening \{[\s\S]*grid-template-columns: minmax\(0, 1fr\)/);
-  assert.match(tablet, /composition-interpretive-analysis-grid \{[\s\S]*grid-template-columns: minmax\(0, 1fr\)/);
-  assert.match(
-    tablet,
-    /composition-interpretive-analysis-main,[\s\S]*composition-interpretive-analysis-center,[\s\S]*composition-interpretive-analysis-side \{[\s\S]*grid-column: 1;/,
-  );
-  assert.match(tablet, /composition-interpretive-other-games-layout \{[\s\S]*grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(leftLeadStyles, /@container left-lead \(max-width: 948px\)[\s\S]*composition-left-lead-main, \.composition-left-lead-center \{ grid-column: span 6/);
+  assert.match(leftLeadStyles, /composition-left-lead-side \{\s*grid-column: 1 \/ -1;\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(twoLeadStyles, /@container two-leads \(max-width: 820px\)[\s\S]*composition-two-leads-compact-column \{\s*grid-column: 1 \/ -1/);
 });
 
-test("mobile empilha os subblocos que ainda tinham duas ou três colunas", () => {
+test("em ecrãs estreitos a abertura e as zonas passam a uma coluna", () => {
   const mobile = mediaBlock(compositionStyles, 720);
-
-  assert.match(
-    mobile,
-    /composition-interpretive-dominant,[\s\S]*composition-interpretive-chronicles,[\s\S]*composition-interpretive-analysis-medium,[\s\S]*composition-interpretive-other-second-featured,[\s\S]*composition-interpretive-other-compact \{[\s\S]*grid-template-columns: minmax\(0, 1fr\)/,
-  );
+  assert.match(mobile, /composition-interpretive-dominant,\s*\.composition-interpretive-chronicles \{\s*grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(leftLeadStyles, /@container left-lead \(max-width: 548px\)\s*\{\s*\.composition-left-lead-grid \{ display: block/);
+  assert.match(twoLeadStyles, /@container two-leads \(max-width: 548px\)\s*\{\s*\.composition-two-leads-grid,[^{}]*\{ display: block/);
 });
 
 test("momentos posteriores conservam o ritmo responsivo já validado", () => {
