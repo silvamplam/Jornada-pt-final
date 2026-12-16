@@ -15,7 +15,11 @@ import {
 
 Object.assign(globalThis, { React });
 const require = createRequire(import.meta.url);
-require.extensions[".css"] = (module) => { module.exports = {}; };
+// Keep CSS module names truthy so the masthead renders its leading number in tests too.
+require.extensions[".css"] = (module) => {
+  module.exports = { __esModule: true, default: new Proxy({}, { get: (_, name) => name }) };
+};
+const { default: PublicCompetitionNavigation } = require("../components/public/PublicCompetitionNavigation") as typeof import("../components/public/PublicCompetitionNavigation");
 const { default: PublicMatchdayHeader } = require("../components/public/PublicMatchdayHeader") as typeof import("../components/public/PublicMatchdayHeader");
 const { default: PublicMasthead } = require("../components/public/PublicMasthead") as typeof import("../components/public/PublicMasthead");
 
@@ -83,6 +87,31 @@ test("mantem uma unica navegacao sem Jogos, Jornadas ou separador", async () => 
   assert.doesNotMatch(componentSource, /gamesHref|activeArea|PublicCompetitionArea/);
   assert.doesNotMatch(componentSource, /separator|contextCluster|contextGroup|areaLink/);
   assert.doesNotMatch(stylesSource, /\.separator|\.contextCluster|\.contextGroup|\.areaLink/);
+});
+
+test("um só seletor apresenta as ligas disponíveis, com pesquisa apenas acima de seis opções", () => {
+  for (const count of [6, 7]) {
+    const competitions = Array.from({ length: count }, (_, index) => ({
+      label: `Liga ${index}`, slug: `liga-${index}`, href: `/competicoes/liga-${index}/2026-27`, logoUrl: null
+    }));
+    const $ = load(renderToStaticMarkup(React.createElement(PublicMasthead, { competitions })));
+    const nav = $("header nav");
+    assert.equal(nav.length, 1);
+    const trigger = nav.find("button[aria-controls]");
+    assert.equal(trigger.length, 1);
+    assert.equal(trigger.attr("aria-expanded"), "false");
+    assert.equal(trigger.text().trim(), "Ligas");
+    const panel = nav.find('[role="group"][aria-label="Competições"]');
+    assert.equal(panel.length, 1);
+    assert.ok(panel.attr("id"));
+    assert.equal(trigger.attr("aria-controls"), panel.attr("id"));
+    assert.ok(panel.is("[hidden]"));
+    assert.equal(panel.find('input[type="search"]').length, count > 6 ? 1 : 0);
+    assert.deepEqual(panel.find("a").map((_, a) => $(a).attr("href")).get(), competitions.map(c => c.href));
+    assert.deepEqual(panel.find("a").map((_, a) => $(a).text().trim()).get(), competitions.map(c => c.label));
+    assert.equal(nav.find("a").length, count);
+    assert.equal(nav.find('[aria-current]').length, 0);
+  }
 });
 
 test("resolve dinamicamente a competicao ativa e troca o respetivo emblema", async () => {
@@ -261,27 +290,30 @@ test("faz fallback para texto e esconde apenas imagens vazias ou com erro", asyn
   assert.match(componentSource, /event\.currentTarget\.hidden = true/);
   assert.doesNotMatch(componentSource, /onLoad|naturalWidth|naturalHeight/);
   assert.doesNotMatch(componentSource, /MIN_EMBLEM_SOURCE_LONG_EDGE/);
-  assert.doesNotMatch(componentSource, /placeholder|fallback|default-logo/i);
 });
 
-test("mantem emblema e Classificacao na mesma ligacao acessivel", async () => {
-  const componentSource = await readFile(componentUrl, "utf8");
-
-  assert.match(componentSource, /showCompetitionEmblem = true/);
-  assert.match(
-    componentSource,
-    /<Link[\s\S]*?aria-label=\{`Classificação da \$\{activeCompetition\.label\}`\}[\s\S]*?className=\{`\$\{styles\.link\} \$\{styles\.classificationLink\}`\}[\s\S]*?href=\{classificationHref\}[\s\S]*?<img[\s\S]*?<span>Classificação<\/span>[\s\S]*?<\/Link>/
-  );
-  assert.match(componentSource, /alt=""/);
-  assert.match(componentSource, /aria-hidden="true"/);
-  assert.equal(
-    componentSource.match(/href=\{classificationHref\}/g)?.length,
-    1
-  );
+test("mantém o emblema disponível e a classificação na mesma ligação acessível", () => {
+  for (const logoUrl of [competitionFixtures[0].logoUrl, null, "   "]) {
+    const competition = { ...competitionFixtures[0], logoUrl };
+    const $ = load(renderToStaticMarkup(React.createElement(PublicCompetitionNavigation, {
+      competitions: [competition],
+      activeCompetitionSlug: competition.slug,
+      classificationHref: "#classificacao"
+    })));
+    const link = $('nav a[href="#classificacao"]');
+    assert.equal(link.length, 1);
+    assert.equal(link.attr("aria-label"), `Classificação da ${competition.label}`);
+    assert.equal(link.text(), "Classificação");
+    if (logoUrl?.trim()) {
+      assert.equal(link.find('img[alt=""][aria-hidden="true"]').attr("src"), logoUrl.trim());
+    } else {
+      assert.equal($("nav img").length, 0, "sem emblema, a ligação contém apenas texto");
+    }
+  }
 });
 
 test("cada liga mostra um só emblema, a data e a classificação da jornada selecionada", () => {
-  for (const slug of ["liga-portugal", "la-liga", "premier-league"]) {
+  for (const [slug, country] of [["liga-portugal", "Portugal"], ["la-liga", "Espanha"], ["premier-league", "Inglaterra"]]) {
     const href = `/competicoes/${slug}/2026-27/jornadas/14`;
     const current = { label: "Liga de teste", slug, href, logoUrl: null };
     const context = {
@@ -302,20 +334,30 @@ test("cada liga mostra um só emblema, a data e a classificação da jornada sel
     const stack = $(".public-top-stack");
     assert.equal(stack.attr("data-competition"), slug);
     const top = stack.find("header.public-site-topbar");
-    assert.equal(top.find('a[aria-label="Jornada.pt — Jornada 14"][href="/"]').length, 1);
-    assert.match(top.text(), /11 a 14 de dezembro de 2026/);
+    const brand = top.find('a[aria-label="Jornada.pt — Jornada 14"][href="/"]');
+    assert.equal(brand.length, 1);
+    assert.equal(brand.find("svg").length, 1, "o número já não aparece debaixo da marca");
+    assert.equal(brand.find("svg circle").length, 1);
+    assert.equal(top.children('[aria-hidden="true"]').find("svg path").length, 2, "os dois algarismos ficam separados da marca");
     assert.equal(top.find("img").length, 1);
     const emblem = top.find('a[aria-label="Liga de teste"]');
     assert.equal(emblem.attr("href"), href);
+    assert.match(emblem.next().text(), /11 a 14 de dezembro de 2026/);
     assert.equal(emblem.find("img").attr("src"), resolvePublicCompetitionMastheadLogoPresentation(current)?.logoUrl);
 
     const nav = top.find('nav[aria-label="Navegação pública"]');
     assert.equal(nav.length, 1);
     assert.equal(nav.find('img, [role="note"]').length, 0);
-    assert.equal(nav.find('a[aria-current="page"]').attr("href"), href);
+    assert.equal(nav.find("button[aria-controls]").text().trim(), current.label);
+    const selected = nav.find('a[aria-current="page"]');
+    assert.equal(selected.length, 1);
+    assert.equal(selected.attr("href"), href);
+    assert.ok(selected.text().includes(country));
+    assert.equal(selected.find("svg").length, 1);
     const classification = nav.find('a[aria-label="Classificação da Liga de teste"]');
     assert.equal(classification.attr("href"), `${href}#classificacao`);
     assert.equal(classification.text(), "Classificação");
+    assert.equal(classification.closest("[hidden]").length, 0);
     assert.equal(stack.find('.public-matchday-nav-compact a[aria-current="page"]').text(), "J14");
   }
 });
@@ -328,10 +370,19 @@ test("sem jornada, o cabeçalho não inventa um número nem uma classificação"
   })));
   assert.equal($('header a[href="/"][aria-label="Jornada.pt"]').length, 1);
   assert.equal($('header a[aria-label="Competição Norte"]').text(), competition.label);
+  assert.equal($("header > [aria-hidden=true] svg").length, 0);
   assert.equal($('header img, header [role="note"], header a[aria-label^="Classificação"], .public-season-nav-bar').length, 0);
 });
 
-test("mantem liga e Classificacao ativas segundo o contrato visual atual", async () => {
+test("sem opções disponíveis, o topo conserva a marca e não oferece escolhas fictícias", () => {
+  const $ = load(renderToStaticMarkup(React.createElement(PublicMasthead, {
+    competitions: [], activeCompetitionSlug: "inexistente", classificationHref: "#classificacao"
+  })));
+  assert.equal($('header a[href="/"][aria-label="Jornada.pt"]').length, 1);
+  assert.equal($("header nav button, header nav a, header nav input").length, 0);
+});
+
+test("distingue a liga ativa e a classificação sem traço vermelho no seletor", async () => {
   const [componentSource, stylesSource] = await Promise.all([
     readFile(componentUrl, "utf8"),
     readFile(stylesUrl, "utf8")
@@ -339,17 +390,15 @@ test("mantem liga e Classificacao ativas segundo o contrato visual atual", async
 
   assert.match(
     componentSource,
-    /competition\.slug === activeCompetitionSlug \? "page" : undefined/
-  );
-  assert.match(
-    componentSource,
     /aria-current=\{classificationHashIsActive \? "page" : undefined\}/
   );
-  assert.match(
-    stylesSource,
-    /\.competitionLink\[aria-current="page"\],[\s\S]*?\.classificationLink\[aria-current="page"\]\s*\{[\s\S]*?border-bottom-color:\s*#b51220;[\s\S]*?color:\s*#b51220;/
-  );
-  assert.doesNotMatch(stylesSource, /#c40012/);
+  assert.match(cssRule(stylesSource, '.competitionLink[aria-current="page"]'), /color:\s*#033d77/);
+  assert.match(cssRule(stylesSource, '.classificationLink[aria-current="page"] span'), /text-decoration:\s*underline/);
+  assert.doesNotMatch(stylesSource, /#c40012|#b51220|\.trigger::?after/);
+  assert.doesNotMatch(cssRule(stylesSource, ".trigger"), /border-bottom|text-decoration:\s*underline/);
+  const label = cssRule(stylesSource, ".triggerLabel");
+  assert.match(label, /padding:\s*0?\.3em\s+2px/, "há espaço para as descendentes em Liga Portugal");
+  assert.match(label, /text-overflow:\s*ellipsis/);
 });
 
 test("ativa Classificacao apenas quando o hash pertence a pagina atual", async () => {
@@ -385,11 +434,11 @@ test("mantem navegacao horizontal e as proporcoes atuais dos emblemas", async ()
   );
 
   assert.match(navigationRule, /display:\s*flex/);
-  assert.match(navigationRule, /overflow-x:\s*auto/);
-  assert.match(navigationRule, /overflow-y:\s*hidden/);
-  assert.match(navigationRule, /white-space:\s*nowrap/);
-  assert.doesNotMatch(navigationRule, /flex-wrap:\s*wrap/);
-  assert.match(classificationRule, /margin-left:\s*auto/);
+  assert.doesNotMatch(navigationRule, /overflow(?:-[xy])?:\s*(?:auto|hidden|clip)|flex-wrap:\s*wrap/);
+  assert.match(cssRule(stylesSource, ".triggerLabel"), /white-space:\s*nowrap/);
+  assert.match(classificationRule, /white-space:\s*nowrap/);
+  assert.match(cssRule(stylesSource, ".competitionGroup"), /position:\s*absolute/);
+  assert.match(cssRule(stylesSource, ".options"), /overflow:\s*auto/);
 
   assert.match(emblemRule, /width:\s*auto/);
   assert.match(emblemRule, /height:\s*30px/);
@@ -412,7 +461,7 @@ test("mantem navegacao horizontal e as proporcoes atuais dos emblemas", async ()
 
   assert.match(
     stylesSource,
-    /@media \(max-width: 760px\)[\s\S]*?\.competitionEmblem,[\s\S]*?premier-league-lockup[\s\S]*?height:\s*25px[\s\S]*?max-width:\s*84px[\s\S]*?liga-portugal-horizontal[\s\S]*?width:\s*76px[\s\S]*?height:\s*26px[\s\S]*?laliga-horizontal[\s\S]*?width:\s*72px/
+    /@media \(max-width: 704px\)[\s\S]*?\.competitionEmblem,[\s\S]*?premier-league-lockup[\s\S]*?height:\s*25px[\s\S]*?max-width:\s*84px[\s\S]*?liga-portugal-horizontal[\s\S]*?width:\s*76px[\s\S]*?height:\s*26px[\s\S]*?laliga-horizontal[\s\S]*?width:\s*72px/
   );
 
   assert.match(
@@ -465,11 +514,8 @@ test("a Home remove o ticker e conserva a transicao minima antes do carrossel", 
   );
 
   assert.match(transitionBarRule, /height:\s*2px/);
-  assert.match(transitionBarRule, /max-width:\s*none/);
-  assert.match(
-    transitionBarRule,
-    /margin:\s*-1px calc\(-1 \* var\(--public-top-gutter\)\) 0/
-  );
+  assert.match(transitionBarRule, /max-width:\s*1232px/);
+  assert.match(transitionBarRule, /margin:\s*-1px auto 0/);
   assert.match(transitionBarRule, /background:\s*#25292d/);
   assert.doesNotMatch(
     sharedStylesSource,

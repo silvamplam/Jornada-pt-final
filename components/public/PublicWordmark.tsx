@@ -35,11 +35,13 @@ function MatchdayNumber({ number }: { number: number }) {
 type PublicWordmarkProps = {
   className?: string;
   matchdayNumber?: number | null;
+  leadingNumberClassName?: string;
 };
 
-export default function PublicWordmark({ className, matchdayNumber }: PublicWordmarkProps) {
+export default function PublicWordmark({ className, matchdayNumber, leadingNumberClassName }: PublicWordmarkProps) {
   const numbered = matchdayNumber != null && Number.isSafeInteger(matchdayNumber) && matchdayNumber > 0;
-  return (
+  const number = numbered ? <MatchdayNumber number={matchdayNumber} /> : null;
+  const brand = (
     <a className={[styles.wordmark, className].filter(Boolean).join(" ")} href="/"
       aria-label={numbered ? `Jornada.pt — Jornada ${matchdayNumber}` : "Jornada.pt"}>
       <svg className={styles.name} aria-hidden="true" viewBox="-11 -36 651 117"
@@ -65,7 +67,14 @@ export default function PublicWordmark({ className, matchdayNumber }: PublicWord
           </g>
         </g>
       </svg>
-      {numbered ? <MatchdayNumber number={matchdayNumber} /> : null}
+      {!leadingNumberClassName && number}
     </a>
   );
+
+  return leadingNumberClassName && number ? (
+    <>
+      <span className={leadingNumberClassName} aria-hidden="true">{number}</span>
+      {brand}
+    </>
+  ) : brand;
 }

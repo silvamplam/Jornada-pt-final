@@ -31,7 +31,6 @@ export default function PublicMasthead({
     >
       <header className="public-site-topbar" aria-label="Topo do Jornada.pt">
         <div className={headerStyles.context}>
-          {dateLabel ? <span className={headerStyles.date}>{dateLabel.replace(/^(\d+)–(\d+)/, "$1 a $2")}</span> : null}
           {competition ? (
             <a className={headerStyles.competitionIdentity} href={competition.href} aria-label={competition.label}>
               {competitionLogo ? (
@@ -45,9 +44,14 @@ export default function PublicMasthead({
               ) : competition.label}
             </a>
           ) : null}
+          {dateLabel ? <span className={headerStyles.date}>{dateLabel.replace(/^(\d+)–(\d+)/, "$1 a $2")}</span> : null}
           {actions ? <div className="public-site-actions" aria-label="Ações">{actions}</div> : null}
         </div>
-        <PublicWordmark className={headerStyles.matchdayBrand} matchdayNumber={matchdayNumber} />
+        <PublicWordmark
+          className={headerStyles.matchdayBrand}
+          matchdayNumber={matchdayNumber}
+          leadingNumberClassName={headerStyles.number}
+        />
         <PublicCompetitionNavigation
           competitions={competitions}
           activeCompetitionSlug={activeCompetitionSlug}

@@ -6,6 +6,18 @@ import test from "node:test";
 const leagueNewsStylesPath = "components/public/PublicLeagueNewsHeader.module.css";
 const leagueNewsStylesSpecifier = "PublicLeagueNewsHeader.module.css";
 
+const styles = readFileSync(leagueNewsStylesPath, "utf8");
+
+function desktopRule(selector: string) {
+  const desktop = styles.split("@media")[0].replace(/\/\*[\s\S]*?\*\//g, "");
+  const declarations = desktop.split("}").flatMap((rule) => {
+    const [selectors, body] = rule.split("{");
+    return selectors.split(",").some(value => value.trim() === selector) ? [body] : [];
+  });
+  assert.ok(declarations.length, selector);
+  return declarations.join("\n");
+}
+
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const entryPath = join(directory, entry.name);
@@ -56,7 +68,9 @@ test("a marca e os estilos do topo chegam a todas as páginas públicas sem dupl
     "components/public/PublicMatchdayHeader.tsx"
   ].sort());
   assert.deepEqual(consumersOf("<PublicWordmark"), [
-    "app/conteudos/[slug]/page.tsx", "components/public/PublicMasthead.tsx"
+    "app/admin/editorial/redacao-automatica/mesa/agenda/Agenda.tsx",
+    "app/conteudos/[slug]/page.tsx",
+    "components/public/PublicMasthead.tsx"
   ]);
   for (const path of ["app/competicao/[slug]/page.tsx", "app/competicao/[slug]/jornada/[matchday]/page.tsx"]) {
     assert.match(readFileSync(path, "utf8"), /<SiteHeader context=\{context\}/);
@@ -68,7 +82,6 @@ test("a marca e os estilos do topo chegam a todas as páginas públicas sem dupl
 });
 
 test("a variante Liga + Notícias não atravessa a fronteira da barra branca", () => {
-  const styles = readFileSync(leagueNewsStylesPath, "utf8");
   const protectedHooks = [
     ".public-home-games-transition-bar",
     ".public-home-match-strip-static",
@@ -89,19 +102,24 @@ test("a variante Liga + Notícias não atravessa a fronteira da barra branca", (
     false,
     "nenhum seletor global escapa a uma classe local"
   );
-  const shadedBands = styles.match(/\.topStack\[data-competition="liga-portugal"\] :global\(\.public-(?:site-topbar|season-nav-bar)\) \{[^}]*\}/g) ?? [];
-  assert.equal(shadedBands.length, 2);
-  assert.match(shadedBands[0], /site-topbar\) \{\s*border-image: linear-gradient\(#003379, #002a6a 70%, #002662\) 0 fill \/ 0 \/ 0 50vw;\s*\}/);
-  assert.match(shadedBands[1], /season-nav-bar\) \{\s*border-image: linear-gradient\(#001c4a, #00235a 12%, #002153\) 0 fill \/ 0 \/ 0 50vw;\s*\}/);
-  const otherStyles = shadedBands.reduce((css, band) => css.replace(band, ""), styles);
-  assert.doesNotMatch(otherStyles, /(?:linear|radial)-gradient|box-shadow|backdrop-filter/);
-  assert.match(styles, /max-width:\s*1232px/);
-  assert.match(styles, /--league-masthead-height:\s*124px/);
-  assert.match(styles, /min-height:\s*49px/);
+  assert.doesNotMatch(styles, /border-image:|(?:linear|radial)-gradient|box-shadow|backdrop-filter|50vw/);
+  const stack = desktopRule(".topStack:global(.public-top-stack)");
+  assert.match(stack, /background:\s*transparent/);
+  assert.match(stack, /border:\s*0;/);
+  assert.match(stack, /--league-masthead-height:\s*124px/);
+  assert.match(stack, /--season-height:\s*46\.4px/);
+  assert.match(stack, /--league-header-background:\s*#062d61/);
+  assert.match(stack, /--league-header-season:\s*#06244e/);
+  const masthead = desktopRule(".topStack :global(.public-site-topbar)");
+  const season = desktopRule(".topStack :global(.public-season-nav-bar)");
+  for (const band of [masthead, season]) {
+    assert.match(band, /max-width:\s*1232px/);
+    assert.match(band, /margin:\s*0 auto/);
+  }
+  assert.match(masthead, /background:\s*var\(--league-header-background\)/);
+  assert.match(season, /background:\s*var\(--league-header-season\)/);
   assert.doesNotMatch(styles, /(?:^|[^\d])(?:1540|155|61)px/);
-  assert.match(styles, /border-top:\s*2px solid var\(--league-header-accent, #c1172f\)/);
-  assert.match(styles, /background:\s*var\(--league-header-background, #002a6a\)/);
-  assert.match(styles, /a\[aria-current="page"\][\s\S]*?border-bottom-color:\s*var\(--league-header-indicator, #ff5756\)/);
+  assert.doesNotMatch(styles, /--league-header-accent|#c1172f|#ff5756/);
 
   const newsPage = readFileSync("app/noticias/[slug]/page.tsx", "utf8");
   assert.doesNotMatch(newsPage, /public-site-search|>Entrar</);
@@ -114,36 +132,41 @@ test("a variante Liga + Notícias não atravessa a fronteira da barra branca", (
 });
 
 test("só a jornada ativa recebe fundo de destaque na faixa da época de cada liga", () => {
-  const styles = readFileSync(leagueNewsStylesPath, "utf8");
   function rule(selector: string, pseudo = "") {
-    const start = `.topStack :global(${selector})${pseudo}`;
-    const block = styles.split(`${start} {`)[1]?.split("}")[0];
-    assert.ok(block, start);
-    return block;
+    return desktopRule(`.topStack :global(${selector})${pseudo}`);
   }
 
   const season = rule(".public-season-select");
-  assert.match(season, /border:\s*0\.8px solid var\(--league-header-control-border, #688db3\);/);
+  assert.match(season, /border:\s*0;/);
   assert.match(season, /background:\s*transparent;/);
+  assert.match(rule(".public-season-select-wrap", "::after"), /pointer-events:\s*none;/);
   const divider = rule(".public-matchday-leg-nav", "::before");
-  assert.match(divider, /background:\s*var\(--league-header-border, #466589\);/);
-  assert.match(divider, /pointer-events:\s*none;/);
-  const legs = rule(".public-matchday-leg-nav a");
-  assert.match(legs, /border:\s*0\.8px solid transparent;/);
-  assert.match(legs, /background:\s*transparent;/);
-  assert.match(legs, /color:\s*var\(--league-header-muted, #cfdeef\);/);
+  assert.match(divider, /background:\s*#ffffff35;/);
+  assert.match(divider, /width:\s*1px;/);
+  for (const selector of [".public-matchday-leg-nav a", ".public-matchday-nav-compact a"]) {
+    const links = rule(selector);
+    assert.match(links, /border:\s*0;/);
+    assert.doesNotMatch(links, /background:/);
+    assert.match(links, /color:\s*var\(--league-header-muted\);/);
+  }
   const current = rule('.public-matchday-leg-nav a[aria-current="true"]');
   assert.match(current, /font-weight:\s*700;/);
   assert.match(current, /text-decoration:\s*underline 1\.6px;/);
-  assert.match(rule(".public-matchday-leg-nav a:focus-visible"), /color:\s*#ffffff;/);
-  assert.match(styles, /\.public-matchday-nav-compact a\[aria-current="page"\]\) \{\s*background: var\(--league-header-active, #00518e\);/);
+  assert.doesNotMatch(current, /background:/);
+  assert.match(rule(".public-season-nav-bar a:focus-visible"), /outline:\s*2px solid #fff;/);
+  assert.match(rule('.public-matchday-nav-compact a[aria-current="page"]'), /background:\s*var\(--league-header-active\);/);
 });
 
-test("o sufixo discreto acompanha a cor de cada liga, sem mudar os traços da marca", () => {
-  const css = readFileSync(leagueNewsStylesPath, "utf8");
+test("o número fica à esquerda e o ponto da marca acompanha a cor de cada liga", () => {
   const wordmark = readFileSync("components/public/PublicWordmark.module.css", "utf8");
   assert.match(wordmark, /var\(--wordmark-suffix, #7897b8\)/);
-  assert.match(css, /data-competition="premier-league"[^{}]*\{[^}]*--wordmark-suffix: #ac87b5/);
-  assert.match(css, /data-competition="la-liga"[^{}]*\{[^}]*--wordmark-suffix: #531818/);
-  assert.doesNotMatch(css, /stroke-width/);
+  assert.match(desktopRule(".number"), /grid-column:\s*1;/);
+  assert.match(desktopRule(".topStack .matchdayBrand"), /grid-column:\s*3;/);
+  assert.match(desktopRule(".matchdayBrand circle"), /color:\s*var\(--league-header-indicator\)/);
+  const defaults = desktopRule(".topStack:global(.public-top-stack)");
+  assert.match(defaults, /--league-header-indicator:\s*#ff615c/);
+  assert.match(defaults, /--wordmark-suffix:\s*#97b7d6/);
+  assert.match(desktopRule('.topStack[data-competition="premier-league"]:global(.public-top-stack)'), /--wordmark-suffix:\s*#bd96c4/);
+  assert.match(desktopRule('.topStack[data-competition="la-liga"]:global(.public-top-stack)'), /--wordmark-suffix:\s*#531818/);
+  assert.doesNotMatch(styles, /stroke-width/);
 });

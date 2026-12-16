@@ -4,6 +4,11 @@ export const publicTopNavigationStyles = `
     --public-top-gutter: 24px;
   }
 
+  /* The article strip has no extra bleed outside its own frame. */
+  .news-article-shell:not(.public-matchday-editorial-shell) {
+    --public-header-gutter: 24px;
+  }
+
   .public-top-stack {
     position: sticky;
     top: 0;
@@ -100,8 +105,8 @@ export const publicTopNavigationStyles = `
 
   .public-home-games-transition-bar {
     height: 2px;
-    max-width: none;
-    margin: -1px calc(-1 * var(--public-top-gutter)) 0;
+    max-width: 1232px;
+    margin: -1px auto 0;
     background: #25292d;
   }
 
@@ -315,6 +320,10 @@ export const publicTopNavigationStyles = `
   }
 
   @media (max-width: 760px) {
+    .news-article-shell:not(.public-matchday-editorial-shell) {
+      --public-header-gutter: 16px;
+    }
+
     .public-matchday-shell {
       --public-top-gutter: 16px;
     }

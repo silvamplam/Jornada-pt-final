@@ -1,5 +1,20 @@
 import type { PublicCompetitionMenuItem } from "@/lib/public-competition-menu";
 
+// Only annotate competitions already present in the public menu.
+const competitionCountries = new Map([
+  ["liga-portugal", "Portugal"],
+  ["liga-portugal-2", "Portugal"],
+  ["la-liga", "Espanha"],
+  ["premier-league", "Inglaterra"],
+  ["serie-a", "Itália"],
+  ["ligue-1", "França"],
+  ["bundesliga", "Alemanha"]
+]);
+
+export function publicCompetitionCountry(slug: string): string | undefined {
+  return competitionCountries.get(slug);
+}
+
 // Navigation-only overrides, keyed by the public canonical slug. Keeping these
 // here avoids changing competitions.logo_url, which is consumed elsewhere.
 

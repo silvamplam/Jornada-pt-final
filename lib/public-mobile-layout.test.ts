@@ -22,35 +22,48 @@ function mediaBlock(source: string, width: number) {
 }
 
 function rule(source: string, selector: string) {
-  const start = source.indexOf(`${selector} {`);
+  const direct = source.indexOf(`${selector} {`);
+  const start = direct < 0 ? source.indexOf(`${selector},`) : direct;
   assert.ok(start >= 0, `missing ${selector}`);
   return source.slice(source.indexOf("{", start) + 1, source.indexOf("}", start));
 }
 
 test("mobile masthead contains both season rows and stays in document flow above games", () => {
-  const mobile = mediaBlock(header, 760);
-  const tablet = mediaBlock(header, 980);
-  assert.match(rule(mobile, ".topStack:global(.public-top-stack)"), /position:\s*relative/);
-  for (const source of [tablet, mobile]) {
-    assert.match(rule(source, ".topStack :global(.public-season-nav-inner)"), /height:\s*auto/);
-  }
-  assert.match(rule(mobile, '.topStack :global(nav[aria-label="Navegação pública"] [role="group"])'), /display:\s*contents/);
-  for (const selector of [
-    '.topStack :global(nav[aria-label="Navegação pública"] a)',
-    '.topStack :global(.public-matchday-leg-nav a)',
-    '.topStack :global(.public-matchday-nav-compact a)',
-    '.topStack :global(.public-season-select)',
-  ]) assert.match(rule(mobile, selector), /min-height:\s*44px/);
+  const phone = mediaBlock(header, 620);
+  const stack = ".topStack:global(.public-top-stack)";
+  assert.match(rule(header, stack), /position:\s*sticky/);
+  assert.match(rule(mediaBlock(header, 760), stack), /position:\s*relative/);
+  assert.match(rule(mediaBlock(header, 888), stack), /--season-height:\s*44px/);
+  assert.match(rule(phone, '.topStack :global(nav[aria-label="Navegação pública"])'), /grid-column:\s*1 \/ -1/);
+  assert.match(rule(phone, ".topStack :global(.public-season-nav-inner)"), /grid-template-columns:\s*minmax\(0, 1fr\)/);
+  const rounds = rule(phone, ".topStack :global(.public-matchday-nav-compact)");
+  assert.match(rounds, /grid-row:\s*2;/);
+  assert.match(rounds, /scroll-snap-type:\s*x proximity/);
+  assert.match(rule(phone, ".topStack :global(.public-matchday-nav-compact a)"), /flex-basis:\s*44\.8px/);
+  assert.match(rule(header, ".topStack :global(.public-season-select)"), /min-height:\s*44px/);
+  assert.match(rule(header, ".topStack :global(.public-matchday-leg-nav a)"), /min-height:\s*var\(--season-height\)/);
   assert.equal(header.match(/@media \(max-width: 760px\)/g)?.length, 1);
   assert.doesNotMatch(header, /@media \(max-width: 520px\)/);
+});
+
+test("the league picker and classification remain reachable alongside a single column of mobile results", () => {
+  const selector = readFileSync("components/public/PublicCompetitionNavigation.module.css", "utf8");
+  const phone = mediaBlock(selector, 620);
+  for (const target of [".trigger", ".classificationLink"]) {
+    assert.match(rule(selector, target), /min-height:\s*44px/);
+  }
+  assert.match(rule(phone, ".navigation"), /justify-content:\s*space-between/);
+  assert.match(rule(phone, '.competitionGroup[data-searchable="true"] .options'), /grid-template-columns:\s*minmax\(0, 1fr\)/);
+  assert.match(rule(phone, ".competitionLink"), /min-height:\s*48px/);
 });
 
 test("the small league logo keeps an accessible label at every width, with text fallback", () => {
   const component = readFileSync("components/public/PublicMasthead.tsx", "utf8");
   assert.match(component, /className=\{headerStyles\.competitionIdentity\}[^>]*aria-label=\{competition\.label\}/);
   assert.match(component, /competitionLogo \? \(\s*<img\s+alt=""[^>]*\/>\s*\) : competition\.label/);
-  assert.match(rule(header, ".competitionIdentity img"), /width:\s*80px/);
-  assert.match(rule(mediaBlock(header, 760), ".competitionIdentity img"), /width:\s*72px/);
+  assert.match(rule(header, ".competitionIdentity img"), /width:\s*82\.4px/);
+  assert.match(rule(header, ".competitionIdentity img"), /object-fit:\s*contain/);
+  assert.match(rule(mediaBlock(header, 620), ".competitionIdentity img"), /width:\s*70\.4px/);
 });
 
 test("one-column mobile highlight rule reaches three stories without affecting the Home scope", () => {
@@ -102,8 +115,8 @@ test("horizontal formats cap measured geometry without cropping or upscaling", (
 
 test("white La Liga masthead text has at least 4.5:1 contrast on the darker coral", () => {
   const theme = rule(header, '.topStack[data-competition="la-liga"]:global(.public-top-stack)');
-  assert.match(theme, /--league-header-ink:\s*#ffffff;/);
-  assert.match(theme, /--league-header-muted:\s*#ffffff;/);
+  assert.match(rule(header, ".topStack:global(.public-top-stack)"), /color:\s*#fff(?:fff)?;/);
+  assert.match(theme, /--league-header-muted:\s*#fff(?:fff)?;/);
   const hex = theme.match(/--league-header-background:\s*#([a-f\d]{6});/i)?.[1];
   assert.ok(hex);
   const linear = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
