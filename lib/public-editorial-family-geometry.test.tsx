@@ -220,7 +220,9 @@ test("um lugar vazio não promove outra notícia e o modelo 1+2+3 continua autó
   const tiered = load(renderToStaticMarkup(<PublicFlexibleZoneContent zone={zone("zone", "six_news_1_2_3", 6, "Benfica")}
     matchdayNumber={7} />));
   assert.equal(tiered("[data-left-lead]").length, 0);
-  assert.equal(tiered(".public-six-news-tiered-subtitle").length, 6);
+  assert.equal(tiered(".public-six-news-tiered-subtitle").length, 1);
+  assert.equal(tiered("[data-editorial-tier=lead] .public-six-news-tiered-subtitle").text(), "Pós-título 1");
+  assert.doesNotMatch(rule(tiered("style").text(), ".public-six-news-tiered-subtitle"), /line-clamp|overflow:\s*hidden/);
 });
 
 test("cinco equilibradas na viva usam sempre dois destaques e três complementares", () => {

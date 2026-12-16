@@ -26,17 +26,25 @@ function render(items = Array.from({ length: 6 }, (_, index) => item(index + 1))
     zone={createPublicFlexibleZone({ key: "teste", publicTitle: "Atualidade", visualFamily: family, items })} />));
 }
 
-test("renderer partilhado distribui seis notícias por 1 + 2 + 3, cada uma com imagem, resumo e ligação", () => {
+test("1 + 2 + 3 mantém as seis notícias e reserva o pós-título ao destaque", () => {
   const $ = render();
   assert.deepEqual($("[data-editorial-tier]").map((_, row) => $(row).find("article").length).get(), [1, 2, 3]);
   assert.equal($("article img").length, 6);
   for (let position = 1; position <= 6; position += 1) {
     const card = $(`article[data-public-slot-position="${position}"]`);
     assert.equal(card.find("img").attr("src"), `/editorial-${position}.jpg`);
+    assert.equal(card.find(".public-six-news-tiered-label").text(), item(position).label);
     assert.equal(card.find("h3").text(), item(position).title);
     assert.equal(card.find("h3 a").attr("href"), `/noticias/${position}`);
-    assert.equal(card.find("p").text(), item(position).subtitle);
+    assert.equal(card.find("p").length, position === 1 ? 1 : 0);
   }
+  assert.equal($("[data-editorial-tier=lead] p").text(), item(1).subtitle);
+});
+
+test("um destaque sem pós-título não deixa um parágrafo vazio nem exibe o das peças seguintes", () => {
+  const $ = render([{ ...item(1), subtitle: "   " }, item(2), item(4)]);
+  assert.equal($("article").length, 3);
+  assert.equal($("article p").length, 0);
 });
 
 test("imagem editorial ausente usa o fallback Jornada sem perder nenhuma das seis imagens", () => {
@@ -51,6 +59,7 @@ test("lugares vagos não promovem artigos nem mudam o seu nível editorial", () 
   assert.equal($("[data-editorial-tier=lead]").length, 0);
   assert.equal($("[data-editorial-tier=middle] article").attr("data-public-slot-position"), "3");
   assert.equal($("[data-editorial-tier=final] article").attr("data-public-slot-position"), "6");
+  assert.equal($("article p").length, 0);
   assert.equal($(".public-six-news-tiered-vacancy").length, 3);
 });
 

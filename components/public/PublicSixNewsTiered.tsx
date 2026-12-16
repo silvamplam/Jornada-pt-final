@@ -89,24 +89,10 @@ const styles = `
   .public-six-news-tiered-row[data-editorial-tier="lead"] .public-six-news-tiered-title { font-size: 28px; line-height: 1.15; }
   .public-six-news-tiered-row[data-editorial-tier="middle"] .public-six-news-tiered-title { font-size: 20px; }
   .public-six-news-tiered-subtitle {
-    display: -webkit-box;
-    overflow: hidden;
     margin: 0;
     color: #526174;
-    font: 400 12px/1.4 "Segoe UI", Arial, sans-serif;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 1;
-    line-clamp: 1;
-  }
-  .public-six-news-tiered-row[data-editorial-tier="lead"] .public-six-news-tiered-subtitle {
-    font-size: 14px;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-  }
-  .public-six-news-tiered-row[data-editorial-tier="middle"] .public-six-news-tiered-subtitle {
-    font-size: 13px;
-    -webkit-line-clamp: 1;
-    line-clamp: 1;
+    font: 400 14px/1.4 "Segoe UI", Arial, sans-serif;
+    overflow-wrap: anywhere;
   }
   @media (min-width: 681px) {
     /* Widen the lead image leftward, preserving its height and the mobile layout. */
@@ -151,9 +137,6 @@ const styles = `
     .public-six-news-tiered-row[data-editorial-tier="middle"] .public-six-news-tiered-media,
     .public-six-news-tiered-row[data-editorial-tier="final"] .public-six-news-tiered-media { aspect-ratio: 4 / 3; min-height: 0; }
     .public-six-news-tiered-row[data-editorial-tier="middle"] .public-six-news-tiered-title { font-size: 19px; }
-    .public-six-news-tiered-row[data-editorial-tier="middle"] .public-six-news-tiered-subtitle,
-    .public-six-news-tiered-subtitle { font-size: 13px; -webkit-line-clamp: 2; line-clamp: 2; }
-    .public-six-news-tiered-row[data-editorial-tier="final"] .public-six-news-tiered-subtitle { -webkit-line-clamp: 1; line-clamp: 1; }
   }
 `;
 
@@ -186,7 +169,9 @@ export default function PublicSixNewsTiered({
                   style={tier.key === "lead" && liveHeading?.leadTitleColor ? { color: liveHeading.leadTitleColor } : undefined}>
                   <a href={slot.item.linkUrl}>{slot.item.title}</a>
                 </h3>
-                {slot.item.subtitle ? <p className="public-six-news-tiered-subtitle">{slot.item.subtitle}</p> : null}
+                {tier.key === "lead" && slot.item.subtitle?.trim() ? (
+                  <p className="public-six-news-tiered-subtitle">{slot.item.subtitle}</p>
+                ) : null}
               </div>
             </article>
           ) : (
