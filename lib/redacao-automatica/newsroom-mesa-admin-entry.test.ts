@@ -95,7 +95,7 @@ test("Mesa: fronteira administrativa real, sem rede nem dados de produção", as
       }
     });
     await t.test("logout apaga o cookie e o pedido seguinte deixa de passar", async () => {
-      const response = await logout();
+      const response = await logout(new NextRequest(origin + "/api/admin/logout", { method: "POST" }));
       assert.equal(response.status, 303); assert.equal(response.cookies.get(ADMIN_SESSION_COOKIE)?.maxAge, 0);
       assert.equal((await middleware(request(paths[0]))).status, 303);
     });

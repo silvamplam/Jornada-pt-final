@@ -1,3 +1,5 @@
+import { isNewsroom, verifiedDevice } from "./newsroom-access";
+
 export const ADMIN_SESSION_COOKIE = "jornada_admin_session";
 export const ADMIN_SESSION_MAX_AGE_SECONDS = 60 * 60 * 8;
 
@@ -63,6 +65,10 @@ export async function verifyAdminSession(value?: string): Promise<boolean> {
 
   if (!secret || !value) {
     return false;
+  }
+
+  if (isNewsroom(value)) {
+    return Boolean(await verifiedDevice(value).catch(() => null));
   }
 
   const parts = value.split(".");
