@@ -1,0 +1,11 @@
+.main { min-height: 100dvh; display: grid; place-items: center; padding: 20px; background: #eef2f6; color: #17212d; font: 16px/1.5 Arial, sans-serif; }
+.main section { width: min(100%, 480px); min-width: 0; padding: clamp(20px,5vw,36px); border-top: 4px solid #e5252a; background: white; box-shadow: 0 12px 36px #10151b12; }
+.main section > div { color: #c01620; font-size: 15px; font-weight: 900; }
+.main h1 { margin: 6px 0 16px; font-size: 28px; line-height: 1.15; }
+.main p { color: #465563; margin: 12px 0; }
+.main button, .main a { display: block; text-align: center; font: bold 15px/1.4 Arial,sans-serif; text-decoration: none; padding: 12px; margin-top: 12px; color: #123355; background: #eff3f7; border-radius: 5px; }
+.main button { width: 100%; color: white; background: #123355; cursor: pointer; border: 0; }
+.main button[value="revoke"] { background: #b51a24; }
+.main input, .main code { display: block; width: 100%; box-sizing: border-box; margin: 8px 0; border: 1px solid #b6c1ca; padding: 12px; border-radius: 5px; background: #f5f8fa; overflow-wrap: anywhere; user-select: all; }
+.main details { margin: 18px 0; }
+.main summary { font-weight: bold; cursor: pointer; }
