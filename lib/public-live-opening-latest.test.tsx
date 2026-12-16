@@ -34,7 +34,9 @@ test("a abertura com Últimas conserva o fluxo, a hora e o antetítulo completo,
   const $ = opening("matchday");
   assert.equal($(".public-news-meta time").first().attr("datetime"), "23:12");
   assert.equal($(".public-news-meta span").text(), "Clube A 0-4 Clube B");
-  assert.match($(".public-news-meta").first().text(), /23:12 · REAÇÕES/);
+  assert.equal($(".public-news-meta").first().text(), "23:12 REAÇÕES Clube A 0-4 Clube B");
+  assert.equal($(".public-news-meta time + .public-news-context").length, 1);
+  assert.equal($(".public-news-meta .public-news-context > span").text(), "Clube A 0-4 Clube B");
   assert.equal($(".public-news-meta time").length, 2);
   assert.equal($(".public-news-meta").last().text(), "Atualização");
   assert.equal($(".public-news-subtitle, .public-news-thumb").length, 0);
@@ -109,8 +111,20 @@ test("só a hora recebe o destaque em Últimas, em qualquer posição", () => {
     assert.deepEqual(meta.find("time").map((_, e) => $(e).text()).get(), ["01:12", "1:11", "23:12", "22:01"]);
     assert.equal(meta.eq(1).find("time").attr("datetime"), "01:11");
     assert.deepEqual(meta.map((_, el) => $(el).text()).get(),
-      labels.map(label => opening ? label.replace(" | ", " ") : label));
+      labels.map(label => opening ? label.replace(" · ", " ").replace(" | ", " ") : label));
     assert.match($("style").text(), /\.public-news-list \.public-news-label \{[^}]*color: #002a6a;/);
     assert.match($("style").text(), /\.public-news-list \.public-news-label time \{[^}]*color: #c40012;/);
   }
+});
+
+test("só a abertura separa a hora do contexto e alinha o assunto por baixo da primeira linha", () => {
+  const items = ["13:06 · BENFICA | Roger Schmidt", "09:30 PORTO", "09:30", "SPORTING | Mercado", "1:05 · "]
+    .map((timeLabel, index) => ({ id: String(index), timeLabel, title: "Notícia" }));
+  const $ = load(renderToStaticMarkup(<PublicLatestNewsBlock items={items} fitLiveOpening />));
+  const contexts = $(".public-news-meta > time + .public-news-context");
+  assert.deepEqual(contexts.map((_, el) => $(el).text()).get(), ["BENFICA Roger Schmidt", "PORTO"]);
+  assert.equal(contexts.first().children("span").text(), "Roger Schmidt");
+  assert.equal($(".public-news-meta").eq(3).text(), "SPORTING Mercado");
+  assert.equal($(".public-news-meta").last().text(), "1:05");
+  assert.match($("style").text(), /time \+ \.public-news-context::before\s*\{[^}]*block-size: 1px;/);
 });

@@ -106,6 +106,35 @@ const latestLabelStyles = `
     color: #c40012;
     white-space: nowrap;
   }
+
+  .public-news-list .public-news-meta {
+    display: flex;
+    align-items: baseline;
+    column-gap: 1.19em;
+  }
+
+  .public-news-list .public-news-meta time {
+    flex: none;
+    min-inline-size: 3.06em;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+  }
+
+  .public-news-meta .public-news-context {
+    position: relative;
+    min-inline-size: 0;
+  }
+
+  /* Keep the dash in the gap, level with the first line even when it wraps. */
+  .public-news-meta time + .public-news-context::before {
+    content: "";
+    position: absolute;
+    inline-size: 0.55em;
+    block-size: 1px;
+    inset-inline-start: -0.91em;
+    inset-block-start: calc(0.5lh - 0.5px);
+    background: currentColor;
+  }
 `;
 
 function LatestTimeLabel({ label, color, opening }: {
@@ -116,7 +145,8 @@ function LatestTimeLabel({ label, color, opening }: {
   const text = label.trim();
   const clock = text.match(/^([01]?\d|2[0-3]):[0-5]\d(?=$|[\s·|])/u)?.[0];
   const context = text.slice(clock?.length ?? 0).trim();
-  const [first, ...rest] = opening ? context.split(" | ") : [context];
+  const heading = opening && clock ? context.replace(/^[·|–—-]\s*/u, "") : context;
+  const [first, ...rest] = opening ? heading.split(" | ") : [heading];
 
   return (
     <div className={opening ? "public-news-label public-news-meta" : "public-news-label"}>
@@ -125,8 +155,13 @@ function LatestTimeLabel({ label, color, opening }: {
           {clock}
         </time>
       )}
-      {clock && first && " "}{first}
-      {rest.length > 0 && <> <span>{rest.join(" | ")}</span></>}
+      {clock && first && " "}
+      {opening && first ? (
+        <div className="public-news-context">
+          {first}
+          {rest.length > 0 && <> <span>{rest.join(" | ")}</span></>}
+        </div>
+      ) : first}
     </div>
   );
 }
