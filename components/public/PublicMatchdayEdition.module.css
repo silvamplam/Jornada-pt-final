@@ -573,8 +573,11 @@ main.historical :is(
   composes: matchStrip;
 }
 
-.articleFrame {
+/* Align news with the editorial's 26px inset at full width. */
+.articleFrame:global(.news-article-layout) {
+  --article-inset: clamp(8px, 2vw, 26px);
   container-type: inline-size;
+  padding-inline-start: var(--article-inset);
 }
 
 .articleKicker {
@@ -598,12 +601,13 @@ main.historical :is(
   pointer-events: none;
   z-index: -1;
   inset-block: calc(var(--edition-strip-inner-rule) - var(--edition-strip-height) - var(--article-top-gap)) 0;
-  inset-inline-start: calc((var(--article-text-frame, 100cqi) - var(--article-paper-width, 100cqi)) / 2);
-  width: var(--article-paper-width, 100cqi);
+  /* The news container's inline size excludes its padding. Keep the fade flush with the strip. */
+  inset-inline-start: calc((var(--article-text-frame, 100cqi) - var(--article-paper-width, 100cqi)) / 2 - var(--article-inset, 0px));
+  width: calc(var(--article-paper-width, 100cqi) + var(--article-inset, 0px));
   background: linear-gradient(to bottom, var(--edition-strip-paper), #fff);
 }
 
-/* The article starts at the same edge as the games, even without a sidebar. */
+/* The article frame and strip share the same outer edges, even without a sidebar. */
 .articleFrame,
 .articleStrip:global(.public-league-match-strip-scroll) {
   width: 100%;
