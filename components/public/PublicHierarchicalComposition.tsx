@@ -336,7 +336,7 @@ const hierarchicalCompositionStyles = `
     display: block;
     overflow: hidden;
     width: min(100%, 158px);
-    background: #ffffff;
+    background: transparent;
     color: inherit;
     text-decoration: none;
   }
@@ -367,7 +367,6 @@ const hierarchicalCompositionStyles = `
       align-items: flex-start;
       height: 100%;
       max-height: 320px;
-      background: transparent;
       overflow: visible;
     }
 

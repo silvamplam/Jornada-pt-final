@@ -164,28 +164,12 @@ const articlePageStyles = `
     top: 128px;
   }
 
-  .news-article-ad {
-    display: grid;
-    min-height: 300px;
-    place-items: center;
-    border: 1px solid #dfe5eb;
-    border-radius: 8px;
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.66)),
-      linear-gradient(135deg, #eef4f6, #e5ecf2 55%, #f5f0e8);
-    color: #7a8794;
-    font-size: 12px;
-    font-weight: 850;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
   .news-article-ad-link {
     display: block;
     min-height: 0;
     overflow: hidden;
-    padding: 0;
-    background: #ffffff;
+    padding: 1px;
+    background: transparent;
     color: inherit;
     text-decoration: none;
   }

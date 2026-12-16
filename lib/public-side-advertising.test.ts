@@ -53,6 +53,24 @@ test("a publicidade lateral mantém a sua configuração sem fallback", () => {
   );
 });
 
+test("a publicidade lateral deixa ver o fundo das notícias e dos editoriais", () => {
+  const editorial = source(
+    "app/competicoes/[competitionSlug]/[seasonLabel]/jornadas/[matchdayNumber]/editorial/page.tsx",
+  );
+  const composition = source("components/public/PublicHierarchicalComposition.tsx");
+
+  for (const page of [article, editorial, composition]) {
+    const rules = page.match(
+      /\.(?:news-article-ad(?:-link)?|composition-interpretive-editorial-ad-slot > a)\s*\{[^}]*\}/g,
+    );
+    assert.ok(rules);
+    for (const rule of rules) {
+      assert.doesNotMatch(rule, /background(?:-color|-image)?:(?!\s*(?:transparent|none);)/);
+      assert.doesNotMatch(rule, /border:(?!\s*(?:0|none);)/);
+    }
+  }
+});
+
 test("a publicidade inativa não deixa a coluna publicitária vazia", () => {
   assert.match(
     layout,

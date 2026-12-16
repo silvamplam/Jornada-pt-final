@@ -133,7 +133,7 @@ const styles = `
     display: block;
     overflow: hidden;
     width: min(100%, 252px);
-    background: #ffffff;
+    background: transparent;
     color: inherit;
     text-decoration: none;
   }
