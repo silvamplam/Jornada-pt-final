@@ -342,12 +342,13 @@ test("cada liga mostra um só emblema, a data e a classificação da jornada sel
     assert.equal(top.find("img").length, 1);
     const emblem = top.find('a[aria-label="Liga de teste"]');
     assert.equal(emblem.attr("href"), href);
-    assert.match(emblem.next().text(), /11 a 14 de dezembro de 2026/);
+    assert.match(top.text(), /11 a 14 de dezembro de 2026/);
     assert.equal(emblem.find("img").attr("src"), resolvePublicCompetitionMastheadLogoPresentation(current)?.logoUrl);
 
     const nav = top.find('nav[aria-label="Navegação pública"]');
     assert.equal(nav.length, 1);
-    assert.equal(nav.find('img, [role="note"]').length, 0);
+    assert.equal(nav.find('[role="note"]').length, 0);
+    assert.equal(nav.find("img").get(0), emblem.find("img").get(0));
     assert.equal(nav.find("button[aria-controls]").text().trim(), current.label);
     const selected = nav.find('a[aria-current="page"]');
     assert.equal(selected.length, 1);
@@ -359,6 +360,20 @@ test("cada liga mostra um só emblema, a data e a classificação da jornada sel
     assert.equal(classification.text(), "Classificação");
     assert.equal(classification.closest("[hidden]").length, 0);
     assert.equal(stack.find('.public-matchday-nav-compact a[aria-current="page"]').text(), "J14");
+  }
+});
+
+test("a data da bancada mantém os dois extremos e suporta dias únicos e datas em aberto", () => {
+  for (const [label, expected] of [
+    ["9 de agosto de 2026", "9 de agosto de 2026"],
+    ["28 de fevereiro–2 de março de 2027", "28 de fevereiro – 2 de março de 2027"],
+    ["30 de dezembro de 2026 – 2 de janeiro de 2027", "30 de dezembro de 2026 – 2 de janeiro de 2027"],
+    ["Data por definir", "Data por definir"],
+  ]) {
+    const $ = load(renderToStaticMarkup(React.createElement(PublicMasthead, {
+      competitions: [], dateLabel: label, matchdayNumber: 1
+    })));
+    assert.equal($("header").text(), expected);
   }
 });
 

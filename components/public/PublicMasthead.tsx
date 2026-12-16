@@ -18,6 +18,22 @@ type PublicMastheadProps = {
   children?: ReactNode;
 };
 
+function EditionDate({ label }: { label: string }) {
+  // A range spanning months or seasons needs both month names.
+  const dates = label.match(/^(\d{1,2})(?:\s*(?:–|-|a)\s*(\d{1,2}))? de (\p{L}+ de \d{4})$/u);
+  if (!dates) {
+    return <span className={headerStyles.fullDate}>{label.replace(/\s*–\s*/g, " – ")}</span>;
+  }
+  const [, start, end, month] = dates;
+  return (
+    <span className={headerStyles.date}>
+      <span className={headerStyles.days}>{start}{end && <> <i>a</i> {end}</>}</span>
+      <span className={headerStyles.joiner}> de </span>
+      <span>{month}</span>
+    </span>
+  );
+}
+
 export default function PublicMasthead({
   competitions, activeCompetitionSlug, classificationHref, dateLabel, matchdayNumber, actions, children
 }: PublicMastheadProps) {
@@ -30,35 +46,40 @@ export default function PublicMasthead({
       data-competition={activeCompetitionSlug || undefined}
     >
       <header className="public-site-topbar" aria-label="Topo do Jornada.pt">
-        <div className={headerStyles.context}>
-          {competition ? (
-            <a className={headerStyles.competitionIdentity} href={competition.href} aria-label={competition.label}>
-              {competitionLogo ? (
-                <img
-                  alt=""
-                  data-variant={competitionLogo.variant}
-                  height={competitionLogo.intrinsicHeight}
-                  src={competitionLogo.logoUrl}
-                  width={competitionLogo.intrinsicWidth}
-                />
-              ) : competition.label}
-            </a>
-          ) : null}
-          {dateLabel ? <span className={headerStyles.date}>{dateLabel.replace(/^(\d+)–(\d+)/, "$1 a $2")}</span> : null}
-          {actions ? <div className="public-site-actions" aria-label="Ações">{actions}</div> : null}
-        </div>
+        <div className={headerStyles.tribune} aria-hidden="true" />
+        {competitions.length > 0 && (
+          <PublicCompetitionNavigation
+            competitions={competitions}
+            activeCompetitionSlug={activeCompetitionSlug}
+            classificationHref={classificationHref}
+            showMessageTicker={false}
+            showCompetitionEmblem={false}
+            competitionIdentity={competition ? (
+              <a className={headerStyles.competitionIdentity} href={competition.href} aria-label={competition.label}>
+                {competitionLogo ? (
+                  <img
+                    alt=""
+                    data-variant={competitionLogo.variant}
+                    height={competitionLogo.intrinsicHeight}
+                    src={competitionLogo.logoUrl}
+                    width={competitionLogo.intrinsicWidth}
+                  />
+                ) : competition.label}
+              </a>
+            ) : null}
+          />
+        )}
         <PublicWordmark
           className={headerStyles.matchdayBrand}
           matchdayNumber={matchdayNumber}
           leadingNumberClassName={headerStyles.number}
         />
-        <PublicCompetitionNavigation
-          competitions={competitions}
-          activeCompetitionSlug={activeCompetitionSlug}
-          classificationHref={classificationHref}
-          showMessageTicker={false}
-          showCompetitionEmblem={false}
-        />
+        {(dateLabel || actions) && (
+          <div className={headerStyles.context}>
+            {dateLabel && <EditionDate label={dateLabel} />}
+            {actions ? <div className="public-site-actions" aria-label="Ações">{actions}</div> : null}
+          </div>
+        )}
       </header>
       {children}
     </div>

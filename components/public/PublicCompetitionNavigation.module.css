@@ -428,3 +428,75 @@
     display: none;
   }
 }
+
+/* The masthead keeps the league picker above its identity and classification. */
+.navigation[data-message-ticker="false"] {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto;
+  height: auto;
+  gap: 0;
+  padding-top: 2.6px;
+  font-size: clamp(13px, 1.46vw, 13.6px);
+}
+
+.navigation[data-message-ticker="false"] .selector {
+  grid-column: 1 / -1;
+  position: relative;
+}
+
+.navigation[data-message-ticker="false"] .trigger {
+  font: 400 clamp(20px, 2.1vw, 23.2px)/1.26 "Jornada Date", Georgia, serif;
+  gap: 11.2px;
+}
+
+.navigation[data-message-ticker="false"] .triggerLabel {
+  letter-spacing: -.012em;
+  padding-block: .1em;
+  -webkit-text-stroke: .012em currentColor;
+}
+
+.navigation[data-message-ticker="false"] .trigger svg {
+  color: var(--league-header-muted);
+  width: 11.2px;
+  height: 7.2px;
+}
+
+.navigation[data-message-ticker="false"] .classificationLink {
+  padding-left: var(--context-gap);
+  margin-left: var(--context-gap);
+}
+
+.navigation[data-message-ticker="false"] .classificationLink::before {
+  content: "";
+  height: 15.2px;
+  border-color: #c0d8f85c;
+}
+
+@media (min-width: 800px) and (pointer: fine) {
+  .navigation[data-message-ticker="false"] :is(.trigger, .classificationLink) {
+    min-height: 35.4px;
+  }
+}
+
+@media (max-width: 799px) {
+  .navigation[data-message-ticker="false"] { padding-top: 0; }
+
+  .navigation[data-message-ticker="false"] .trigger {
+    font-size: clamp(15px, 3.8vw, 22px);
+    gap: 8px;
+  }
+
+  .navigation[data-message-ticker="false"] .competitionGroup {
+    left: calc(-1 * var(--mast-inset));
+    width: min(100vw, 400px);
+    max-width: calc(100vw - 32px);
+  }
+}
+
+@media (max-width: 465px) {
+  .navigation[data-message-ticker="false"] { font-size: 12px; }
+}
+
+@media (max-width: 376px) {
+  .navigation[data-message-ticker="false"] { font-size: 11px; }
+}

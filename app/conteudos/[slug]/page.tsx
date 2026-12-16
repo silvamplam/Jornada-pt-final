@@ -1,6 +1,6 @@
 import PublicEditorialImage from "@/components/public/PublicEditorialImage";
 import editionStyles from "@/components/public/PublicMatchdayEdition.module.css";
-import PublicWordmark from "@/components/public/PublicWordmark";
+import PublicMasthead from "@/components/public/PublicMasthead";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -194,11 +194,7 @@ export default async function PublicEditorialContentPage({ params }: PageProps) 
     <div className="editorial-content-page">
       <style>{publicEditorialContentStyles}</style>
 
-      <header className="editorial-content-topbar" aria-label="Topo do Jornada.pt">
-        <div className="editorial-content-brand">
-          <PublicWordmark />
-        </div>
-      </header>
+      <PublicMasthead competitions={[]} />
 
       <main className="editorial-content-shell">
         <header className="editorial-content-header">
@@ -278,37 +274,12 @@ const publicEditorialContentStyles = `
     min-height: 100vh;
     background: #ffffff;
     color: #111820;
-    padding: 0 24px 56px;
+    padding-bottom: 56px;
     font-family: Arial, Helvetica, sans-serif;
   }
 
-  .editorial-content-topbar {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    display: flex;
-    align-items: center;
-    min-height: 56px;
-    margin: 0 -24px 0;
-    padding: 0 24px;
-    border-bottom: 1px solid #d8dee6;
-    background: rgba(255, 255, 255, 0.98);
-    box-shadow: 0 10px 24px rgba(12, 22, 34, 0.08);
-  }
-
-  .editorial-content-brand {
-    --wordmark-ink: #002a6a;
-    --wordmark-suffix: #526785;
-    width: min(1180px, 100%);
-    margin: 0 auto;
-  }
-
-  .editorial-content-brand > a {
-    max-width: 172px;
-  }
-
   .editorial-content-shell {
-    width: min(920px, calc(100% - 32px));
+    width: min(920px, calc(100% - 80px));
     margin: 0 auto;
     background: #fff;
     padding: 28px 0 0;
@@ -445,16 +416,11 @@ const publicEditorialContentStyles = `
 
   @media (max-width: 720px) {
     .editorial-content-page {
-      padding: 0 14px 36px;
-    }
-
-    .editorial-content-topbar {
-      margin: 0 -14px;
-      padding: 0 14px;
+      padding-bottom: 36px;
     }
 
     .editorial-content-shell {
-      width: 100%;
+      width: calc(100% - 28px);
       padding-top: 20px;
     }
 

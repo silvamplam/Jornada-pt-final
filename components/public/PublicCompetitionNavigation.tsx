@@ -1,6 +1,6 @@
 "use client";
 
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 
 import {
@@ -18,6 +18,7 @@ type PublicCompetitionNavigationProps = {
   classificationHref?: string | null;
   showMessageTicker?: boolean;
   showCompetitionEmblem?: boolean;
+  competitionIdentity?: ReactNode;
 };
 
 function isCurrentClassificationHash(href: string | null | undefined) {
@@ -217,7 +218,8 @@ export default function PublicCompetitionNavigation({
   activeCompetitionSlug,
   classificationHref,
   showMessageTicker = true,
-  showCompetitionEmblem = true
+  showCompetitionEmblem = true,
+  competitionIdentity
 }: PublicCompetitionNavigationProps) {
   const [classificationHashIsActive, setClassificationHashIsActive] = useState(false);
 
@@ -274,6 +276,7 @@ export default function PublicCompetitionNavigation({
           {/* JORNADA-LED-TICKER-FIM */}
         </>
       ) : null}
+      {competitionIdentity}
       {classificationHref && activeCompetition ? (
         <Link
           aria-current={classificationHashIsActive ? "page" : undefined}

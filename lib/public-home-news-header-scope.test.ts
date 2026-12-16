@@ -61,6 +61,7 @@ test("a marca e os estilos do topo chegam a todas as páginas públicas sem dupl
   assert.deepEqual(consumersOf("<PublicMasthead").sort(), [
     "app/competicoes/[competitionSlug]/[seasonLabel]/jornadas/[matchdayNumber]/jogos/page.tsx",
     "app/competicoes/[competitionSlug]/[seasonLabel]/page.tsx",
+    "app/conteudos/[slug]/page.tsx",
     "app/noticias/[slug]/page.tsx",
     "app/page.tsx",
     "components/SiteHeader.tsx",
@@ -69,7 +70,6 @@ test("a marca e os estilos do topo chegam a todas as páginas públicas sem dupl
   ].sort());
   assert.deepEqual(consumersOf("<PublicWordmark"), [
     "app/admin/editorial/redacao-automatica/mesa/agenda/Agenda.tsx",
-    "app/conteudos/[slug]/page.tsx",
     "components/public/PublicMasthead.tsx"
   ]);
   for (const path of ["app/competicao/[slug]/page.tsx", "app/competicao/[slug]/jornada/[matchday]/page.tsx"]) {
@@ -102,7 +102,12 @@ test("a variante Liga + Notícias não atravessa a fronteira da barra branca", (
     false,
     "nenhum seletor global escapa a uma classe local"
   );
-  assert.doesNotMatch(styles, /border-image:|(?:linear|radial)-gradient|box-shadow|backdrop-filter|50vw/);
+  assert.doesNotMatch(styles, /border-image:|box-shadow|backdrop-filter|50vw/);
+  const art = desktopRule(".tribune");
+  assert.match(art, /pointer-events:\s*none/);
+  assert.match(art, /overflow:\s*hidden/);
+  assert.match(desktopRule(".tribune::before"), /background:\s*var\(--stadium\)/);
+  assert.match(desktopRule(".tribune::before"), /mask-image:\s*linear-gradient/);
   const stack = desktopRule(".topStack:global(.public-top-stack)");
   assert.match(stack, /background:\s*transparent/);
   assert.match(stack, /border:\s*0;/);
@@ -116,7 +121,10 @@ test("a variante Liga + Notícias não atravessa a fronteira da barra branca", (
     assert.match(band, /max-width:\s*1232px/);
     assert.match(band, /margin:\s*0 auto/);
   }
-  assert.match(masthead, /background:\s*var\(--league-header-background\)/);
+  assert.match(masthead, /background:\s*var\(--league-header-background\) var\(--league-sky\)/);
+  assert.match(masthead, /z-index:\s*[1-9]/, "a lista de ligas fica acima da barra de jornadas");
+  assert.doesNotMatch(masthead, /overflow:\s*(hidden|clip)/);
+  assert.doesNotMatch(season, /gradient|--stadium|--league-sky/);
   assert.match(season, /background:\s*var\(--league-header-season\)/);
   assert.doesNotMatch(styles, /(?:^|[^\d])(?:1540|155|61)px/);
   assert.doesNotMatch(styles, /--league-header-accent|#c1172f|#ff5756/);
@@ -165,7 +173,17 @@ test("o número continua à direita e o ponto herda a cor de pt em todos os cabe
   assert.doesNotMatch(styles + wordmark, /--league-header-indicator|\bcircle\s*\{/);
   assert.match(desktopRule(".number"), /grid-column:\s*-2;/);
   assert.doesNotMatch(desktopRule(".number"), /border/);
-  assert.match(desktopRule(".topStack .matchdayBrand"), /grid-column:\s*-3;/);
+  const brand = desktopRule(".topStack .matchdayBrand");
+  assert.match(brand, /left:\s*50%/);
+  assert.match(brand, /transform:\s*translate\(-50%, -53%\)/);
+  assert.match(brand, /width:\s*calc\(100% \* 45 \/ 154\)/);
+  const stadium = readFileSync("public/brand/tribuna/estadio.svg", "utf8");
+  assert.match(stadium, /viewBox="0 0 1540 155"/);
+  assert.doesNotMatch(stadium, /<script|<image|<foreignObject/i);
+  for (const id of ["es", "en"]) {
+    assert.ok(stadium.includes(`id="${id}"`));
+    assert.ok(styles.includes(`estadio.svg#${id}`));
+  }
   const defaults = desktopRule(".topStack:global(.public-top-stack)");
   assert.match(defaults, /--wordmark-suffix:\s*#97b7d6/);
   assert.match(desktopRule('.topStack[data-competition="premier-league"]:global(.public-top-stack)'), /--wordmark-suffix:\s*#bd96c4/);

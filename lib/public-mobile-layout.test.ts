@@ -34,7 +34,10 @@ test("mobile masthead contains both season rows and stays in document flow above
   assert.match(rule(header, stack), /position:\s*sticky/);
   assert.match(rule(mediaBlock(header, 760), stack), /position:\s*relative/);
   assert.match(rule(mediaBlock(header, 888), stack), /--season-height:\s*44px/);
-  assert.match(rule(phone, '.topStack :global(nav[aria-label="Navegação pública"])'), /grid-column:\s*1 \/ -1/);
+  const compact = mediaBlock(header, 799);
+  assert.match(rule(compact, '.topStack :global(nav[aria-label="Navegação pública"])'), /grid-area:\s*2 \/ 1/);
+  assert.match(rule(compact, ".topStack .matchdayBrand"), /grid-area:\s*1 \/ 1 \/ 2 \/ -1/);
+  assert.match(rule(compact, ".number"), /grid-row:\s*2/);
   assert.match(rule(phone, ".topStack :global(.public-season-nav-inner)"), /grid-template-columns:\s*minmax\(0, 1fr\)/);
   const rounds = rule(phone, ".topStack :global(.public-matchday-nav-compact)");
   assert.match(rounds, /grid-row:\s*2;/);
@@ -63,7 +66,7 @@ test("the small league logo keeps an accessible label at every width, with text 
   assert.match(component, /competitionLogo \? \(\s*<img\s+alt=""[^>]*\/>\s*\) : competition\.label/);
   assert.match(rule(header, ".competitionIdentity img"), /width:\s*82\.4px/);
   assert.match(rule(header, ".competitionIdentity img"), /object-fit:\s*contain/);
-  assert.match(rule(mediaBlock(header, 620), ".competitionIdentity img"), /width:\s*70\.4px/);
+  assert.match(rule(mediaBlock(header, 799), ".competitionIdentity img"), /width:\s*68px/);
 });
 
 test("one-column mobile highlight rule reaches three stories without affecting the Home scope", () => {
