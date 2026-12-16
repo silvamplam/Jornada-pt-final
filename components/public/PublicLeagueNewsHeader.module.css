@@ -36,7 +36,7 @@
   --wordmark-suffix: #97b7d6;
   --wordmark-number-height: 53.6px;
   --mast-inset: 16px;
-  --number-gap: 20.8px;
+  --number-gap: 39.2px;
   --context-gap: 14.4px;
   --season-height: 46.4px;
   --season-context: 25.667%;
@@ -85,7 +85,7 @@
 
 .topStack :global(.public-site-topbar) {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   grid-template-rows: minmax(24px, auto) auto;
   align-content: center;
   align-items: center;
@@ -96,17 +96,14 @@
 
 .number {
   display: flex;
-  grid-column: 1;
+  grid-column: -2;
   grid-row: 1 / 3;
   align-items: center;
-  align-self: stretch;
-  margin-inline: -1.6px var(--number-gap);
-  padding-right: var(--number-gap);
-  border-right: 1px solid #ffffff51;
+  margin-left: var(--number-gap);
 }
 
 .topStack .matchdayBrand {
-  grid-column: 3;
+  grid-column: -3;
   grid-row: 1 / 3;
   justify-self: end;
   width: 377.6px;
@@ -121,7 +118,7 @@
 
 .context {
   display: flex;
-  grid-column: 2;
+  grid-column: 1;
   grid-row: 1;
   align-items: center;
   gap: var(--context-gap);
@@ -185,7 +182,7 @@
 }
 
 .topStack :global(nav[aria-label="Navegação pública"]) {
-  grid-column: 2;
+  grid-column: 1;
   grid-row: 2;
   z-index: 1;
   margin: 0;
@@ -342,6 +339,85 @@
 .topStack :global(.public-games-season-nav [data-phase] .public-matchday-nav) {
   grid-column: 1;
   grid-row: 1;
+}
+
+/* The numbered masthead shares the strip's width. The mark starts just
+   before the midpoint, so different round numbers never move the mark. */
+@media (min-width: 889px) {
+  .topStack :global(.public-site-topbar):has(> .number) {
+    --league-column: clamp(160px, 20vw - 44.8px, 195.2px);
+    padding-inline: clamp(16px, 30vw - 288px, 72px);
+    grid-template-columns: var(--league-column) calc(50% - 8px - var(--league-column)) auto minmax(0, 1fr);
+    grid-template-rows: 1fr 1fr;
+    align-content: stretch;
+    row-gap: 0;
+  }
+
+  .topStack:has(.number) .context {
+    display: contents;
+  }
+
+  .topStack:has(.number) .matchdayBrand {
+    margin-right: 0;
+  }
+
+  .topStack:has(.number) .competitionIdentity {
+    grid-area: 2 / 1;
+    justify-self: start;
+    margin-left: 3.2px;
+    margin-bottom: 8.4px;
+  }
+
+  .topStack:has(.number) .date {
+    grid-area: 1 / 2;
+    margin-right: 12px;
+    position: relative;
+    top: 15px;
+    padding: 0;
+    line-height: 18.4px;
+    border: 0;
+  }
+
+  .topStack:has(.number) :global(nav[aria-label="Navegação pública"]) {
+    grid-area: 1 / 1;
+    height: 44px;
+    top: 16px;
+    margin-right: 12px;
+  }
+
+  /* Keep the selector's menu anchored to the trigger. Only the direct
+     classification link belongs in the second column. */
+  .topStack:has(.number) :global(nav[aria-label="Navegação pública"] > a) {
+    position: absolute;
+    left: calc(var(--league-column) + .8px);
+    top: calc(.75 * var(--league-masthead-height) - 38px);
+    padding: .8px 0 0;
+  }
+
+  .topStack:has(.number) :global(.public-site-actions) {
+    grid-area: 2 / 2;
+    margin: 0 0 0 132px;
+    align-self: end;
+    min-height: 44px;
+  }
+
+  /* Both fine rules sit on the lower edge, independent of text length. */
+  .topStack :global(.public-site-topbar):has(> .number):has(.date)::before {
+    content: "";
+    grid-area: 2 / 2;
+    place-self: end start;
+    margin-left: -29.6px;
+    width: .8px;
+    height: 18.4px;
+    background: #ffffff51;
+    pointer-events: none;
+  }
+
+  .topStack:has(.number) :global(nav[aria-label="Navegação pública"] > a)::before {
+    left: 116px;
+    bottom: .8px;
+    pointer-events: none;
+  }
 }
 
 @media (max-width: 1144px) {

@@ -1108,6 +1108,11 @@
   top: var(--match-card-detail-offset-y);
 }
 
+/* The reference is at 125%. Leave text fallbacks and the match links in place. */
+.broadcast [data-public-match-meta] > :has(:is(img, svg)[data-public-broadcast-logo-visual]) {
+  right: 15.2px;
+}
+
 .summaryLabel::before {
   content: "";
   border-block: 4px solid transparent;

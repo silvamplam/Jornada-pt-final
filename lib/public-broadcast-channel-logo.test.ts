@@ -478,6 +478,8 @@ test("PublicMatchStrip usa carrossel limpo e mantém o layout partilhado nos res
   assert.match(cleanStyles, /> \.broadcast\s*\{[^}]*grid-row:\s*4/);
   assert.match(cleanStyles, /> \.broadcast\s*\{[^}]*justify-content:\s*flex-end/);
   assert.doesNotMatch(cleanStyles, /\.broadcast[^}]*position:\s*absolute/);
+  const logoOffset = styleSource.split(".broadcast [data-public-match-meta] > :has(:is(img, svg)[data-public-broadcast-logo-visual]) {")[1]?.split("}")[0];
+  assert.equal(logoOffset?.trim(), "right: 15.2px;", "só os logótipos da barra recuam 19 px a 125%");
   const cardRule = cleanStyles.match(/\.panel\[data-visual-variant="clean"\] \.row > \.card\s*\{([^}]*)\}/)?.[1] ?? "";
   assert.doesNotMatch(cardRule, /linear-gradient|radial-gradient/);
 });

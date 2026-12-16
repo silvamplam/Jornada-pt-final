@@ -157,11 +157,12 @@ test("só a jornada ativa recebe fundo de destaque na faixa da época de cada li
   assert.match(rule('.public-matchday-nav-compact a[aria-current="page"]'), /background:\s*var\(--league-header-active\);/);
 });
 
-test("o número fica à esquerda e o ponto da marca acompanha a cor de cada liga", () => {
+test("o número segue a marca à direita sem separador e o ponto mantém a cor da liga", () => {
   const wordmark = readFileSync("components/public/PublicWordmark.module.css", "utf8");
   assert.match(wordmark, /var\(--wordmark-suffix, #7897b8\)/);
-  assert.match(desktopRule(".number"), /grid-column:\s*1;/);
-  assert.match(desktopRule(".topStack .matchdayBrand"), /grid-column:\s*3;/);
+  assert.match(desktopRule(".number"), /grid-column:\s*-2;/);
+  assert.doesNotMatch(desktopRule(".number"), /border/);
+  assert.match(desktopRule(".topStack .matchdayBrand"), /grid-column:\s*-3;/);
   assert.match(desktopRule(".matchdayBrand circle"), /color:\s*var\(--league-header-indicator\)/);
   const defaults = desktopRule(".topStack:global(.public-top-stack)");
   assert.match(defaults, /--league-header-indicator:\s*#ff615c/);
