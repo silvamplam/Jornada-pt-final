@@ -52,8 +52,12 @@
   --edition-strip-shade: 1%;
 }
 
-.edition {
+.edition,
+.articleKicker {
   --edition-ink: #123457;
+}
+
+.edition {
   --edition-rule: #b6c3ce;
   --edition-opening-paper: linear-gradient(110deg, #f5f1e9, #fbfaf6 64%, #f7f4ed);
 }
@@ -571,6 +575,14 @@ main.historical :is(
 
 .articleFrame {
   container-type: inline-size;
+}
+
+.articleKicker {
+  color: var(--edition-ink);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
 }
 
 /* Include the space after the byline so the fade ends exactly at the photo. */

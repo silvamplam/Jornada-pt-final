@@ -84,19 +84,8 @@ const articlePageStyles = `
 
   .news-article-label {
     display: inline-block;
-    padding: 5px 7px 4px;
-    border-radius: 2px;
-    background: #ffe04f;
-    color: #111820;
-    font-size: 12px;
-    font-weight: 900;
+    padding: 5px 0 4px;
     line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .news-article-label + .news-article-label {
-    background: transparent;
-    color: #c40012;
   }
 
   .news-article-title {
@@ -320,7 +309,7 @@ export default async function NewsArticlePage({ params }: PageProps) {
           <header className={editionStyles.articleHeading}>
             {label ? (
               <div className="news-article-kickers">
-                <span className="news-article-label">{label}</span>
+                <span className={`news-article-label ${editionStyles.articleKicker}`}>{label}</span>
               </div>
             ) : null}
 

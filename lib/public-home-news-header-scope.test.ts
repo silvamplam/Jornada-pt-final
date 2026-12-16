@@ -157,17 +157,33 @@ test("só a jornada ativa recebe fundo de destaque na faixa da época de cada li
   assert.match(rule('.public-matchday-nav-compact a[aria-current="page"]'), /background:\s*var\(--league-header-active\);/);
 });
 
-test("o número segue a marca à direita sem separador e o ponto mantém a cor da liga", () => {
+test("o número continua à direita e o ponto herda a cor de pt em todos os cabeçalhos", () => {
   const wordmark = readFileSync("components/public/PublicWordmark.module.css", "utf8");
-  assert.match(wordmark, /var\(--wordmark-suffix, #7897b8\)/);
+  const svg = readFileSync("components/public/PublicWordmark.tsx", "utf8");
+  assert.match(wordmark, /\.suffix\s*\{\s*color:\s*var\(--wordmark-suffix, #7897b8\)/);
+  assert.match(svg, /<g className=\{styles\.suffix\}>\s*<circle [^>]*fill="currentColor"[^>]*\/>\s*<g [^>]*stroke="currentColor"/);
+  assert.doesNotMatch(styles + wordmark, /--league-header-indicator|\bcircle\s*\{/);
   assert.match(desktopRule(".number"), /grid-column:\s*-2;/);
   assert.doesNotMatch(desktopRule(".number"), /border/);
   assert.match(desktopRule(".topStack .matchdayBrand"), /grid-column:\s*-3;/);
-  assert.match(desktopRule(".matchdayBrand circle"), /color:\s*var\(--league-header-indicator\)/);
   const defaults = desktopRule(".topStack:global(.public-top-stack)");
-  assert.match(defaults, /--league-header-indicator:\s*#ff615c/);
   assert.match(defaults, /--wordmark-suffix:\s*#97b7d6/);
   assert.match(desktopRule('.topStack[data-competition="premier-league"]:global(.public-top-stack)'), /--wordmark-suffix:\s*#bd96c4/);
   assert.match(desktopRule('.topStack[data-competition="la-liga"]:global(.public-top-stack)'), /--wordmark-suffix:\s*#531818/);
   assert.doesNotMatch(styles, /stroke-width/);
+});
+
+test("notícias, conteúdos e editoriais partilham o antetítulo azul sobre o fundo da página", () => {
+  const edition = readFileSync("components/public/PublicMatchdayEdition.module.css", "utf8");
+  assert.match(edition, /\.edition,\s*\.articleKicker\s*\{\s*--edition-ink:\s*#123457;/);
+  assert.match(edition, /\.articleKicker\s*\{[^}]*color:\s*var\(--edition-ink\);[^}]*background:\s*transparent;/);
+  for (const path of [
+    "app/noticias/[slug]/page.tsx",
+    "app/conteudos/[slug]/page.tsx",
+    "app/competicoes/[competitionSlug]/[seasonLabel]/jornadas/[matchdayNumber]/editorial/page.tsx",
+  ]) {
+    const page = readFileSync(path, "utf8");
+    assert.match(page, /className=\{[^>]*editionStyles\.articleKicker/, path);
+    assert.doesNotMatch(page, /#ffe04f/i, path);
+  }
 });

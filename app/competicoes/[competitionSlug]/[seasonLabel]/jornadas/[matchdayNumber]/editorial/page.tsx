@@ -71,11 +71,7 @@ const styles = `
 
   .editorial-article-label {
     margin: 0 0 12px;
-    color: #c40012;
-    font-size: 12px;
-    font-weight: 900;
     letter-spacing: .04em;
-    text-transform: uppercase;
   }
 
   .news-article-title {
@@ -313,7 +309,7 @@ export default async function EditorialDaJornadaPage({
       <main className="news-article-layout">
         <article className="news-article-main">
           <header className={editionStyles.articleHeading}>
-            <p className="editorial-article-label">
+            <p className={`editorial-article-label ${editionStyles.articleKicker}`}>
               Editorial da Jornada · Jornada{" "}
               {String(
                 context.matchday.number

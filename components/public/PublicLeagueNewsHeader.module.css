@@ -32,7 +32,6 @@
   --league-header-season: #06244e;
   --league-header-active: #075689;
   --league-header-muted: #d4e2f2;
-  --league-header-indicator: #ff615c;
   --wordmark-suffix: #97b7d6;
   --wordmark-number-height: 53.6px;
   --mast-inset: 16px;
@@ -55,7 +54,6 @@
   --league-header-season: #29002d;
   --league-header-active: #69296c;
   --league-header-muted: #fff;
-  --league-header-indicator: #00ff85;
   --wordmark-suffix: #bd96c4;
 }
 
@@ -64,7 +62,6 @@
   --league-header-season: #b23130;
   --league-header-active: #922822;
   --league-header-muted: #fff;
-  --league-header-indicator: #fff;
   --wordmark-suffix: #531818;
 }
 
@@ -110,10 +107,6 @@
   max-width: none;
   margin-right: -1.6px;
   transform: translateY(1.6px);
-}
-
-.matchdayBrand circle {
-  color: var(--league-header-indicator);
 }
 
 .context {

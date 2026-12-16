@@ -1,4 +1,5 @@
 import PublicEditorialImage from "@/components/public/PublicEditorialImage";
+import editionStyles from "@/components/public/PublicMatchdayEdition.module.css";
 import PublicWordmark from "@/components/public/PublicWordmark";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -201,7 +202,7 @@ export default async function PublicEditorialContentPage({ params }: PageProps) 
 
       <main className="editorial-content-shell">
         <header className="editorial-content-header">
-          <p className="editorial-content-kicker">
+          <p className={`editorial-content-kicker ${editionStyles.articleKicker}`}>
             <span>{label}</span>
             <span>{type}</span>
             {duration ? <span>{duration}</span> : null}
@@ -328,22 +329,14 @@ const publicEditorialContentStyles = `
   .editorial-content-kicker span {
     display: inline-block;
     padding: 5px 7px 4px;
-    border-radius: 2px;
-    background: #ffe04f;
-    color: #111820;
-    font-size: 12px;
-    font-weight: 900;
     line-height: 1;
-    text-transform: uppercase;
   }
 
   .editorial-content-kicker span:first-child {
-    background: #ffe04f;
-    color: #111820;
+    padding-inline-start: 0;
   }
 
   .editorial-content-kicker span + span {
-    background: transparent;
     color: #c40012;
   }
 
