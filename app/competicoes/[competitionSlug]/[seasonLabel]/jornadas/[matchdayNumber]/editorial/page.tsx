@@ -45,15 +45,24 @@ const styles = `
 
   .news-article-shell.public-matchday-editorial-shell {
     --public-top-gutter: 24px;
+    container-type: inline-size;
   }
 
   .news-article-layout {
     display: grid;
     grid-template-columns: minmax(0,780px) 320px;
     gap: 42px;
-    width: min(1180px, calc(100% - 32px));
+    --article-top-gap: 38px;
+    --editorial-gutters: 32px;
+    --article-text-frame: min(1180px, 100cqi - var(--editorial-gutters));
+    width: var(--article-text-frame);
     margin: 0 auto;
-    padding: 38px 0 56px;
+    padding: var(--article-top-gap) 0 56px;
+  }
+
+  /* The editorial is narrower than its strip, which extends into both gutters. */
+  .news-article-main > header {
+    --article-paper-width: min(1232px, 100cqi + 2 * var(--edition-bleed));
   }
 
   .news-article-main {
@@ -146,9 +155,9 @@ const styles = `
 
     .news-article-layout {
       /* Preserve the article measure while matching the Jornada header gutters. */
-      width: min(1180px, calc(100% - 12px));
+      --editorial-gutters: 12px;
       grid-template-columns: 1fr;
-      padding-top: 26px;
+      --article-top-gap: 26px;
     }
 
     .news-article-sidebar {
@@ -170,7 +179,7 @@ const styles = `
     }
 
     .news-article-layout {
-      width: min(1180px, calc(100% - 28px));
+      --editorial-gutters: 28px;
     }
   }
 
@@ -303,22 +312,24 @@ export default async function EditorialDaJornadaPage({
 
       <main className="news-article-layout">
         <article className="news-article-main">
-          <p className="editorial-article-label">
-            Editorial da Jornada · Jornada{" "}
-            {String(
-              context.matchday.number
-            ).padStart(2, "0")}
-          </p>
+          <header className={editionStyles.articleHeading}>
+            <p className="editorial-article-label">
+              Editorial da Jornada · Jornada{" "}
+              {String(
+                context.matchday.number
+              ).padStart(2, "0")}
+            </p>
 
-          <h1 className="news-article-title">
-            {editorial.title}
-          </h1>
+            <h1 className="news-article-title">
+              {editorial.title}
+            </h1>
 
-          <div className="news-article-meta">
-            <span className="news-article-author">
-              {editorial.author}
-            </span>
-          </div>
+            <div className="news-article-meta">
+              <span className="news-article-author">
+                {editorial.author}
+              </span>
+            </div>
+          </header>
 
           {editorialImageUrl ? (
             <PublicEditorialImage

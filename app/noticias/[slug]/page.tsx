@@ -67,7 +67,8 @@ const articlePageStyles = `
     display: grid;
     grid-template-columns: minmax(0, 780px) 320px;
     gap: 42px;
-    padding: 24px 0 56px;
+    --article-top-gap: 24px;
+    padding: var(--article-top-gap) 0 56px;
   }
 
   .news-article-main {
@@ -213,7 +214,7 @@ const articlePageStyles = `
 
     .news-article-layout {
       grid-template-columns: minmax(0, 780px);
-      padding-top: 18px;
+      --article-top-gap: 18px;
     }
 
     .news-article-sidebar {
@@ -316,19 +317,21 @@ export default async function NewsArticlePage({ params }: PageProps) {
       ) : null}
       <main className={`news-article-layout ${editionStyles.articleFrame}`}>
         <article className="news-article-main">
-          {label ? (
-            <div className="news-article-kickers">
-              <span className="news-article-label">{label}</span>
+          <header className={editionStyles.articleHeading}>
+            {label ? (
+              <div className="news-article-kickers">
+                <span className="news-article-label">{label}</span>
+              </div>
+            ) : null}
+
+            <h1 className="news-article-title">{article.title}</h1>
+            {subtitle ? <p className="news-article-subtitle">{subtitle}</p> : null}
+
+            <div className="news-article-meta">
+              {author ? <span className="news-article-author">{author}</span> : null}
+              {publishedAt ? <time dateTime={article.published_at ?? article.created_at ?? undefined}>{publishedAt}</time> : null}
             </div>
-          ) : null}
-
-          <h1 className="news-article-title">{article.title}</h1>
-          {subtitle ? <p className="news-article-subtitle">{subtitle}</p> : null}
-
-          <div className="news-article-meta">
-            {author ? <span className="news-article-author">{author}</span> : null}
-            {publishedAt ? <time dateTime={article.published_at ?? article.created_at ?? undefined}>{publishedAt}</time> : null}
-          </div>
+          </header>
 
           {article.image_url ? (
             <figure className="news-article-image">

@@ -42,7 +42,8 @@
 }
 
 .edition,
-.matchStrip {
+.matchStrip,
+.articleHeading {
   --edition-bleed: 16px;
   --edition-opening-gap: 12px;
   --edition-strip-paper: #ede8de;
@@ -71,8 +72,11 @@
   z-index: 1;
 }
 
-.articleStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) {
+.articleStrip:global(.public-league-match-strip-scroll) :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) {
   --edition-strip-trailing-gap: var(--edition-opening-gap);
+  --edition-strip-fill: var(--edition-strip-inner-rule);
+  background-color: transparent;
+  z-index: 1;
 }
 
 /* The strip uses the same warm paper as the opening, one shade deeper. */
@@ -563,6 +567,28 @@ main.historical :is(
 
 .articleStrip {
   composes: matchStrip;
+}
+
+.articleFrame {
+  container-type: inline-size;
+}
+
+/* Include the space after the byline so the fade ends exactly at the photo. */
+.articleHeading {
+  display: flow-root;
+  position: relative;
+  isolation: isolate;
+}
+
+.articleStrip:has(> :global(.public-matchday-scoreboard-panel)) + :global(.news-article-layout) .articleHeading::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset-block: calc(var(--edition-strip-inner-rule) - var(--edition-strip-height) - var(--article-top-gap)) 0;
+  inset-inline-start: calc((var(--article-text-frame, 100cqi) - var(--article-paper-width, 100cqi)) / 2);
+  width: var(--article-paper-width, 100cqi);
+  background: linear-gradient(to bottom, var(--edition-strip-paper), #fff);
 }
 
 /* The article starts at the same edge as the games, even without a sidebar. */
