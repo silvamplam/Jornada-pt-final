@@ -17,6 +17,7 @@ import type { ComponentType } from "react";
 import PublicBeyondMatchdayNews from "./PublicBeyondMatchdayNews";
 import PublicFourNewsGrid from "./PublicFourNewsGrid";
 import PublicSixNewsTiered from "./PublicSixNewsTiered";
+import { liveZoneHeading, type LiveHeading } from "./PublicLiveNewsText";
 import {
   PublicHierarchicalLiveLayouts,
 } from "./PublicHierarchicalComposition";
@@ -59,6 +60,7 @@ export type PublicFlexibleZoneInput = Readonly<{
 
 export type PublicFlexibleZoneRendererProps = Readonly<{
   ariaLabel: string;
+  liveHeading?: LiveHeading;
   matchdayNumber: number;
   publicTitle: string;
   publicTitleColor?: string | null;
@@ -156,6 +158,7 @@ function isHistoricalZone(key: string) {
 
 function HierarchicalZoneRenderer({
   ariaLabel,
+  liveHeading,
   matchdayNumber,
   publicTitle,
   slots,
@@ -182,6 +185,7 @@ function HierarchicalZoneRenderer({
         allowPartialSlots
         ariaLabel={ariaLabel}
         historical={isHistoricalZone(zoneKey)}
+        liveHeading={liveHeading}
         beyondMatchdayItems={[]}
         matchdayNumber={matchdayNumber}
         slots={toHierarchicalSlots(slots)}
@@ -192,6 +196,7 @@ function HierarchicalZoneRenderer({
 
 function SecondaryNewsZoneRenderer({
   ariaLabel,
+  liveHeading,
   publicTitle,
   slots,
   visualFamily,
@@ -214,6 +219,7 @@ function SecondaryNewsZoneRenderer({
         <PublicBeyondMatchdayNews
           ariaLabel={ariaLabel}
           cleanGrid={!isHistoricalZone(zoneKey)}
+          leadTitleColor={liveHeading?.leadTitleColor}
           contextLabel=""
           heading={publicTitle || null}
           ownsSectionBoundary={false}
@@ -358,6 +364,7 @@ export function PublicFlexibleZoneContent({
   return (
     <Renderer
       ariaLabel={publicTitle || "Bloco editorial"}
+      liveHeading={isHistoricalZone(zone.key) ? undefined : liveZoneHeading(publicTitle)}
       matchdayNumber={matchdayNumber}
       publicTitle={showTitle ? publicTitle : ""}
       publicTitleColor={zone.publicTitleColor}

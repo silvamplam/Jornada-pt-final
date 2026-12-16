@@ -1,6 +1,6 @@
 import EditorialImage from "./PublicBeyondMatchdayImage";
 import { editorialImageFramingProps } from "@/lib/editorial-image-framing";
-import type { PublicFlexibleZoneSlot } from "./PublicFlexibleZoneRenderers";
+import type { PublicFlexibleZoneRendererProps } from "./PublicFlexibleZoneRenderers";
 
 const styles = `
   .public-six-news-tiered { width: 100%; min-width: 0; }
@@ -158,14 +158,8 @@ const styles = `
 `;
 
 export default function PublicSixNewsTiered({
-  slots, publicTitle, ariaLabel, zoneKey, visualFamily,
-}: Readonly<{
-  slots: readonly PublicFlexibleZoneSlot[];
-  publicTitle: string;
-  ariaLabel: string;
-  zoneKey: string;
-  visualFamily: string;
-}>) {
+  slots, publicTitle, ariaLabel, zoneKey, visualFamily, liveHeading,
+}: PublicFlexibleZoneRendererProps) {
   const tiers = [
     { key: "lead", slots: slots.slice(0, 1) },
     { key: "middle", slots: slots.slice(1, 3) },
@@ -188,7 +182,10 @@ export default function PublicSixNewsTiered({
               </a>
               <div className="public-six-news-tiered-copy">
                 {slot.item.label ? <span className="public-six-news-tiered-label">{slot.item.label}</span> : null}
-                <h3 className="public-six-news-tiered-title"><a href={slot.item.linkUrl}>{slot.item.title}</a></h3>
+                <h3 className="public-six-news-tiered-title"
+                  style={tier.key === "lead" && liveHeading?.leadTitleColor ? { color: liveHeading.leadTitleColor } : undefined}>
+                  <a href={slot.item.linkUrl}>{slot.item.title}</a>
+                </h3>
                 {slot.item.subtitle ? <p className="public-six-news-tiered-subtitle">{slot.item.subtitle}</p> : null}
               </div>
             </article>

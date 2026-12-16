@@ -20,6 +20,7 @@ type PublicBeyondMatchdayNewsProps = {
   ariaLabel?: string;
   ownsSectionBoundary?: boolean;
   cleanGrid?: boolean;
+  leadTitleColor?: string;
 };
 
 const styles = `
@@ -295,11 +296,13 @@ function StoryMedia({ item, alignTop = false }: { item: PublicBeyondMatchdayNews
 function StoryCopy({
   item,
   lead = false,
+  leadTitleColor,
   showSubtitle = false,
   cleanGrid = false,
 }: {
   item: PublicBeyondMatchdayNewsItem;
   lead?: boolean;
+  leadTitleColor?: string;
   showSubtitle?: boolean;
   cleanGrid?: boolean;
 }) {
@@ -313,7 +316,7 @@ function StoryCopy({
       {cleanGrid ? (
         <LiveNewsLabel className="public-beyond-matchday-label" label={item.label ?? null} club={null} />
       ) : item.label ? <span className="public-beyond-matchday-label">{item.label}</span> : null}
-      {cleanGrid ? <h3>{title}</h3> : title}
+      {cleanGrid ? <h3 style={leadTitleColor ? { color: leadTitleColor } : undefined}>{title}</h3> : title}
       {(lead || showSubtitle) && item.subtitle ? (
         <p className="public-beyond-matchday-subtitle">{item.subtitle}</p>
       ) : null}
@@ -328,6 +331,7 @@ export default function PublicBeyondMatchdayNews({
   ariaLabel = "Para lá da jornada",
   ownsSectionBoundary = true,
   cleanGrid = false,
+  leadTitleColor,
 }: PublicBeyondMatchdayNewsProps) {
   const visibleSlots = items
     .slice(0, 5)
@@ -371,7 +375,7 @@ export default function PublicBeyondMatchdayNews({
         {lead ? (
           <article className="public-beyond-matchday-lead" data-public-slot-position="1">
             <StoryMedia item={lead} alignTop={cleanGrid} />
-            <StoryCopy item={lead} lead cleanGrid={cleanGrid} />
+            <StoryCopy item={lead} lead cleanGrid={cleanGrid} leadTitleColor={leadTitleColor} />
           </article>
         ) : null}
 

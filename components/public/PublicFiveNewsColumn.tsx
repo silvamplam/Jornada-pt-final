@@ -2,7 +2,7 @@ import type { PublicFlexibleZoneRendererProps } from "./PublicFlexibleZoneRender
 import PublicBeyondMatchdayImage from "./PublicBeyondMatchdayImage";
 
 export default function PublicFiveNewsColumn({
-  ariaLabel, publicTitle, publicTitleColor, slots, zoneKey,
+  ariaLabel, liveHeading, publicTitle, publicTitleColor, slots, zoneKey,
 }: PublicFlexibleZoneRendererProps) {
   if (!slots.some((slot) => slot.item)) return null;
   return (
@@ -19,7 +19,9 @@ export default function PublicFiveNewsColumn({
                   loading="lazy" decoding="async" />
               </a>
             ) : null}
-            <h3><a href={item.linkUrl}>{item.title}</a></h3>
+            <h3 style={position === 1 && liveHeading?.leadTitleColor ? { color: liveHeading.leadTitleColor } : undefined}>
+              <a href={item.linkUrl}>{item.title}</a>
+            </h3>
           </article>
         ) : null)}
       </div>

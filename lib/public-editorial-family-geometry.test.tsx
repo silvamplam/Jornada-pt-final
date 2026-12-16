@@ -8,7 +8,7 @@ import { load } from "cheerio";
 import { createPublicFlexibleZone, PublicFlexibleZoneContent } from "@/components/public/PublicFlexibleZoneRenderers";
 import { PublicHierarchicalLiveLayouts } from "@/components/public/PublicHierarchicalComposition";
 import { HEADLINE_TITLE_COLOR_BY_CLASSIFICATION } from "./editorial-classifications";
-import type { EditorialVisualFamily } from "./editorial-visual-families";
+import { EDITORIAL_VISUAL_FAMILIES, editorialVisualFamilyCapacity, type EditorialVisualFamily } from "./editorial-visual-families";
 
 Object.assign(globalThis, { React });
 const require = createRequire(`${process.cwd()}/geometry-test.cjs`);
@@ -143,20 +143,58 @@ test("six_news na viva mantém as seis posições e só a entrada principal, ind
   }
 });
 
-test("a zona determina a cor do destaque mesmo com outra notícia ou com o cabeçalho partilhado", () => {
+const leadFamilies = EDITORIAL_VISUAL_FAMILIES.filter(family => family !== "four_news");
+
+test("só a notícia dominante recebe a cor da zona do clube, mesmo com cabeçalho partilhado", () => {
   const colors = HEADLINE_TITLE_COLOR_BY_CLASSIFICATION;
-  for (const [name, expected] of [["SPORTING", colors.sporting], ["Benfica", colors.benfica],
-    ["Porto", colors.fc_porto], ["FC Porto", colors.fc_porto], ["Atualidade", null], ["", null]] as const) {
-    const section = zone("zona", "six_news", 6, name);
-    for (const title of ["O dérbi regressa 49 anos depois", "O Sporting vence no Porto"]) {
-      const slots = section.slots.map((slot, i) => i === 0 ? { ...slot, item: { ...slot.item!, title } } : slot);
-      const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent zone={{ ...section, slots }}
-        showTitle={false} matchdayNumber={2} />));
-      assert.equal($("article h3").first().text(), title);
-      assert.equal($("article h3").first().attr("style"), expected ? "color:" + expected : undefined);
-      assert.equal($("article h3").slice(1).filter("[style]").length, 0);
+  for (const family of leadFamilies) {
+    const count = editorialVisualFamilyCapacity(family);
+    for (const [name, expected] of [["SPORTING", colors.sporting], ["Sporting CP", colors.sporting],
+      ["Benfica", colors.benfica], ["SL Benfica", colors.benfica], ["Porto", colors.fc_porto],
+      [" FC  Porto ", colors.fc_porto], ["Atualidade", null], ["Braga", null], ["", null]] as const) {
+      const section = zone("zona", family, count, name);
+      for (const showTitle of [true, false]) {
+        const title = showTitle ? "O dérbi regressa 49 anos depois" : "O Sporting vence no Porto";
+        const slots = section.slots.map((slot, i) => i === 0 ? { ...slot, item: { ...slot.item!, title } } : slot);
+        const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent zone={{ ...section, slots }}
+          showTitle={showTitle} matchdayNumber={showTitle ? 15 : 2} />));
+        const titles = $("article h3");
+        assert.equal(titles.length, count);
+        assert.equal(titles.first().text(), title);
+        assert.equal(titles.first().attr("style"), expected ? "color:" + expected : undefined, family + " " + name);
+        assert.equal(titles.slice(1).filter("[style]").length, 0);
+      }
     }
   }
+});
+
+test("a cor não passa para um lugar secundário, uma grelha sem dominante ou uma zona histórica", () => {
+  for (const family of leadFamilies) {
+    const section = zone("zona", family, editorialVisualFamilyCapacity(family), "Benfica");
+    const slots = section.slots.map(slot => slot.position === 1 ? { ...slot, item: null } : slot);
+    for (const sample of [{ ...section, slots }, { ...section, key: "historical:zone" },
+      { ...section, key: "historical-preview:zone" }]) {
+      const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent zone={sample} matchdayNumber={14} />));
+      assert.equal($("article [style*='color:']").length, 0, family + " " + sample.key);
+    }
+  }
+  const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent
+    zone={zone("zona", "four_news", 4, "Sporting")} matchdayNumber={8} />));
+  assert.equal($(".public-four-news-title").length, 4);
+  assert.equal($(".public-four-news-title[style]").length, 0);
+});
+
+test("cada coluna usa o seu clube e mantém a cor editorial do cabeçalho", () => {
+  const zones = ["Sporting", "FC Porto", "Benfica", "Mercado"].map((title, i) => ({
+    ...zone("clube-" + i, "five_news_column", 5, title), publicTitleColor: "#234567",
+  }));
+  const $ = load(renderToStaticMarkup(<ColumnRun zones={zones} publicTitle="Futebol" matchdayNumber={9} />));
+  const colors = HEADLINE_TITLE_COLOR_BY_CLASSIFICATION;
+  $(".public-five-news-column").each((i, section) => {
+    const color = [colors.sporting, colors.fc_porto, colors.benfica, null][i];
+    assert.equal($(section).find("h2").attr("style"), "color:#234567");
+    assert.equal($(section).find("h3").first().attr("style"), color ? "color:" + color : undefined);
+  });
 });
 
 test("um lugar vazio não promove outra notícia e o modelo 1+2+3 continua autónomo", () => {

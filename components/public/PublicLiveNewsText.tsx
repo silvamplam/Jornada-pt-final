@@ -1,3 +1,5 @@
+import { HEADLINE_TITLE_COLOR_BY_CLASSIFICATION } from "@/lib/editorial-classifications";
+
 export function clubForHeading(text: string) {
   switch (text.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-PT")) {
     case "sporting":
@@ -10,7 +12,16 @@ export function clubForHeading(text: string) {
   }
 }
 
-export type LiveHeading = { club: ReturnType<typeof clubForHeading> };
+export type LiveHeading = {
+  club: ReturnType<typeof clubForHeading>;
+  leadTitleColor?: string;
+};
+
+// Resolve from the zone even when its visible heading is rendered separately.
+export function liveZoneHeading(title: string): LiveHeading {
+  const club = clubForHeading(title);
+  return { club, leadTitleColor: club ? HEADLINE_TITLE_COLOR_BY_CLASSIFICATION[club] : undefined };
+}
 
 export function LiveNewsLabel({ label, club, className }: LiveHeading & {
   label: string | null;

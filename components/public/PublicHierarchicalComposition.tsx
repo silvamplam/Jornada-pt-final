@@ -1,9 +1,8 @@
 import PublicEditorialImage from "./PublicEditorialImage";
 import { Fragment, type ReactNode } from "react";
 
-import { HEADLINE_TITLE_COLOR_BY_CLASSIFICATION } from "@/lib/editorial-classifications";
 import { leftLeadStyles } from "./publicLeftLeadStyles";
-import { clubForHeading, groupedNewsTitle, LiveNewsLabel, type LiveHeading } from "./PublicLiveNewsText";
+import { groupedNewsTitle, LiveNewsLabel, liveZoneHeading, type LiveHeading } from "./PublicLiveNewsText";
 import { twoLeadStyles } from "./publicTwoLeadStyles";
 import {
   hierarchicalCompositionMediaSnapshot,
@@ -1163,7 +1162,6 @@ function InterpretiveAnalysisSection({
 }) {
   const analysisMainKey = HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.analysis.dominant;
   const layout = leftLead ? "composition-left-lead" : "composition-interpretive-analysis";
-  const accent = leftLead?.club ? HEADLINE_TITLE_COLOR_BY_CLASSIFICATION[leftLead.club] : null;
 
   function story(slotKey: HierarchicalCompositionSlotKey) {
     const slot = slotsByKey.get(slotKey) ?? null;
@@ -1177,7 +1175,7 @@ function InterpretiveAnalysisSection({
           slot={slot}
           slotKey={slotKey}
           showSubtitle={main || !leftLead}
-          titleColor={main ? accent : null}
+          titleColor={main ? leftLead?.leadTitleColor : null}
           liveHeading={leftLead}
         />
       </>
@@ -1224,12 +1222,14 @@ function InterpretiveOtherGamesSection({
   showEmptySlots,
   heading = "Outros jogos da jornada",
   twoLeads = false,
+  leadTitleColor,
   wrapSection,
 }: {
   slotsByKey: InterpretiveSlotsByKey;
   showEmptySlots: boolean;
   heading?: string | null;
   twoLeads?: boolean;
+  leadTitleColor?: string;
   wrapSection?: PublicHierarchicalCompositionProps["wrapLegacySection"];
 }) {
   const { primary, second, compact } = HIERARCHICAL_PUBLIC_INTERPRETIVE_SLOT_MAP.otherGames;
@@ -1244,6 +1244,7 @@ function InterpretiveOtherGamesSection({
         <InterpretiveMedia showEmptySlots={showEmptySlots} slot={slot} slotKey={slotKey}
           liveCardSize={twoLeads ? (slotKey === primary ? "half" : "card") : undefined} />
         <InterpretiveNewsCopy showEmptySlots={showEmptySlots} slot={slot} slotKey={slotKey}
+          titleColor={slotKey === primary ? leadTitleColor : null}
           showSubtitle={featured} liveHeading={liveHeading} />
         {!twoLeads && !featured && slot?.subtitle_snapshot ? (
           <p className="composition-interpretive-subtitle">{slot.subtitle_snapshot}</p>
@@ -1292,8 +1293,10 @@ export function PublicHierarchicalLiveLayouts({
   ariaLabel = "Layouts editoriais da atualidade",
   allowPartialSlots = false,
   historical = false,
+  liveHeading: zoneHeading,
 }: Pick<PublicHierarchicalCompositionProps, "slots" | "beyondMatchdayItems" | "matchdayNumber" | "ariaLabel" | "allowPartialSlots"> & {
   historical?: boolean;
+  liveHeading?: LiveHeading;
 }) {
   const slotsByKey = new Map(slots.map((slot) => [slot.slot_key, slot] as const));
   const showAnalysis = allowPartialSlots
@@ -1305,10 +1308,9 @@ export function PublicHierarchicalLiveLayouts({
   const showBeyondMatchday = beyondMatchdayItems.length === 5;
 
   if (!showAnalysis && !showOtherGames && !showBeyondMatchday) return null;
+  const liveHeading = historical ? undefined : zoneHeading ?? liveZoneHeading(ariaLabel);
   const twoLeads = showOtherGames && !historical;
-  const leftLead: LiveHeading | undefined = showAnalysis && !historical
-    ? { club: clubForHeading(ariaLabel) }
-    : undefined;
+  const leftLead = showAnalysis ? liveHeading : undefined;
 
   return (
     <section
@@ -1327,11 +1329,13 @@ export function PublicHierarchicalLiveLayouts({
             showEmptySlots={false} slotsByKey={slotsByKey} />
         ) : null}
         {showOtherGames ? <InterpretiveOtherGamesSection heading={null} twoLeads={twoLeads}
+          leadTitleColor={liveHeading?.leadTitleColor}
           showEmptySlots={false} slotsByKey={slotsByKey} /> : null}
         {showBeyondMatchday ? (
           <PublicBeyondMatchdayNews
             ariaLabel="Zona editorial de 5 notícias"
             cleanGrid={!historical}
+            leadTitleColor={liveHeading?.leadTitleColor}
             contextLabel=""
             heading={null}
             items={beyondMatchdayItems}
