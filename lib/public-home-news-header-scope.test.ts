@@ -107,6 +107,7 @@ test("a variante Liga + Notícias não atravessa a fronteira da barra branca", (
   assert.match(art, /pointer-events:\s*none/);
   assert.match(art, /overflow:\s*hidden/);
   assert.match(desktopRule(".tribune::before"), /background:\s*var\(--stadium\)/);
+  assert.match(desktopRule(".tribune::after"), /background-color:\s*rgb\(0 0 0 \/ 5%\)/);
   assert.doesNotMatch(desktopRule(".tribune::before"), /mask-image:/, "A bancada já inclui a máscara assimétrica no SVG");
   const stack = desktopRule(".topStack:global(.public-top-stack)");
   assert.match(stack, /background:\s*transparent/);
@@ -114,7 +115,7 @@ test("a variante Liga + Notícias não atravessa a fronteira da barra branca", (
   assert.match(stack, /--league-masthead-height:\s*124px/);
   assert.match(stack, /--season-height:\s*46\.4px/);
   assert.match(stack, /--league-header-background:\s*#062d61/);
-  assert.match(stack, /--league-header-season:\s*#06244e/);
+  assert.match(stack, /--league-header-season:\s*#021730/);
   const masthead = desktopRule(".topStack :global(.public-site-topbar)");
   const season = desktopRule(".topStack :global(.public-season-nav-bar)");
   for (const band of [masthead, season]) {
@@ -176,13 +177,15 @@ test("o número continua à direita e o ponto herda a cor de pt em todos os cabe
   assert.doesNotMatch(desktopRule(".number"), /border/);
   const brand = desktopRule(".topStack .matchdayBrand");
   assert.match(brand, /left:\s*50%/);
-  assert.match(brand, /transform:\s*translate\(-50%, -53%\)/);
+  assert.match(brand, /--brand-shift:\s*calc\(-100% \* 102 \/ 450\)/);
+  assert.match(brand, /transform:\s*translate\(calc\(-50% \+ var\(--brand-shift\)\), -53%\)/);
+  assert.match(styles, /transform:\s*translate\(var\(--brand-shift\), -5%\)/);
   assert.match(brand, /width:\s*calc\(100% \* 45 \/ 154\)/);
   const stadium = readFileSync("public/brand/tribuna/estadio.svg", "utf8");
   assert.match(stadium, /viewBox="0 0 1540 155"/);
   assert.match(stadium, /<mask id="veil">/);
   assert.match(stadium, /<g mask="url\(#veil\)">/);
-  assert.match(stadium, /translate\(391 96\) scale\(0\.52\)/);
+  assert.equal(stadium.match(/translate\(330 96\) scale\(0\.52\)/g)?.length, 2);
   assert.match(stadium, /translate\(1110 39\) scale\(1\.09\)/);
   assert.equal(stadium.match(/<g class="luz" opacity="\.2">/g)?.length, 2);
   assert.doesNotMatch(stadium, /<script|<image|<foreignObject/i);

@@ -97,7 +97,7 @@
 <linearGradient id="cone2" x1="1" y1=".74" x2=".14" y2="0"><stop stop-color="#2a89db" stop-opacity="0"/><stop offset=".4" stop-color="#52b5ff" stop-opacity=".12"/><stop offset="1" stop-color="#c5eeff" stop-opacity=".42"/></linearGradient>
 </defs><g class="luz" opacity=".2">
 <ellipse cx="1105" cy="36" rx="173" ry="115" fill="url(#mist)" opacity=".85"/>
-<ellipse cx="392" cy="97" rx="82" ry="56" fill="url(#mist)" opacity=".66"/>
+<ellipse cx="331" cy="97" rx="68" ry="56" fill="url(#mist)" opacity=".66"/>
 <path class="s8" d="M1075 22L745 161H1000L1146 47Z"/>
 <path class="s9" d="M1074 28L799 160H881L1110 42Z"/>
 <path class="s10" d="M1104 31L906 159H957L1135 45Z"/>
@@ -135,12 +135,14 @@
 <path class="s13" d="M1138.4 42.5L992.6 165h4Z"/>
 <path class="s12" d="M1140.5 42.9L1003.4 165h5Z"/>
 <path class="s12" d="M1142.7 43.3L1010.1 165h6Z"/>
+<g transform="translate(-61 0)">
 <path class="s14" d="M376 92L460 157H587L408 93Z"/>
 <path class="s15" d="M390 92L470 156H507L402 96Z"/>
 <path class="s16" d="M391 95L517 155H549L410 95Z"/>
 <path class="s17" d="M381 93L430 157H450L389 97Z"/>
-</g><g mask="url(#veil)">
-<g transform="translate(391 96) scale(0.52) rotate(1)" opacity="0.94">
+</g></g>
+<g mask="url(#veil)">
+<g transform="translate(330 96) scale(0.52) rotate(1)" opacity="0.94">
 <path class="s18" d="M-5 8L-9 135H9L5 8Z"/>
 <path class="s19" d="M-5 7L-9 133M5 7L9 133M-3.2 12L-7 130M3.3 7L7 136"/>
 <path class="s20" d="M-5 14L5 14M5 14L-5.4 26M-5 14L5.4 26"/>
@@ -1412,7 +1414,7 @@
 <path class="s58" d="M1208 89L1216.1 85.9L1224.1 82.6"/>
 <path class="s59" d="M1212.3 123.6L1219 121.7L1225.8 119.8"/>
 </g><g class="luz" opacity=".2">
-<g transform="translate(391 96) scale(0.52) rotate(1) skewY(9)" opacity="0.78">
+<g transform="translate(330 96) scale(0.52) rotate(1) skewY(9)" opacity="0.78">
 <ellipse rx="87" ry="35" fill="url(#mist)"/>
 <ellipse rx="56" ry="19" fill="url(#mist)"/>
 <circle class="s62" cx="-30" cy="-7.5" r="5.3"/>

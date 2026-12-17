@@ -33,7 +33,7 @@
     radial-gradient(ellipse 50.65% 159.35% at 67.21% 81.94%, rgb(41 145 219 / 16%), rgb(33 126 201 / 0%)),
     radial-gradient(ellipse 94% 155.1% at 55% 141.25%, #062c5b, #011732 68%, #000f25);
   --stadium: url("/brand/tribuna/estadio.svg");
-  --league-header-season: #06244e;
+  --league-header-season: #021730;
   --league-header-active: #075689;
   --league-header-muted: #d4e2f2;
   --wordmark-suffix: #97b7d6;
@@ -114,12 +114,20 @@
   background: var(--stadium) center / 100% 100% no-repeat;
 }
 
-/* Keep the mark centred independently of the date and number widths. */
+.tribune::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: rgb(0 0 0 / 5%);
+}
+
+/* Shift the 450-unit wordmark 102 units left, scaling with its width. */
 .topStack .matchdayBrand {
+  --brand-shift: calc(-100% * 102 / 450);
   position: absolute;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -53%);
+  transform: translate(calc(-50% + var(--brand-shift)), -53%);
   width: calc(100% * 45 / 154);
   max-width: none;
 }
@@ -476,7 +484,7 @@
     left: auto;
     justify-self: center;
     width: clamp(192px, 43vw, 285px);
-    transform: translateY(-5%);
+    transform: translate(var(--brand-shift), -5%);
   }
 
   .topStack :global(nav[aria-label="Navegação pública"]) {
