@@ -107,7 +107,7 @@ test("a variante Liga + Notícias não atravessa a fronteira da barra branca", (
   assert.match(art, /pointer-events:\s*none/);
   assert.match(art, /overflow:\s*hidden/);
   assert.match(desktopRule(".tribune::before"), /background:\s*var\(--stadium\)/);
-  assert.match(desktopRule(".tribune::before"), /mask-image:\s*linear-gradient/);
+  assert.doesNotMatch(desktopRule(".tribune::before"), /mask-image:/, "A bancada já inclui a máscara assimétrica no SVG");
   const stack = desktopRule(".topStack:global(.public-top-stack)");
   assert.match(stack, /background:\s*transparent/);
   assert.match(stack, /border:\s*0;/);
@@ -121,7 +121,8 @@ test("a variante Liga + Notícias não atravessa a fronteira da barra branca", (
     assert.match(band, /max-width:\s*1232px/);
     assert.match(band, /margin:\s*0 auto/);
   }
-  assert.match(masthead, /background:\s*var\(--league-header-background\) var\(--league-sky\)/);
+  assert.match(masthead, /background-color:\s*var\(--league-header-background\)/);
+  assert.match(masthead, /background-image:\s*var\(--league-sky\)/);
   assert.match(masthead, /z-index:\s*[1-9]/, "a lista de ligas fica acima da barra de jornadas");
   assert.doesNotMatch(masthead, /overflow:\s*(hidden|clip)/);
   assert.doesNotMatch(season, /gradient|--stadium|--league-sky/);
@@ -179,6 +180,11 @@ test("o número continua à direita e o ponto herda a cor de pt em todos os cabe
   assert.match(brand, /width:\s*calc\(100% \* 45 \/ 154\)/);
   const stadium = readFileSync("public/brand/tribuna/estadio.svg", "utf8");
   assert.match(stadium, /viewBox="0 0 1540 155"/);
+  assert.match(stadium, /<mask id="veil">/);
+  assert.match(stadium, /<g mask="url\(#veil\)">/);
+  assert.match(stadium, /translate\(391 96\) scale\(0\.52\)/);
+  assert.match(stadium, /translate\(1110 39\) scale\(1\.09\)/);
+  assert.equal(stadium.match(/<g class="luz" opacity="\.2">/g)?.length, 2);
   assert.doesNotMatch(stadium, /<script|<image|<foreignObject/i);
   for (const id of ["es", "en"]) {
     assert.ok(stadium.includes(`id="${id}"`));

@@ -29,7 +29,9 @@
 .topStack:global(.public-top-stack) {
   --league-masthead-height: 124px;
   --league-header-background: #062d61;
-  --league-sky: radial-gradient(ellipse 75% 175% at 50% 118%, #083e7b 1%, #062f65 53%, #052653 100%);
+  --league-sky:
+    radial-gradient(ellipse 50.65% 159.35% at 67.21% 81.94%, rgb(41 145 219 / 16%), rgb(33 126 201 / 0%)),
+    radial-gradient(ellipse 94% 155.1% at 55% 141.25%, #062c5b, #011732 68%, #000f25);
   --stadium: url("/brand/tribuna/estadio.svg");
   --league-header-season: #06244e;
   --league-header-active: #075689;
@@ -93,7 +95,8 @@
   align-items: center;
   gap: 0;
   min-height: var(--league-masthead-height);
-  background: var(--league-header-background) var(--league-sky);
+  background-color: var(--league-header-background);
+  background-image: var(--league-sky);
 }
 
 .tribune {
@@ -109,7 +112,6 @@
   position: absolute;
   inset: 0;
   background: var(--stadium) center / 100% 100% no-repeat;
-  mask-image: linear-gradient(to right, transparent 19.5%, #0002 21.5%, #000 26% 29%, #000b 41%, #000a 50%, #000b 59%, #000 71% 74%, #0002 78.5%, transparent 80.5%);
 }
 
 /* Keep the mark centred independently of the date and number widths. */
