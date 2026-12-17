@@ -117,7 +117,7 @@ test("só a hora recebe o destaque em Últimas, em qualquer posição", () => {
   }
 });
 
-test("só a abertura separa a hora do contexto e alinha o assunto por baixo da primeira linha", () => {
+test("só a abertura integra a hora no separador acima do antetítulo e permite que o assunto mude de linha", () => {
   const items = ["13:06 · BENFICA | Roger Schmidt", "09:30 PORTO", "09:30", "SPORTING | Mercado", "1:05 · "]
     .map((timeLabel, index) => ({ id: String(index), timeLabel, title: "Notícia" }));
   const $ = load(renderToStaticMarkup(<PublicLatestNewsBlock items={items} fitLiveOpening />));
@@ -126,5 +126,8 @@ test("só a abertura separa a hora do contexto e alinha o assunto por baixo da p
   assert.equal(contexts.first().children("span").text(), "Roger Schmidt");
   assert.equal($(".public-news-meta").eq(3).text(), "SPORTING Mercado");
   assert.equal($(".public-news-meta").last().text(), "1:05");
-  assert.match($("style").text(), /time \+ \.public-news-context::before\s*\{[^}]*block-size: 1px;/);
+  const styles = $("style").text();
+  assert.match(styles, /\.public-news-meta time::after\s*\{[^}]*border-top: 1px solid/);
+  assert.match(styles, /\.public-news-meta \.public-news-context\s*\{[^}]*flex-wrap: wrap;/);
+  assert.doesNotMatch(styles, /time \+ \.public-news-context::before/);
 });

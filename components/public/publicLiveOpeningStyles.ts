@@ -166,7 +166,7 @@ export const publicLiveOpeningStyles = `
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      row-gap: 20px;
+      row-gap: 14px;
       min-height: 0;
       min-width: 0;
       max-height: none;
@@ -175,32 +175,20 @@ export const publicLiveOpeningStyles = `
 
     ${latestOpening} .public-news-list .public-news-item {
       display: block;
-      position: relative;
       margin: 0;
       padding: 0;
       border: 0;
       flex: none;
     }
 
-    ${latestOpening} .public-news-item + li::before {
-      content: "";
-      position: absolute;
-      inset: var(--latest-rule-offset, -10px) 0 auto;
-      border-top: 1px solid #253a501c;
-    }
-
     ${latestOpening} .public-news-copy {
-      gap: 5px;
+      gap: 4px;
       overflow-wrap: anywhere;
       text-wrap: pretty;
     }
 
     ${latestOpening} .public-news-meta {
       line-height: 1.3;
-    }
-
-    ${latestOpening} .public-news-meta span {
-      display: block;
     }
 
     ${latestOpening} .public-news-title {

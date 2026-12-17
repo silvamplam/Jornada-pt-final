@@ -87,8 +87,6 @@ function fitOpeningList(list: HTMLElement) {
   }
 
   for (const row of rows.slice(count)) row.style.display = "none";
-  const spacing = count > 1 ? (height - used) / (count - 1) : 0;
-  list.style.setProperty("--latest-rule-offset", `${-spacing / 2}px`);
 }
 
 const latestLabelStyles = `
@@ -107,33 +105,39 @@ const latestLabelStyles = `
     white-space: nowrap;
   }
 
-  .public-news-list .public-news-meta {
-    display: flex;
-    align-items: baseline;
-    column-gap: 1.19em;
-  }
-
   .public-news-list .public-news-meta time {
-    flex: none;
-    min-inline-size: 3.06em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 1px;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.01em;
   }
 
-  .public-news-meta .public-news-context {
-    position: relative;
-    min-inline-size: 0;
+  .public-news-meta time::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid #253a5024;
   }
 
-  /* Keep the dash in the gap, level with the first line even when it wraps. */
-  .public-news-meta time + .public-news-context::before {
-    content: "";
+  .public-news-meta .public-news-context {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 10px;
+    min-inline-size: 0;
+    overflow: hidden;
+  }
+
+  .public-news-context > span {
+    position: relative;
+  }
+
+  /* The dot sits in the gap and is clipped when the subject wraps to a new line. */
+  .public-news-context > span::before {
+    content: "·";
     position: absolute;
-    inline-size: 0.55em;
-    block-size: 1px;
-    inset-inline-start: -0.91em;
-    inset-block-start: calc(0.5lh - 0.5px);
-    background: currentColor;
+    inset-inline-start: -7px;
+    color: #728191;
   }
 `;
 
@@ -235,7 +239,6 @@ export default function PublicLatestNewsBlock({
       return () => {
         active = false;
         observer.disconnect();
-        list.style.removeProperty("--latest-rule-offset");
         list.querySelectorAll<HTMLElement>(".public-news-item").forEach((row) => {
           row.style.removeProperty("display");
         });
