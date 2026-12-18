@@ -181,7 +181,9 @@ export default function PublicLatestNewsBlock({
   sectionFlow = false,
 }: PublicLatestNewsBlockProps) {
   const rootRef = useRef<HTMLElement | null>(null);
-  const visibleTitle = title?.trim() ?? "";
+  const configuredTitle = title?.trim() ?? "";
+  const openingLatest = fitLiveOpening && /^últimas(?: notícias| 12 horas)?$/iu.test(configuredTitle);
+  const visibleTitle = openingLatest ? "Últimas 12 horas" : configuredTitle;
 
   useEffect(() => {
     const root = rootRef.current;
@@ -361,12 +363,9 @@ export default function PublicLatestNewsBlock({
       <style>{latestLabelStyles + publicLatestNewsMobileStyles}</style>
       {visibleTitle ? (
         <h3
+          className={openingLatest ? "public-opening-latest-title" : undefined}
           data-public-editorial-heading={sectionFlow || undefined}
-          style={
-            titleColor
-              ? { color: titleColor }
-              : undefined
-          }
+          style={!openingLatest && titleColor ? { color: titleColor } : undefined}
         >
           {visibleTitle}
         </h3>

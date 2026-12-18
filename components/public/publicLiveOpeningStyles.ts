@@ -162,6 +162,15 @@ export const publicLiveOpeningStyles = `
       grid-template-rows: minmax(0, 1fr);
     }
 
+    ${latestOpening} > .public-matchday-news > .public-opening-latest-title {
+      justify-self: start;
+      /* Keep the lettering flush with the time and preserve the first row's position. */
+      margin: 0 0 -3px -4px;
+      padding: 1.5px 4px;
+      background: rgb(2 23 48 / 80%);
+      color: #fff;
+    }
+
     ${latestOpening} > .public-matchday-news .public-news-list {
       display: flex;
       flex-direction: column;

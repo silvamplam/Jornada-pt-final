@@ -30,6 +30,22 @@ function opening(scope: "matchday" | "home", showSideBlock = true, showLatestNew
   ));
 }
 
+test("só a abertura de três colunas identifica a caixa das Últimas 12 horas", () => {
+  const $ = opening("matchday");
+  assert.equal($(".public-opening-latest-title").text(), "Últimas 12 horas");
+  assert.equal($("[data-public-latest-news]").attr("aria-label"), "Últimas 12 horas");
+  for (const other of [opening("home"), opening("matchday", false)]) {
+    assert.equal(other(".public-matchday-news h3").text(), "Últimas");
+    assert.equal(other(".public-opening-latest-title").length, 0);
+  }
+  const custom = load(renderToStaticMarkup(
+    <PublicLatestNewsBlock items={[]} fitLiveOpening title="Mercado" titleColor="#123456" />,
+  ));
+  assert.equal(custom("h3").text(), "Mercado");
+  assert.equal(custom("h3").css("color"), "#123456");
+  assert.equal(custom(".public-opening-latest-title").length, 0);
+});
+
 test("a abertura com Últimas conserva o fluxo, a hora e o antetítulo completo, sem entradas nem miniaturas", () => {
   const $ = opening("matchday");
   assert.equal($(".public-news-meta time").first().attr("datetime"), "23:12");
