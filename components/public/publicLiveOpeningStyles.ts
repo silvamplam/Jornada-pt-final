@@ -175,15 +175,15 @@ export const publicLiveOpeningStyles = `
       align-items: center;
       justify-self: start;
       box-sizing: border-box;
-      width: min(100%, calc(275px / 1.25));
-      height: calc(48px / 1.25);
-      /* At 125%, align the text with the times and leave 29px to the first one
+      width: min(100%, calc(105px / 1.25));
+      height: calc(33px / 1.25);
+      /* At 125%, align the text with the times and leave 35px to the first one
          including the grid gap and the space above the digits. */
-      margin: -1.6px 0 6.6px -7.2px;
+      margin: -2.4px 0 11.8px -7.2px;
       padding: 0 7.2px;
       font-family: "Jornada Ultimas", Arial, Helvetica, sans-serif;
       font-size: 15px;
-      background: #dacbb2;
+      background: #cfbb9b;
       color: #062849;
     }
 
