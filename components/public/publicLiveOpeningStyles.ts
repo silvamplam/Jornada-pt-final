@@ -342,26 +342,33 @@ export const publicLiveOpeningStyles = `
       row-gap: 30px;
     }
 
+    /* Shift the entire column without changing the space between stories. */
+    ${latestOpening} > .public-matchday-news:has(> .public-opening-latest-title) {
+      position: relative;
+      top: calc(6px / 1.25);
+    }
+
     /* Keep the same 4:3 minimum and two lines of reserved height. The ruler
        uses the 1500px reference capture of the 1200 CSS px edition. */
     ${latestPhotoCopy} {
       --opening-title-size: clamp(24px, 2.38vw, 28px);
       --opening-line: calc(var(--opening-title-size) * var(--opening-title-leading));
-      --opening-title-top: calc(12px / 1.25);
+      --opening-copy-top: calc(12px / 1.25);
       min-block-size: calc((60cqw - 23px) * 0.75);
       align-content: start;
       padding-block: var(--opening-line);
     }
 
-    /* Move the copy together without resizing the photo or its background. */
+    /* Keep the byline and summary in place when adjusting only the title. */
     ${latestPhotoCopy} > * {
       position: relative;
       inset-block-start: calc(-1 * var(--opening-line));
-      transform: translateY(calc(var(--opening-title-top) - var(--opening-ink-offset, 5px)));
+      transform: translateY(calc(var(--opening-title-top, var(--opening-copy-top)) - var(--opening-ink-offset, 5px)));
     }
 
     /* Borrow 8px from the gap for the title alone. */
     ${latestPhotoCopy} > :is(h1, h2) {
+      --opening-title-top: calc(9px / 1.25);
       margin: 0;
       width: calc(100% + 8px);
       max-width: none;

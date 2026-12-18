@@ -62,7 +62,7 @@ test("a apresentação compacta mantém a ocupação editorial sem criar peças 
   }
 });
 
-test("a régua de 12 px da Viva preserva a manchete completa, a cor e a reserva da foto", () => {
+test("na Viva a três colunas, o título sobe 3 px e Últimas desce 6 px sem mover o resto da abertura", () => {
   const title = "Jardim vê o Sporting a dez pontos e lembra como foi campeão no Brasil";
   const $ = load(renderToStaticMarkup(<PublicEditorialLayout
     scope="matchday"
@@ -82,9 +82,16 @@ test("a régua de 12 px da Viva preserva a manchete completa, a cor e a reserva 
   assert.equal(copy.children("h1").attr("style"), "color:#146b3a");
   assert.deepEqual(copy.children().map((_, el) => $(el).text()).get(), [title, "Redação Jornada", "Entrada"]);
   const desktop = $("style").text().split("@media (min-width: 1051px)").slice(1).join("");
-  const rule = desktop.split("}").find(block => block.includes("--opening-title-top:"));
-  assert.ok(rule?.includes("[data-live-edition]"));
-  assert.ok(rule?.includes("--opening-title-top: calc(12px / 1.25)"));
-  assert.ok(rule?.includes("padding-block: var(--opening-line)"));
+  const rules = desktop.split("}");
+  const titleRule = rules.find(block => block.includes("--opening-title-top:"));
+  assert.ok(titleRule?.includes("[data-live-edition]"));
+  assert.ok(titleRule?.includes(".public-cover-headline-copy > :is(h1, h2)"));
+  assert.ok(titleRule?.includes("--opening-title-top: calc(9px / 1.25)"));
+  const copyRule = rules.find(block => block.includes("--opening-copy-top:"));
+  assert.ok(copyRule?.includes("--opening-copy-top: calc(12px / 1.25)"));
+  assert.ok(copyRule?.includes("padding-block: var(--opening-line)"));
+  const latestRule = rules.find(block => block.includes(".public-matchday-news:has(> .public-opening-latest-title)"));
+  assert.ok(latestRule?.includes("position: relative"));
+  assert.ok(latestRule?.includes("top: calc(6px / 1.25)"));
   assert.doesNotMatch(render("home")("style").text(), /--opening-title-top/);
 });
