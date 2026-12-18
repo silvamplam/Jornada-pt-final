@@ -171,13 +171,20 @@ export const publicLiveOpeningStyles = `
     }
 
     ${latestOpening} > .public-matchday-news > .public-opening-latest-title {
+      display: flex;
+      align-items: center;
       justify-self: start;
-      /* Keep the lettering flush with the time and preserve the first row's position. */
-      margin: 0 0 -3px -4px;
-      padding: 1.5px 4px;
+      box-sizing: border-box;
+      width: min(100%, calc(275px / 1.25));
+      height: calc(48px / 1.25);
+      /* At 125%, align the text with the times and leave 29px to the first one
+         including the grid gap and the space above the digits. */
+      margin: -1.6px 0 6.6px -7.2px;
+      padding: 0 7.2px;
       font-family: "Jornada Ultimas", Arial, Helvetica, sans-serif;
-      background: rgb(2 23 48 / 85%);
-      color: #fff;
+      font-size: 15px;
+      background: #dacbb2;
+      color: #062849;
     }
 
     ${latestOpening} > .public-matchday-news .public-news-list {
