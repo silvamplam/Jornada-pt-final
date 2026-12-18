@@ -182,8 +182,8 @@ export const publicLiveOpeningStyles = `
       margin: -2.4px 0 11.8px -7.2px;
       padding: 0 7.2px;
       font-family: "Jornada Ultimas", Arial, Helvetica, sans-serif;
-      font-size: 15px;
-      background: #cfbb9b;
+      font-size: 13.5px;
+      background: rgb(207 187 155 / 35%);
       color: #062849;
     }
 
