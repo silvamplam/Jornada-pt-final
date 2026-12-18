@@ -183,7 +183,7 @@ export default function PublicLatestNewsBlock({
   const rootRef = useRef<HTMLElement | null>(null);
   const configuredTitle = title?.trim() ?? "";
   const openingLatest = fitLiveOpening && /^últimas(?: notícias| 12 horas)?$/iu.test(configuredTitle);
-  const visibleTitle = openingLatest ? "Últimas 12 horas" : configuredTitle;
+  const visibleTitle = openingLatest ? "Últimas" : configuredTitle;
 
   useEffect(() => {
     const root = rootRef.current;

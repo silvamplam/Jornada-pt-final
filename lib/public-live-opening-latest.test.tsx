@@ -30,10 +30,14 @@ function opening(scope: "matchday" | "home", showSideBlock = true, showLatestNew
   ));
 }
 
-test("só a abertura de três colunas identifica a caixa das Últimas 12 horas", () => {
+test("só a abertura de três colunas destaca Últimas na caixa, sem intervalo horário", () => {
   const $ = opening("matchday");
-  assert.equal($(".public-opening-latest-title").text(), "Últimas 12 horas");
-  assert.equal($("[data-public-latest-news]").attr("aria-label"), "Últimas 12 horas");
+  assert.equal($(".public-opening-latest-title").text(), "Últimas");
+  assert.equal($("[data-public-latest-news]").attr("aria-label"), "Últimas");
+  const previous = load(renderToStaticMarkup(
+    <PublicLatestNewsBlock items={[]} fitLiveOpening title="Últimas 12 horas" />,
+  ));
+  assert.equal(previous(".public-opening-latest-title").text(), "Últimas");
   for (const other of [opening("home"), opening("matchday", false)]) {
     assert.equal(other(".public-matchday-news h3").text(), "Últimas");
     assert.equal(other(".public-opening-latest-title").length, 0);

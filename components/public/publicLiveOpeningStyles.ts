@@ -9,6 +9,14 @@ const photoOpeningWithHighlights = `${photoOpening}:has(.public-below-headline-h
 const photoTrioColumn = '.public-matchday-main-column:has(> .public-matchday-editorial .public-editorial-main-image > img):has(> .public-below-headline-highlights[data-highlight-count="3"])';
 
 export const publicLiveOpeningStyles = `
+  @font-face {
+    font-family: "Jornada Ultimas";
+    src: url("/brand/fonts/DejaVuSans-Bold-ultimas.woff") format("woff");
+    font-weight: 800;
+    font-display: swap;
+    size-adjust: 96%;
+  }
+
   ${opening} .public-below-headline-highlights .public-cover-story-strip {
     gap: 28px;
   }
@@ -167,7 +175,8 @@ export const publicLiveOpeningStyles = `
       /* Keep the lettering flush with the time and preserve the first row's position. */
       margin: 0 0 -3px -4px;
       padding: 1.5px 4px;
-      background: rgb(2 23 48 / 80%);
+      font-family: "Jornada Ultimas", Arial, Helvetica, sans-serif;
+      background: rgb(2 23 48 / 85%);
       color: #fff;
     }
 
