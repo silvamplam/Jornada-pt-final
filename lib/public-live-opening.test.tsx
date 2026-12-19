@@ -86,7 +86,7 @@ test("na Viva a três colunas, o título e a coluna de Últimas mantêm posiçõ
   const titleRule = rules.find(block => block.includes("--opening-title-top:"));
   assert.ok(titleRule?.includes("[data-live-edition]"));
   assert.ok(titleRule?.includes(".public-cover-headline-copy > :is(h1, h2)"));
-  assert.ok(titleRule?.includes("--opening-title-top: calc(13px / 1.25)"));
+  assert.ok(titleRule?.includes("--opening-title-top: calc(16px / 1.25)"));
   const copyRule = rules.find(block => block.includes("--opening-copy-top:"));
   assert.ok(copyRule?.includes("--opening-copy-top: calc(12px / 1.25)"));
   assert.ok(copyRule?.includes("padding-block: var(--opening-line)"));

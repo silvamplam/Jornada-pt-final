@@ -385,7 +385,7 @@ export const publicLiveOpeningStyles = `
 
     /* Borrow 8px from the gap for the title alone. */
     ${latestPhotoCopy} > :is(h1, h2) {
-      --opening-title-top: calc(13px / 1.25);
+      --opening-title-top: calc(16px / 1.25);
       margin: 0;
       width: calc(100% + 8px);
       max-width: none;
