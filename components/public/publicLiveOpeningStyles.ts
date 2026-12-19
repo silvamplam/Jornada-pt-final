@@ -352,7 +352,7 @@ export const publicLiveOpeningStyles = `
     /* Shift the entire column without changing the space between stories. */
     ${latestOpening} > .public-matchday-news:has(> .public-opening-latest-title) {
       position: relative;
-      top: calc(6px / 1.25);
+      top: calc(10px / 1.25);
     }
 
     /* Keep the same 4:3 minimum and two lines of reserved height. The ruler
@@ -375,7 +375,7 @@ export const publicLiveOpeningStyles = `
 
     /* Borrow 8px from the gap for the title alone. */
     ${latestPhotoCopy} > :is(h1, h2) {
-      --opening-title-top: calc(9px / 1.25);
+      --opening-title-top: calc(13px / 1.25);
       margin: 0;
       width: calc(100% + 8px);
       max-width: none;
