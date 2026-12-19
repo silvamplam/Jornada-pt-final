@@ -175,15 +175,14 @@ export const publicLiveOpeningStyles = `
       align-items: center;
       justify-self: start;
       box-sizing: border-box;
-      width: min(100%, calc(105px / 1.25));
+      width: min(100%, calc(95px / 1.25));
       height: calc(33px / 1.25);
-      /* At 125%, align the text with the times and leave 35px to the first one
-         including the grid gap and the space above the digits. */
-      margin: -2.4px 0 11.8px -7.2px;
+      /* Trim 2px above and below at 125%, preserving the text and list positions. */
+      margin: -2.4px 0 11.8px -4.8px;
       padding: 0 7.2px;
       font-family: "Jornada Ultimas", Arial, Helvetica, sans-serif;
       font-size: 13.5px;
-      background: rgb(2 23 48 / 85%);
+      background: linear-gradient(rgb(2 23 48 / 85%) 0 0) center / 100% calc(29px / 1.25) no-repeat;
       color: #fff;
     }
 
@@ -204,6 +203,17 @@ export const publicLiveOpeningStyles = `
       padding: 0;
       border: 0;
       flex: none;
+    }
+
+    /* fitOpeningList measures row heights, including padding. Reserve the lift
+       inside the first row so the same stories fit and later rows stay put. */
+    ${latestOpening} > .public-matchday-news > .public-opening-latest-title + .public-news-list {
+      --first-news-lift: calc(19px / 1.25);
+      margin-top: calc(-1 * var(--first-news-lift));
+    }
+
+    ${latestOpening} > .public-matchday-news > .public-opening-latest-title + .public-news-list > .public-news-item:first-child {
+      padding-bottom: var(--first-news-lift);
     }
 
     ${latestOpening} .public-news-copy {
