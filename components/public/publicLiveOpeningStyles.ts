@@ -183,8 +183,8 @@ export const publicLiveOpeningStyles = `
       padding: 0 7.2px;
       font-family: "Jornada Ultimas", Arial, Helvetica, sans-serif;
       font-size: 13.5px;
-      background: rgb(207 187 155 / 35%);
-      color: #062849;
+      background: rgb(2 23 48 / 85%);
+      color: #fff;
     }
 
     ${latestOpening} > .public-matchday-news .public-news-list {
