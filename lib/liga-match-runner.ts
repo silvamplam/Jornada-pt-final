@@ -1,3 +1,4 @@
+import { liveCopy, livePair, type DeskReference } from "./liga-match-copy";
 import { clockChange, dailyReports, fullSummary, key, liveReports, vsportsBoard, type Fixture } from "./liga-match-automation";
 import {
   currentLigaPortugalCompetitionUrl, ligaPortugalSeasonUrl, ligaPortugalMatchdayUrl,
@@ -92,11 +93,55 @@ export function confirmedSummaryPlayer(html: string, id: string) {
     && new RegExp('\\bvid\\s*:\\s*["\']' + id + '["\']').test(html);
 }
 
+export function liveStory(match: Fixture, group: Fixture[]) {
+  const identity = key(match.home,match.away);
+  if (group.filter(m => key(m.home,m.away) === identity).length !== 1) return null;
+  const found = match.stories?.filter(article => {
+    const p = livePair(article.label);
+    return p && article.version && key(p.home,p.away) === identity;
+  });
+  return found?.length === 1 ? found[0] : null;
+}
+
+type ScoreReceipt = { live_revision: number; edited?: string | null };
+async function publishUpdate(write: Write, match: Fixture, change: NonNullable<ReturnType<typeof clockChange>>,
+  story: DeskReference | null) {
+  const copy = story && liveCopy(story.label,match,change);
+  const event = change.status !== match.status || change.home_score !== match.home_score
+    || change.away_score !== match.away_score;
+  let missed = false;
+  if (story && copy && event) {
+    try {
+      const [row] = await write<ScoreReceipt>("rpc/liga_score_copy_v1", { method:"POST",
+        body: JSON.stringify({ p_match:match.id, p_round:match.matchday_id, p_kickoff:match.kickoff_at,
+          p_version:match.live_revision, p_status:match.status, p_change:change, p_article:story.id,
+          p_old_label:story.label, p_edited:story.version, p_label:copy.label,
+          p_title:copy.title, p_subtitle:copy.subtitle }) });
+      // If the story was edited, pass its new version to the existing photo
+      // replacement guard. An intervening manual edit will still take priority.
+      if (row?.edited && match.archive) {
+        match.archive = match.archive.map(a => a.id === story.id && a.version === story.version
+          ? { ...a, label:copy.label, version:row.edited! } : a);
+      }
+      return { row, missed: Boolean(row && !row.edited) };
+    } catch {
+      // A failure in the editorial write must not freeze the public clock.
+      // The same version guard also protects against a lost response after commit.
+      missed = true;
+    }
+  }
+  const path = "matches?id=eq." + match.id + "&matchday_id=eq." + match.matchday_id
+    + "&kickoff_at=eq." + encodeURIComponent(match.kickoff_at) + "&status=eq." + match.status
+    + "&manual_override=is.true&live_revision=eq." + match.live_revision + "&select=live_revision";
+  const [row] = await write<ScoreReceipt>(path, { method: "PATCH", body: JSON.stringify(change) });
+  return { row, missed };
+}
+
 export async function runLigaAutomation(write: Write, read: Read = readLigaPage, now = new Date(),
   photos?: typeof import("./liga-match-photos.server").publishLivePhotos) {
-  const fixtures = await write<Fixture>("rpc/liga_desk_fixtures_v1", { method: "POST", body: "{}" });
+  const fixtures = await write<Fixture>("rpc/liga_desk_fixtures_v2", { method: "POST", body: "{}" });
   const result = { consideredCount: fixtures.length, reports: 0, boards: 0, confirmed: 0,
-    clocks: 0, summaries: 0, failedCount: 0 };
+    clocks: 0, headlines: 0, editorialConflicts: 0, summaries: 0, failedCount: 0 };
   const groups = new Map<string, Fixture[]>();
   for (const match of fixtures) {
     const group = groups.get(match.matchday_id) ?? [];
@@ -127,11 +172,10 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
       const change = clockChange(match, reports, boards, now);
       if (!change) return;
       try {
-        const path = "matches?id=eq." + match.id + "&matchday_id=eq." + match.matchday_id
-          + "&kickoff_at=eq." + encodeURIComponent(match.kickoff_at) + "&status=eq." + match.status
-          + "&manual_override=is.true&live_revision=eq." + match.live_revision + "&select=live_revision";
-        const [row] = await write<{ live_revision: number }>(path, { method: "PATCH", body: JSON.stringify(change) });
+        const { row, missed } = await publishUpdate(write,match,change,liveStory(match,group));
+        if (missed) result.editorialConflicts++;
         if (!row) return;
+        if (row.edited) result.headlines++;
         result.clocks++;
         if (change.status === "finished") finals.push({ ...match, ...change, ...row });
       } catch { result.failedCount++; }

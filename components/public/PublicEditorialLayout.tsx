@@ -6,6 +6,7 @@ import { editorialImageFramingProps } from "@/lib/editorial-image-framing";
 import PublicContextPostTitle from "./PublicContextPostTitle";
 import PublicLatestNewsBlock from "./PublicLatestNewsBlock";
 import PublicOpeningTitle from "./PublicOpeningTitle";
+import PublicLiveCopy, { LiveHeadline } from "./PublicLiveCopy";
 import RoundupVideoSwitcher, { type RoundupVideoItem } from "./RoundupVideoSwitcher";
 import YouTubeEmbedWithFallback from "./YouTubeEmbedWithFallback";
 
@@ -88,6 +89,7 @@ export function PublicInlineMediaPlayer({
 }
 
 export type PublicHeadlineData = {
+  liveLabel?: string | null;
   score?: ReactNode;
   title?: string | null;
   subtitle?: string | null;
@@ -897,15 +899,19 @@ export function PublicHeadlineBlock({ data, alignPhotoTitle = false }: { data: P
     </div>
   ) : null;
 
+  const liveLabel = data.score && data.liveLabel ? data.liveLabel : null;
   const copy = (
     <div className="public-cover-headline-copy">
-      {alignPhotoTitle && data.imageUrl && !inlineMedia ? (
+      {liveLabel ? (
+        <LiveHeadline label={liveLabel} title={title} tag={TitleTag} color={data.titleColor}
+          align={Boolean(alignPhotoTitle && data.imageUrl && !inlineMedia)} />
+      ) : alignPhotoTitle && data.imageUrl && !inlineMedia ? (
         <PublicOpeningTitle tag={TitleTag} color={data.titleColor} title={title} />
       ) : (
         <TitleTag style={data.titleColor ? { color: data.titleColor } : undefined}>{title}</TitleTag>
       )}
       {data.author ? <small className="public-headline-author">{data.author}</small> : null}
-      <p>{subtitle}</p>
+      <p>{liveLabel ? <PublicLiveCopy label={liveLabel} field="subtitle" fallback={subtitle} /> : subtitle}</p>
     </div>
   );
 
@@ -915,7 +921,7 @@ export function PublicHeadlineBlock({ data, alignPhotoTitle = false }: { data: P
         <div className="public-cover-headline">
           {linkUrl ? (
             <a
-              aria-label={`Abrir ${title}`}
+              aria-label={liveLabel ? undefined : `Abrir ${title}`}
               className="public-cover-headline-copy-link"
               href={linkUrl}
               style={{ color: "inherit", textDecoration: "none" }}
@@ -942,7 +948,7 @@ export function PublicHeadlineBlock({ data, alignPhotoTitle = false }: { data: P
     <article className="public-matchday-editorial">
       {linkUrl ? (
         <a
-          aria-label={`Abrir ${title}`}
+          aria-label={liveLabel ? undefined : `Abrir ${title}`}
           className="public-cover-headline public-cover-headline-link"
           href={linkUrl}
           style={{ color: "inherit", textDecoration: "none" }}
@@ -957,6 +963,9 @@ export function PublicHeadlineBlock({ data, alignPhotoTitle = false }: { data: P
 }
 
 function PublicHighlightCard({ item, imageTitleOnly = false }: { item: PublicEditorialHighlight; imageTitleOnly?: boolean }) {
+  const copy = (field: "title" | "label" | "subtitle") => item.score && item.label
+    ? <PublicLiveCopy label={item.label} field={field} fallback={item[field]} />
+    : item[field];
   const body = (
     <>
       <div className="public-highlight-image">
@@ -969,9 +978,9 @@ function PublicHighlightCard({ item, imageTitleOnly = false }: { item: PublicEdi
         ) : null}
         {item.imageUrl ? item.score : null}
       </div>
-      {!imageTitleOnly && item.label ? <span style={item.labelColor ? { color: item.labelColor } : undefined}>{item.label}</span> : null}
-      <strong>{item.title}</strong>
-      {!imageTitleOnly && item.subtitle ? <small>{item.subtitle}</small> : null}
+      {!imageTitleOnly && item.label ? <span style={item.labelColor ? { color: item.labelColor } : undefined}>{copy("label")}</span> : null}
+      <strong>{copy("title")}</strong>
+      {!imageTitleOnly && (item.subtitle || item.score) ? <small>{copy("subtitle")}</small> : null}
     </>
   );
 

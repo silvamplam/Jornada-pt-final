@@ -11,6 +11,7 @@ import { readPublicMatchChronicleLinks } from "@/lib/public-match-chronicles";
 import editionStyles from "@/components/public/PublicMatchdayEdition.module.css";
 import PublicMatchStrip from "@/components/public/PublicMatchStrip";
 import PublicMatchStripProvider from "@/components/public/PublicMatchStripProvider";
+import PublicLiveCopy from "@/components/public/PublicLiveCopy";
 import PublicOpeningScore from "@/components/public/PublicOpeningScore";
 import { openingMatchForLabel } from "@/lib/public-opening-score";
 import PublicSideAdvertisement from "@/components/public/PublicSideAdvertisement";
@@ -261,6 +262,8 @@ export default async function NewsArticlePage({ params }: PageProps) {
   ]);
 
   const fixture = openingMatchForLabel(label, articleMatches);
+  const liveText = (field: "label" | "title" | "subtitle", fallback: string | null) =>
+    fixture && label ? <PublicLiveCopy label={label} field={field} fallback={fallback} /> : fallback;
   const page = (
     <div className="news-article-shell">
       <style>{articlePageStyles}</style>
@@ -293,12 +296,12 @@ export default async function NewsArticlePage({ params }: PageProps) {
           <header className={editionStyles.articleHeading}>
             {label ? (
               <div className="news-article-kickers">
-                <span className={`news-article-label ${editionStyles.articleKicker}`}>{label}</span>
+                <span className={`news-article-label ${editionStyles.articleKicker}`}>{liveText("label", label)}</span>
               </div>
             ) : null}
 
-            <h1 className="news-article-title">{article.title}</h1>
-            {subtitle ? <p className="news-article-subtitle">{subtitle}</p> : null}
+            <h1 className="news-article-title">{liveText("title", article.title)}</h1>
+            {subtitle || fixture ? <p className="news-article-subtitle">{liveText("subtitle", subtitle)}</p> : null}
 
             <div className="news-article-meta">
               {author ? <span className="news-article-author">{author}</span> : null}

@@ -3902,6 +3902,7 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
             author: headlineAuthor,
             imageUrl: headlineImageUrl,
             score: openingScore(physicalHeadline?.label),
+            liveLabel: physicalHeadline?.label,
             linkUrl: headlineLinkUrl,
             inlineMedia: headlineMedia
               ? {

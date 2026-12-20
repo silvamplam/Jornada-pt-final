@@ -1,0 +1,31 @@
+"use client";
+
+import { liveCopy, type LiveCopy } from "@/lib/liga-match-copy";
+import { openingMatchForLabel } from "@/lib/public-opening-score";
+import { useMatchStripSnapshot } from "./PublicMatchStripProvider";
+import PublicOpeningTitle from "./PublicOpeningTitle";
+
+function useLiveCopy(label: string) {
+  const snapshot = useMatchStripSnapshot();
+  if (!snapshot) return null;
+  const fixture = openingMatchForLabel(label, snapshot.currentMatches);
+  if (!fixture) return null;
+  const current = snapshot.currentMatches.find(m => m.id === fixture.id);
+  return current?.beforeEvent ? liveCopy(label, current.beforeEvent, current) : null;
+}
+
+export default function PublicLiveCopy({ label, field, fallback }: {
+  label: string; field: keyof LiveCopy; fallback?: string | null;
+}) {
+  const copy = useLiveCopy(label);
+  return copy?.[field] ?? fallback ?? null;
+}
+
+export function LiveHeadline({ label, title, tag: Tag, color, align }: {
+  label: string; title: string; tag: "h1" | "h2"; color?: string | null; align: boolean;
+}) {
+  const copy = useLiveCopy(label);
+  const text = copy?.title ?? title;
+  return align ? <PublicOpeningTitle tag={Tag} title={text} color={color} />
+    : <Tag style={color ? {color} : undefined}>{text}</Tag>;
+}

@@ -5,6 +5,7 @@ import { classifyVideoSummaryTitle, cleanRoundupTitleFromYouTube } from "./match
 import { parseVsportsMatchdayDiscoveries } from "./vsports-video-summary-discovery";
 
 export type Fixture = {
+  stories?: import("./liga-match-copy").DeskReference[] | null;
   archive?: import("./liga-match-photos").Archive[] | null;
   id: string; matchday_id: string; season: string; round_no: number;
   home: string; away: string; kickoff_at: string;

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import type { CopyState } from "@/lib/liga-match-copy";
 import type { PublicMatchSummary } from "@/lib/public-match-summary-links";
 import type { PublicMatchStripMatch } from "./PublicMatchStrip";
 import {
@@ -12,8 +13,22 @@ import {
   type PublicMatchStripLiveUpdate
 } from "@/lib/public-match-strip-live-refresh";
 
+type VisibleMatch = PublicMatchStripMatch & { beforeEvent?: CopyState };
+
+// Store only the state immediately before the last change of phase or result.
+// A clock correction must never overwrite that event, e.g. after a VAR review.
+export function mergeVisibleMatches(current: VisibleMatch[], updates: PublicMatchStripLiveUpdate[]) {
+  const merged = mergePublicMatchStripLiveUpdates(current, updates);
+  if (merged === current) return current;
+  return merged.map((match, index) => {
+    const { status, home_score, away_score } = current[index];
+    if (match.status === status && match.home_score === home_score && match.away_score === away_score) return match;
+    return { ...match, beforeEvent: { status, home_score, away_score } };
+  });
+}
+
 const MatchStripContext = createContext<{
-  currentMatches: PublicMatchStripMatch[];
+  currentMatches: VisibleMatch[];
   nowMs: number;
 } | null>(null);
 
@@ -26,12 +41,18 @@ export default function PublicMatchStripProvider({ matches, children }: {
   matches: PublicMatchStripMatch[];
   children: ReactNode;
 }) {
-  const [currentMatches, setCurrentMatches] = useState(matches);
+  const [currentMatches, setCurrentMatches] = useState<VisibleMatch[]>(matches);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const matchIdsKey = publicLiveMatchIds(currentMatches, nowMs);
   useEffect(() => {
     // Replace static data and order from the server, retaining newer live states.
-    setCurrentMatches((current) => mergePublicMatchStripLiveUpdates(matches, current));
+    setCurrentMatches((current) => {
+      const merged = mergePublicMatchStripLiveUpdates<VisibleMatch>(matches, current);
+      if (merged === matches) return matches;
+      return merged.map((m,i) => m === matches[i] ? m : {
+        ...m, beforeEvent: current.find(old => old.id === m.id)?.beforeEvent ?? matches[i]
+      });
+    });
   }, [matches]);
 
   useEffect(() => {
@@ -76,7 +97,7 @@ export default function PublicMatchStripProvider({ matches, children }: {
         if (!Array.isArray(payload.matches)) throw new Error("invalid-live-refresh");
         if (pending !== controller || controller.signal.aborted) return;
         const updates = payload.matches;
-        setCurrentMatches((current) => mergePublicMatchStripLiveUpdates(current, updates));
+        setCurrentMatches((current) => mergeVisibleMatches(current, updates));
         delay = PUBLIC_MATCH_STRIP_LIVE_INTERVAL_MS;
       } catch {
         // Keep the last confirmed state and back off during outages.
