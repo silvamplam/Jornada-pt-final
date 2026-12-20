@@ -18,23 +18,17 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   text-decoration: none;
-  color: #002a6a;
+  color: #174e8e;
 }
-.trigger > span {
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
-  width: 18px;
-  height: 18px;
-  border: 1.4px solid currentColor;
-  border-radius: 50%;
-  font: 700 10px/1 Arial, sans-serif;
-  letter-spacing: 0;
+.trigger > svg {
+  display: block;
+  flex: none;
+  width: 19px;
+  height: 19px;
+  pointer-events: none;
 }
-.trigger:hover > span, .trigger[aria-expanded=true] > span {
-  background: #e8f1ff;
-  border-color: #002a6a;
-  color: #002a6a;
+.trigger:hover > svg, .trigger[aria-expanded=true] > svg {
+  color: #0065bd;
 }
 .trigger:focus-visible, .choices :is(a,button):focus-visible {
   outline: 2px solid #1667c9;

@@ -72,7 +72,7 @@ export default function MatchConferenceEditor({ article, day }: { article: strin
   return (
     <details className={styles.box} onToggle={e => { if (e.currentTarget.open && !fixtures.length && !busy) void load(); }}>
       <summary>CI · Conferência de imprensa na barra</summary>
-      <p>Associa a versão publicada da antevisão. Preenche só os treinadores ouvidos nesta peça. A ligação termina com os onzes ou o direto.</p>
+      <p>Publica uma peça por conferência e preenche apenas o nome do treinador desta peça. Com duas peças, o microfone permite escolher o treinador. A ligação termina com os onzes ou o direto.</p>
       <form onSubmit={e => { e.preventDefault(); if (!busy && game && (home.trim() || away.trim())) void save(false); }}>
         <fieldset disabled={busy}>
           {fixtures.length ? (

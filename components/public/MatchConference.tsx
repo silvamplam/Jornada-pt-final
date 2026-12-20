@@ -18,13 +18,20 @@ export default function MatchConference({ links, home, away }: Props) {
     return () => window.removeEventListener("resize", close);
   }, [open]);
   if (!choices.length) return null;
-  const ci = <span aria-hidden="true">CI</span>;
+  const microphone = (
+    <svg aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="11.5" fill="currentColor" />
+      <rect x="9.7" y="4.65" width="4.6" height="9.6" rx="2.3" fill="white" />
+      <path d="M7.05 11.6a4.95 4.95 0 0 0 9.9 0M12 16.7v2.35m-2.65 0h5.3"
+        stroke="white" fill="none" strokeWidth="1.55" strokeLinecap="round" />
+    </svg>
+  );
   if (choices.length === 1) {
     const label = "Ler a conferência de imprensa de " + choices[0].coach;
     return (
       <a className={styles.trigger} data-public-conference="single" href={choices[0].href}
         title={label} aria-label={label + " (abre num novo separador)"} target="_blank" rel="noopener">
-        {ci}
+        {microphone}
       </a>
     );
   }
@@ -55,7 +62,7 @@ export default function MatchConference({ links, home, away }: Props) {
       <button className={styles.trigger} type="button" data-public-conference="choice"
         title={label} aria-label={label} aria-expanded={open} aria-haspopup="dialog"
         onClick={event => show(event.currentTarget)}>
-        {ci}
+        {microphone}
       </button>
       <dialog className={styles.choices} ref={dialog} aria-labelledby={titleId}
         onClose={() => setOpen(false)}
