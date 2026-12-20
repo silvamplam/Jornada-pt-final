@@ -66,3 +66,14 @@ test("o editor reserva o lado ocupado e valida mudanças no servidor sem regrava
   assert.equal((await submit({ ...input, revision: rev })).status, 409);
   assert.equal(calls.mock.callCount(), 3);
 });
+
+test("o centro do CI acompanha o eixo do canal na edição, incluindo a faixa abaixo do cartão", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const [ci, edition] = await Promise.all(["MatchConference", "PublicMatchdayEdition"].map(name =>
+    readFile(new URL(`../components/public/${name}.module.css`, import.meta.url), "utf8")));
+  const trigger = ci.match(/\.trigger\s*\{([^}]+)\}/)?.[1] ?? "";
+  assert.match(edition, /\[data-public-match-broadcast\]\s*\{[^}]*inset-block-start: calc\(var\(--edition-strip-detail-axis\) - 9px\)/);
+  assert.match(trigger, /inset-block-start: var\(--edition-strip-detail-axis[,)]/);
+  assert.match(trigger, /translate: 0 -50%/);
+  assert.match(trigger, /align-items: center/);
+});

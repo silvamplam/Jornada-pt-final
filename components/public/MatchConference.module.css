@@ -2,14 +2,16 @@
   position: absolute;
   z-index: 3;
   left: calc(var(--match-card-inline-padding, 6px) - 5px);
-  bottom: 0;
+  /* The edition moves the TV row below the card, independently of the rule. */
+  inset-block-start: var(--edition-strip-detail-axis, calc(100% - 10px));
+  translate: 0 -50%;
   display: flex;
   box-sizing: border-box;
   width: 34px;
-  height: 27px;
+  height: 28px;
   justify-content: center;
-  align-items: flex-end;
-  padding: 0 0 1px;
+  align-items: center;
+  padding: 0;
   margin: 0;
   border: 0;
   background: transparent;
