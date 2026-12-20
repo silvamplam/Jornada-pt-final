@@ -16,6 +16,8 @@ export type Fixture = {
 function team(name: string) {
   const key = canonicalAgendaTeamKey(name);
   if (key === "a de viseu" || key === "academico de viseu fc") return "academico";
+  if (key === "c d nacional") return "nacional";
+  if (key === "estrela") return "estrela amadora";
   if (key === "s clara" || key === "cd santa clara") return "santa clara";
   if (key === "vitoria de guimaraes") return "vitoria sc";
   return key;
@@ -25,7 +27,7 @@ export const key = (home: string, away: string) => team(home) + "|" + team(away)
 const lisbonDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Lisbon" });
 
 type Score = { home: number; away: number };
-type Report = Score & { phase: "live" | "halftime" | "finished"; minute: number; added: boolean; date: string };
+export type Report = Score & { phase: "live" | "halftime" | "finished"; minute: number; added: boolean; date: string };
 type Board = Score & { live: boolean; url: string };
 function score(text: string): Score | null {
   const pair = /^(\d{1,2})\s*[-–]\s*(\d{1,2})$/.exec(text.trim());
@@ -149,4 +151,43 @@ export function fullSummary(match: Fixture, items: ReturnType<typeof parseVsport
     p_home: match.home_score, p_away: match.away_score, p_video: item.sourceItemId,
     p_source: item.sourceUrl, p_player: item.vsportsEmbedUrl!, p_image: item.thumbnailUrl,
     p_title: item.title, p_caption: cleanRoundupTitleFromYouTube(item.title), p_published: item.publishedAt };
+}
+
+type Side = { homeAway: string; score: string; team?: { displayName: string } };
+type Event = {
+  date: string; season?: { year: number }; competitions?: { competitors?: Side[] }[];
+  status?: { type?: { name: string; completed?: boolean }; displayClock?: string };
+};
+
+// The public daily scoreboard includes the actual match period. A scheduled,
+// delayed, suspended or cancelled game must never start a clock.
+export function dailyReports(raw: string, season: string) {
+  const reports = new Map<string, Report | null>();
+  const data = JSON.parse(raw) as { leagues?: { slug: string }[]; events?: Event[] };
+  if (data.leagues?.length !== 1 || data.leagues[0].slug !== "por.1" || !Array.isArray(data.events)) return reports;
+  for (const game of data.events) {
+    if (game.season?.year !== Number(season.slice(0, 4)) || !Number.isFinite(Date.parse(game.date))) continue;
+    const teams = game.competitions?.[0]?.competitors;
+    if (!Array.isArray(teams) || teams.length !== 2) continue;
+    const h = teams.find(t => t.homeAway === "home");
+    const a = teams.find(t => t.homeAway === "away");
+    if (!h?.team?.displayName || !a?.team?.displayName || !/^\d{1,2}$/.test(h.score) || !/^\d{1,2}$/.test(a.score)) continue;
+    const pair = key(h.team.displayName, a.team.displayName);
+    const base = { date: lisbonDate.format(new Date(game.date)), home: Number(h.score), away: Number(a.score) };
+    const state = game.status?.type;
+    if (state?.name === "STATUS_FULL_TIME" && state.completed) {
+      unique<Report>(reports, pair, { ...base, phase: "finished", minute: 90, added: false });
+    } else if (state?.name === "STATUS_HALFTIME" || state?.name === "STATUS_HALF_TIME") {
+      unique<Report>(reports, pair, { ...base, phase: "halftime", minute: 45, added: false });
+    } else if (state?.name === "STATUS_FIRST_HALF" || state?.name === "STATUS_SECOND_HALF") {
+      const first = state.name === "STATUS_FIRST_HALF";
+      const clock = /^(\d{1,2})['’]?(?:\s*\+\s*(\d{1,2})['’]?)?$/.exec(game.status?.displayClock?.trim() ?? "");
+      if (!clock) continue;
+      const minute = Number(clock[1]);
+      if ((first && minute > 45) || (!first && (minute < 45 || minute > 90))) continue;
+      unique<Report>(reports, pair, { ...base, phase: "live", minute: Math.max(first ? 1 : 46, minute),
+        added: Boolean(clock[2]) });
+    }
+  }
+  return reports;
 }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clockChange, fullSummary, liveReports, vsportsBoard, type Fixture } from "./liga-match-automation";
+import { clockChange, dailyReports, fullSummary, liveReports, vsportsBoard, type Fixture } from "./liga-match-automation";
 import { confirmedSummaryPlayer, runLigaAutomation } from "./liga-match-runner";
 import { parseVsportsMatchdayDiscoveries } from "./vsports-video-summary-discovery";
 import { pendingSummaryIds } from "./public-match-strip-live-refresh";
@@ -97,8 +97,7 @@ test("um único catálogo serve o jogo em curso e o já terminado, mesmo com as 
     ["https://vsports.pt/vsports/competicao/i-liga/31/", '<select><option value="/liga/competicao/i-liga/31/jornadas">2026/27</option></select>'],
     ["https://vsports.pt/liga/competicao/i-liga/31/jornadas", '<a href="/liga/competicao/i-liga/31/jornadas/4118">15</a>'],
     ["https://vsports.pt/liga/competicao/i-liga/31/jornadas/4118", board() + card],
-    ["https://www.zerozero.pt/", '<a href="/edicao/liga-portugal-betclic-2026-27/218294">Liga</a>'],
-    ["https://www.zerozero.pt/edicao/liga-portugal-betclic-2026-27/218294?jornada_in=15", report("30'")],
+    ["https://www.zerozero.pt/competicao/liga-portuguesa?jornada_in=15", report("30'")],
     ["https://vsports.pt/liga/embd/resumo-135544", player],
   ]);
   const writes: string[] = [];
@@ -117,4 +116,20 @@ test("um único catálogo serve o jogo em curso e o já terminado, mesmo com as 
   assert.equal(output.failedCount, 0);
   assert.match(writes[1], /live_revision=eq\.0/);
   assert.equal(writes[2], "rpc/liga_publish_vsports_v1");
+});
+
+test("confirma a fase da Liga por data, época, equipas e estado da ficha diária", () => {
+  const read = (name: string, displayClock: string) => dailyReports(JSON.stringify({
+    leagues: [{ slug: "por.1" }], events: [{ date: sc.kickoff_at, season: { year: 2026 },
+      competitions: [{ competitors: [
+        { homeAway: "away", team: { displayName: "Vitória de Guimaraes" }, score: "0" },
+        { homeAway: "home", team: { displayName: "Santa Clara" }, score: "0" }
+      ] }], status: { type: { name, completed: name === "STATUS_FULL_TIME" }, displayClock } }]
+  }), sc.season);
+  assert.equal(clockChange(sc, read("STATUS_SCHEDULED", "0'"), b, now), null);
+  assert.equal(clockChange(sc, read("STATUS_FIRST_HALF", "30'"), b, now)?.minute, 30);
+  assert.equal(clockChange(sc, read("STATUS_FIRST_HALF", "45'+2'"), b, at(47))?.minute, 45);
+  assert.equal(clockChange(live, read("STATUS_HALFTIME", "HT"), b, at(48))?.status, "halftime");
+  assert.equal(clockChange({ ...live, status: "halftime" }, read("STATUS_SECOND_HALF", "46'"), b, at(63))?.minute, 46);
+  assert.equal(clockChange(live, read("STATUS_FULL_TIME", "90'+4'"), vsportsBoard(board("0-0", false)), at(111))?.status, "finished");
 });

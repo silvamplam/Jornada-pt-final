@@ -1,4 +1,4 @@
-import { clockChange, fullSummary, key, liveReports, vsportsBoard, type Fixture } from "./liga-match-automation";
+import { clockChange, dailyReports, fullSummary, key, liveReports, vsportsBoard, type Fixture } from "./liga-match-automation";
 import {
   currentLigaPortugalCompetitionUrl, ligaPortugalSeasonUrl, ligaPortugalMatchdayUrl,
   ligaVsportsCatalogueUrl, parseVsportsMatchdayDiscoveries
@@ -9,18 +9,19 @@ type Write = <T>(path: string, init: RequestInit) => Promise<T[]>;
 
 const vs = "https://vsports.pt/";
 const zz = "https://www.zerozero.pt/";
+const espn = "https://site.api.espn.com/";
 
 // Only the navigation pages are stable. Never cache a score or a catalogue of videos.
 export const readLigaPage: Read = async (target, navigation = false) => {
   const signal = AbortSignal.timeout(7000);
   let url = new URL(target);
   for (let hop = 0; hop <= 3; hop++) {
-    if (![vs, zz, "https://ligaportugal.vsports.pt/"].includes(url.origin + "/")
+    if (![vs, zz, espn, "https://ligaportugal.vsports.pt/"].includes(url.origin + "/")
         || url.username || url.password) break;
     const response = await fetch(url, {
       signal, redirect: "manual",
       ...(navigation ? { next: { revalidate: 21600 } } : { cache: "no-store" as const }),
-      headers: { Accept: "text/html", "User-Agent": "Jornada.pt match updates/1.0" },
+      headers: { Accept: url.origin + "/" === espn ? "application/json" : "text/html", "User-Agent": "Jornada.pt match updates/1.0" },
     });
     const location = response.headers.get("location");
     if (location && response.status >= 300 && response.status < 400) {
@@ -65,15 +66,25 @@ async function catalogue(match: Fixture, read: Read) {
   return { html: primary || await read(other), alternate: primary ? other : null };
 }
 
-async function liveRound(match: Fixture, read: Read) {
-  const years = /(20\d{2})\D+(?:20)?(\d{2})/.exec(match.season);
-  if (!years) throw new Error("unknown-season");
-  const slug = "/edicao/liga-portugal-betclic-" + years[1] + "-" + years[2] + "/";
-  const home = await read(zz, true);
-  const id = new RegExp('href=["\']' + slug + '(\\d+)["\']').exec(home)?.[1];
-  if (!id) throw new Error("unknown-edition");
-  const html = await read(zz.slice(0, -1) + slug + id + "?jornada_in=" + match.round_no);
-  return liveReports(html, match.round_no, years[1] + "/" + years[2]);
+async function liveRound(group: Fixture[], read: Read) {
+  const match = group[0];
+  const active = group.filter(m => m.status !== "finished");
+  const dates = new Set(active.map(m => new Date(m.kickoff_at).toISOString().slice(0, 10).replaceAll("-", "")));
+  const reports: ReturnType<typeof dailyReports> = new Map();
+  await Promise.all([...dates].map(async date => {
+    try {
+      const raw = await read(espn + "apis/site/v2/sports/soccer/por.1/scoreboard?dates=" + date);
+      for (const [id, report] of dailyReports(raw, match.season)) reports.set(id, report);
+    } catch { /* The round page can still supply an explicit minute. */ }
+  }));
+  if (active.some(m => !reports.get(key(m.home, m.away)))) {
+    const season = match.season.replace(/\/20(\d\d)$/, "/$1");
+    const html = await read(zz + "competicao/liga-portuguesa?jornada_in=" + match.round_no).catch(() => "");
+    for (const [id, report] of liveReports(html, match.round_no, season)) {
+      if (!reports.has(id)) reports.set(id, report);
+    }
+  }
+  return reports;
 }
 
 export function confirmedSummaryPlayer(html: string, id: string) {
@@ -96,7 +107,7 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
     const active = group.some(m => m.status !== "finished");
     const [page, reports] = await Promise.all([
       catalogue(group[0], read).catch(() => null),
-      active ? liveRound(group[0], read).catch(() => null) : null,
+      active ? liveRound(group, read).catch(() => null) : null,
     ]);
     if (!page) { result.failedCount += group.length; return; }
     const boards = vsportsBoard(page.html);
