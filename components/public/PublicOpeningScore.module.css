@@ -172,6 +172,7 @@ div:has(> .board) > img {
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
+.name[data-long] { font-size: .86em; }
 .name span:last-child { display: none; }
 .goals {
   font: 700 12.25cqw/.94 "Barlow Condensed Score", Impact, sans-serif;

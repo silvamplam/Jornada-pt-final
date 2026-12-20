@@ -1346,7 +1346,8 @@ const publicMatchdayStyles = `
     object-fit: cover;
   }
 
-  .public-cover-story span {
+  /* The match overlay has its own clock, team and goal styles. */
+  .public-cover-story span:not(:where([data-match-score] *)) {
     color: #c40012;
     font-size: 11px;
     font-weight: 900;

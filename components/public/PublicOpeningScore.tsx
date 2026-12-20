@@ -23,7 +23,7 @@ function TeamRow({ team, goals }: { team: ReturnType<typeof club>; goals: number
     <div className={styles.row}>
       <PublicTeamBadge fallbackLabel={team.code} altLabel={team.name}
         logoUrl={team.logoUrl} slug={team.slug} />
-      <span className={styles.name} data-long={team.name.length > 10 || undefined}>
+      <span className={styles.name} data-long={team.name.length >= 10 || undefined}>
         <span>{team.name}</span>
         <span>{team.code}</span>
       </span>
