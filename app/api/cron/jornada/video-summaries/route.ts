@@ -4,6 +4,7 @@ import { syncRelevantMatchVideoSummaries } from "@/lib/match-video-summary-sync.
 import { writeSupabaseAdminReturning } from "@/lib/supabase";
 
 export const maxDuration = 300;
+export const preferredRegion = "dub1";
 
 type AuthorizationRow = Readonly<{ authorized: boolean }>;
 

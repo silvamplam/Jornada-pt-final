@@ -1,0 +1,152 @@
+import { load } from "cheerio";
+import { getPublicLiveMinute } from "./live-match-clock";
+import { canonicalAgendaTeamKey, normalizeAgendaTvText } from "./matchday-agenda-tv-sync";
+import { classifyVideoSummaryTitle, cleanRoundupTitleFromYouTube } from "./match-video-summary-matcher";
+import { parseVsportsMatchdayDiscoveries } from "./vsports-video-summary-discovery";
+
+export type Fixture = {
+  id: string; matchday_id: string; season: string; round_no: number;
+  home: string; away: string; kickoff_at: string;
+  status: "scheduled" | "live" | "halftime" | "finished";
+  home_score: number | null; away_score: number | null;
+  live_revision: number; minute: number | null; live_base_minute: number | null;
+  live_started_at: string | null; is_clock_running: boolean | null;
+};
+
+function team(name: string) {
+  const key = canonicalAgendaTeamKey(name);
+  if (key === "a de viseu" || key === "academico de viseu fc") return "academico";
+  if (key === "s clara" || key === "cd santa clara") return "santa clara";
+  if (key === "vitoria de guimaraes") return "vitoria sc";
+  return key;
+}
+
+export const key = (home: string, away: string) => team(home) + "|" + team(away);
+const lisbonDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Lisbon" });
+
+type Score = { home: number; away: number };
+type Report = Score & { phase: "live" | "halftime" | "finished"; minute: number; added: boolean; date: string };
+type Board = Score & { live: boolean; url: string };
+function score(text: string): Score | null {
+  const pair = /^(\d{1,2})\s*[-–]\s*(\d{1,2})$/.exec(text.trim());
+  return pair ? { home: Number(pair[1]), away: Number(pair[2]) } : null;
+}
+
+function unique<T>(map: Map<string, T | null>, id: string, value: T) {
+  map.set(id, map.has(id) ? null : value);
+}
+
+// The round view contains other competitions, a table and the following round.
+// Only use the selected match list and an explicit live state, never the kick-off time.
+export function liveReports(html: string, round: number, season: string) {
+  const reports = new Map<string, Report | null>();
+  const $ = load(html);
+  if (!$("title").text().includes(season)
+      || !$(".round h3").toArray().some(el => normalizeAgendaTvText($(el).text()) === "jornada " + round)) return reports;
+  $("td.result_live,td.result").each((_, el) => {
+    const cell = $(el);
+    const row = cell.closest("tr");
+    const teams = row.find("td.text a[href*='/equipa/']").map((_, a) => $(a).text().trim()).get();
+    const href = cell.find("a[href]").first().attr("href") || "";
+    const path = /^\/(live-ao-minuto|jogo)\/(\d{4}-\d\d-\d\d)-[^/]+\/(\d+)\/?$/.exec(href);
+    if (!path || teams.length !== 2 || cell.attr("id") !== "tdl_" + path[3]) return;
+    const ongoing = cell.hasClass("result_live");
+    const result = score(ongoing ? cell.find(".live_ml").text() : cell.children("a").text());
+    if (!result) return;
+    const base = { ...result, date: path[2] };
+    const pair = key(teams[0], teams[1]);
+    if (!ongoing && path[1] === "jogo") {
+      unique<Report>(reports, pair, { ...base, phase: "finished", minute: 90, added: false });
+      return;
+    }
+    const label = row.find(".zzlive_min").text().trim();
+    if (/^(intervalo|int\.?|ht|interv\.?)$/i.test(label)) {
+      unique<Report>(reports, pair, { ...base, phase: "halftime", minute: 45, added: false });
+      return;
+    }
+    const clock = /^(\d{1,2})\s*['’′]?\s*(?:\+\s*(\d{1,2})\s*['’′]?)?$/.exec(label);
+    if (!clock || !ongoing || Number(clock[1]) < 1 || Number(clock[1]) > 99) return;
+    unique<Report>(reports, pair, { ...base, phase: "live",
+      minute: Number(clock[1]), added: Boolean(clock[2]) });
+  });
+  return reports;
+}
+
+export function vsportsBoard(html: string) {
+  const $ = load(html);
+  const boards = new Map<string, Board | null>();
+  $(".gameDay a[href*='/jogo/i-liga/'] .gameMatch").each((_, el) => {
+    const card = $(el);
+    const result = score(card.find(".gameTime h4").text());
+    const href = card.closest("a").attr("href");
+    if (!result || !href) return;
+    const url = URL.parse(href, "https://vsports.pt");
+    if (!url || url.origin !== "https://vsports.pt" || !/^\/(liga|vsports)\/jogo\/i-liga\/[^/]+\/\d+\/?$/.test(url.pathname)) return;
+    const home = card.find(".homeTeam p").text();
+    const away = card.find(".awayTeam p").text();
+    const live = /\bLIVE\b/i.test(card.find(".gameInfo").text());
+    unique<Board>(boards, key(home, away), { ...result, live, url: url.href });
+  });
+  return boards;
+}
+
+export function clockChange(match: Fixture, reports: ReturnType<typeof liveReports>,
+  boards: ReturnType<typeof vsportsBoard>, now: Date) {
+  const pair = key(match.home,match.away);
+  const r = reports.get(pair);
+  const b = boards.get(pair);
+  const age = (now.getTime() - Date.parse(match.kickoff_at)) / 60000;
+  if (!r || !b || !Number.isFinite(age) || age < 0 || age > 300 || match.status === "finished"
+    || r.date !== lisbonDate.format(new Date(match.kickoff_at))
+    || r.home !== b.home || r.away !== b.away
+    || (match.status === "live" && !match.is_clock_running)) return null;
+  // Three independent conditions for full time. Do not treat half time or a
+  // disappearing clock as the end of the game.
+  if (r.phase === "finished" && (b.live || age < 90)) return null;
+  if (r.phase === "live" && (!b.live || r.minute > age + 3)) return null;
+  if (r.phase === "halftime" && (age < 43 || (match.live_base_minute ?? 0) > 45)) return null;
+  if (r.phase === "live" && r.minute <= 45 &&
+      (match.status === "halftime" || (match.live_base_minute ?? 0) > 45)) return null;
+  if (r.phase === "live" && match.status === "halftime" && (r.added || age < 54)) return null;
+  const time = getPublicLiveMinute(match, now);
+  const syncClock = r.phase === "live" && (match.status !== "live" || time === null
+    || (!r.added && Math.abs(time - r.minute) > 1)
+    || (!r.added && r.minute > 45 && (match.live_base_minute ?? 0) <= 45 && age > 55));
+  if (match.status === r.phase && match.home_score === r.home && match.away_score === r.away && !syncClock) return null;
+  return {
+    status: r.phase, home_score: r.home, away_score: r.away, is_clock_running: r.phase === "live",
+    ...(r.phase !== "live" || syncClock
+      ? { minute: r.minute, live_base_minute: r.minute, live_started_at: r.phase === "live" ? now.toISOString() : null }
+      : {})
+  };
+}
+
+export function fullSummary(match: Fixture, items: ReturnType<typeof parseVsportsMatchdayDiscoveries>, now: Date) {
+  if (match.status !== "finished" || match.home_score === null || match.away_score === null) return null;
+  const matches = new Map<string, typeof items[number]>();
+  for (const item of items) {
+    if (!item.vsportsEmbedUrl || !item.publishedAt || !/^\d+$/.test(item.sourceItemId)
+        || classifyVideoSummaryTitle(item.title) !== "full") continue;
+    const stamp = Date.parse(item.publishedAt);
+    const age = stamp - Date.parse(match.kickoff_at);
+    if (!Number.isFinite(age) || age < -7200000 || age > 14 * 86400000 || stamp > now.getTime()+7200000) continue;
+    const competition = /^Liga Portugal Betclic\s*\(\s*(\d+)\s*[ªa.]*\s*J\s*\)\s*:\s*Resumo\s+/i.exec(item.title);
+    if (!competition || Number(competition[1]) !== match.round_no) continue;
+    const fixture = /^(.+?)\s+(\d{1,2})\s*[-–—]\s*(\d{1,2})\s+(.+)$/.exec(item.title.slice(competition[0].length).trim());
+    if (!fixture || key(fixture[1],fixture[4]) !== key(match.home,match.away)
+        || Number(fixture[2]) !== match.home_score || Number(fixture[3]) !== match.away_score) continue;
+    const url = URL.parse(item.vsportsEmbedUrl);
+    const source = URL.parse(item.sourceUrl);
+    if (url?.origin !== "https://vsports.pt" || !/^\/(liga|vsports)\/embd\//.test(url.pathname)
+        || !source || !["https://vsports.pt","https://ligaportugal.vsports.pt"].includes(source.origin)
+        || !/^\/(liga|vsports)\/vod\//.test(source.pathname)
+        || ![url,source].every(u => u.pathname.endsWith("-" + item.sourceItemId))) continue;
+    matches.set(item.sourceItemId,item);
+  }
+  if (matches.size !== 1) return null;
+  const [item] = matches.values();
+  return { p_match: match.id, p_round: match.matchday_id, p_revision: match.live_revision,
+    p_home: match.home_score, p_away: match.away_score, p_video: item.sourceItemId,
+    p_source: item.sourceUrl, p_player: item.vsportsEmbedUrl!, p_image: item.thumbnailUrl,
+    p_title: item.title, p_caption: cleanRoundupTitleFromYouTube(item.title), p_published: item.publishedAt };
+}

@@ -107,3 +107,13 @@ export function mergePublicMatchStripLiveUpdates<T extends StripMatch>(
 
   return changed ? next : matches;
 }
+
+// Once a match is over, stop score polling. Only look for a missing replay
+// during the post-match window, in one request shared by the whole strip.
+export function pendingSummaryIds(matches: readonly (StripMatch & { summary?: unknown })[], nowMs: number) {
+  const pending = matches.filter(match => {
+    const elapsed = nowMs - Date.parse(match.kickoff_at ?? "");
+    return match.status === "finished" && !match.summary && elapsed >= 0 && elapsed < 5 * 3600000;
+  });
+  return parsePublicMatchStripMatchIds(pending.map(match => match.id).join(",")).sort().join(",");
+}

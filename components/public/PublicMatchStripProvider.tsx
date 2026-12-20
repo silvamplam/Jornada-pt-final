@@ -1,11 +1,13 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import type { PublicMatchSummary } from "@/lib/public-match-summary-links";
 import type { PublicMatchStripMatch } from "./PublicMatchStrip";
 import {
   PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS,
   PUBLIC_MATCH_STRIP_LIVE_INTERVAL_MS,
   publicLiveMatchIds,
+  pendingSummaryIds,
   mergePublicMatchStripLiveUpdates,
   type PublicMatchStripLiveUpdate
 } from "@/lib/public-match-strip-live-refresh";
@@ -111,6 +113,32 @@ export default function PublicMatchStripProvider({ matches, children }: {
       window.removeEventListener("pageshow", restore);
     };
   }, [matchIdsKey]);
+
+  const missing = pendingSummaryIds(currentMatches, nowMs);
+  const summaryMinute = Math.floor((nowMs - 15000) / 60000);
+  useEffect(() => {
+    if (!missing || document.visibilityState !== "visible" || !navigator.onLine) return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    void (async () => {
+      try {
+        const response = await fetch("/api/public/matches/summaries?ids=" + encodeURIComponent(missing),
+          { credentials: "omit", signal: controller.signal });
+        if (!response.ok) return;
+        const { summaries } = await response.json() as { summaries: Record<string, PublicMatchSummary> };
+        if (controller.signal.aborted || !summaries || !Object.keys(summaries).length) return;
+        setCurrentMatches(current => current.map(m => {
+          const summary = summaries[m.id];
+          return m.status === "finished" && !m.summary && summary?.embedUrl ? { ...m, summary } : m;
+        }));
+      } catch {
+        // Keep the existing links. Retry on the next visible minute.
+      } finally {
+        window.clearTimeout(timeout);
+      }
+    })();
+    return () => { controller.abort(); window.clearTimeout(timeout); };
+  }, [missing, summaryMinute]);
 
   return (
     <MatchStripContext.Provider value={{ currentMatches, nowMs }}>

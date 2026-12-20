@@ -1,4 +1,5 @@
 import "server-only";
+import { runLigaAutomation } from "./liga-match-runner";
 
 import {
   fetchSupabaseAdminTable,
@@ -25,7 +26,6 @@ import {
   type VideoSummaryKind,
 } from "@/lib/match-video-summary-matcher";
 import {
-  matchVideoSummaryStateNeedsSync,
   type MatchVideoSummaryCandidateView,
   type MatchVideoSummaryState,
   type MatchVideoSummaryStateRow,
@@ -1245,41 +1245,7 @@ export async function syncMatchVideoSummaries(
 }
 
 export async function syncRelevantMatchVideoSummaries() {
-  const recentMatches = await fetchSupabaseAdminTable<{
-    matchday_id: string | null;
-    kickoff_at: string | null;
-    scheduled_date: string | null;
-  }>(
-    "matches?select=matchday_id,kickoff_at,scheduled_date&status=eq.finished&matchday_id=not.is.null&order=kickoff_at.desc.nullslast,scheduled_date.desc.nullslast&limit=100",
-  );
-  const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
-  const matchdayIds = cleanIdList(recentMatches.flatMap((match) => {
-    const timestamp = Date.parse(match.kickoff_at || `${match.scheduled_date ?? ""}T12:00:00Z`);
-    return match.matchday_id && Number.isFinite(timestamp) && timestamp >= cutoff ? [match.matchday_id] : [];
-  })).slice(0, 8);
-
-  const results: Array<{ matchdayId: string; status: "synced" | "skipped" | "failed" }> = [];
-  for (const matchdayId of matchdayIds) {
-    try {
-      const state = await readMatchVideoSummaryState(matchdayId);
-      if (!matchVideoSummaryStateNeedsSync(state)) {
-        results.push({ matchdayId, status: "skipped" });
-        continue;
-      }
-      await syncMatchVideoSummaries(matchdayId);
-      results.push({ matchdayId, status: "synced" });
-    } catch {
-      results.push({ matchdayId, status: "failed" });
-    }
-  }
-
-  return {
-    consideredCount: matchdayIds.length,
-    syncedCount: results.filter((result) => result.status === "synced").length,
-    skippedCount: results.filter((result) => result.status === "skipped").length,
-    failedCount: results.filter((result) => result.status === "failed").length,
-    results,
-  };
+  return runLigaAutomation(writeSupabaseAdminReturning);
 }
 
 export async function confirmMatchVideoSummaryCandidate(matchdayId: string, candidateId: string) {

@@ -83,7 +83,7 @@ test("fontes configuradas e históricas são combinadas antes do discovery YouTu
   assert.match(sync, /\.\.\.targetIds/u);
 });
 
-test("apenas o clique explícito autoriza a associação em lote; cron mantém discovery sem promoção", () => {
+test("a associação automática usa o circuito VSPORTS separado do botão manual", () => {
   const sync = source("lib/match-video-summary-sync.server.ts");
   const automatic = sync.slice(
     sync.indexOf("export async function syncMatchVideoSummaries"),
@@ -97,7 +97,7 @@ test("apenas o clique explícito autoriza a associação em lote; cron mantém d
   assert.match(automatic, /automaticCandidateForMatch\(associationBase, match\.id, targets\)/u);
   assert.match(confirmation, /await promoteCandidate\(base, candidate\)/u);
   const cron = sync.slice(sync.indexOf("export async function syncRelevantMatchVideoSummaries"), sync.indexOf("export async function confirmMatchVideoSummaryCandidate"));
-  assert.match(cron, /await syncMatchVideoSummaries\(matchdayId\)/u);
+  assert.match(cron, /runLigaAutomation\(writeSupabaseAdminReturning\)/u);
   assert.doesNotMatch(cron, /autoAssociate/u);
   assert.match(sync.slice(sync.indexOf("async function promoteCandidate"), sync.indexOf("export async function syncMatchVideoSummaries")), /status: "published"/u);
 });
@@ -129,7 +129,7 @@ test("migration mantém histórico full e limita candidatos aos providers YouTub
   assert.match(migration, /revoke all[\s\S]*from public, anon, authenticated/u);
 });
 
-test("VSPORTS com data-embed oficial mantém atualização manual e o cron fica desativado", () => {
+test("o cron de diretos e resumos usa um token por execução e preserva a atualização manual", () => {
   const sync = source("lib/match-video-summary-sync.server.ts");
   const cron = source("app/api/cron/jornada/video-summaries/route.ts");
   const manualRoute = source("app/api/admin/editorial/jornada/[matchdayId]/video-summaries/route.ts");
@@ -138,11 +138,12 @@ test("VSPORTS com data-embed oficial mantém atualização manual e o cron fica 
   assert.match(sync, /playableMediaUrl: item\.playableMediaUrl/u);
   assert.match(sync, /await saveVsportsCandidate\(base, input/u);
   assert.match(sync, /reason: "no-playable-media"/u);
-  assert.match(sync, /matchVideoSummaryStateNeedsSync\(state\)/u);
+  const automation = source("supabase/migrations/20261220205141_vsports_auto_match_summaries.sql");
+  assert.match(automation, /where exists \(select 1 from jornada_private\.liga_due_matches_v1/u);
   assert.match(sync, /missingVsportsMatchIds\(/u);
   assert.doesNotMatch(sync, /discovery\.supported && discovery\.items\.length === 0/u);
-  assert.match(sync, /14 \* 24 \* 60 \* 60 \* 1000/u);
-  assert.match(sync, /\.slice\(0, 8\)/u);
+  assert.match(automation, /interval '14 days'/u);
+  assert.match(automation, /cron\.schedule\('jornada-liga-diretos-resumos-v1'/u);
   assert.match(manualRoute, /body\.action === "sync"/u);
   assert.match(manualRoute, /syncMatchVideoSummaries\(matchdayId, \{ autoAssociate: true \}\)/u);
   assert.match(cron, /syncRelevantMatchVideoSummaries/u);
