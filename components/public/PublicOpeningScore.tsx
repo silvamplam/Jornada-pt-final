@@ -40,16 +40,23 @@ export default function PublicOpeningScore({ fixture }: { fixture: OpeningFixtur
   if (!score) return null;
   const home = club(match.homeTeam);
   const away = club(match.awayTeam);
-  const description = score.live
-    ? ["Em direto", score.time, home.name, score.home, away.name, score.away].join(" ")
+  const live = score.phase === "live";
+  const halftime = score.phase === "halftime";
+  const description = live || halftime
+    ? [halftime ? "Intervalo" : "Em direto", score.time, home.name, score.home, away.name, score.away]
+      .filter(value => value !== "").join(" ")
     : [home.name, "e", away.name, "com início às", score.time].join(" ");
   return (
     <div className={styles.board} data-match-score={fixture.id}
-      data-live={score.live} role="img" aria-label={description}>
+      data-live={live} role="img" aria-label={description}>
       <div className={styles.panel} aria-hidden="true">
         <div className={styles.clock}>
-          <span>{score.live ? "Direto" : "Início"}</span>
-          <span>{score.time}</span>
+          {halftime ? "Intervalo" : (
+            <>
+              <span>{live ? "Direto" : "Início"}</span>
+              <span>{score.time}</span>
+            </>
+          )}
         </div>
         <TeamRow team={home} goals={score.home} />
         <TeamRow team={away} goals={score.away} />

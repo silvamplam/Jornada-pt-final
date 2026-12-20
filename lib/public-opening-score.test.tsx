@@ -37,7 +37,7 @@ test("só a confirmação editorial do par de equipas, na ordem certa e sem ambi
 });
 
 test("hora de Lisboa e 0-0 só na fotografia até à confirmação do apito, incluindo atraso", () => {
-  assert.deepEqual(openingScore(fixture, match, now), { live: false, time: "20:15", home: 0, away: 0 });
+  assert.deepEqual(openingScore(fixture, match, now), { phase: "scheduled", time: "20:15", home: 0, away: 0 });
   assert.equal(getPublicMatchStripPresentation(match, now).center.kind, "placeholder");
   assert.equal(openingScore(fixture, { ...match, kickoff_at: null }, now), null);
   assert.equal(openingScore({ ...fixture, lineups: false }, match, now), null);
@@ -50,14 +50,25 @@ test("o mesmo artigo transita para o minuto da barra, incluindo descontos, VAR e
     const strip = getPublicMatchStripPresentation(m, now);
     assert.ok(strip.status.kind === "live");
     assert.deepEqual(openingScore(fixture, m, now),
-      { live: true, home: m.home_score, away: m.away_score, time: String(strip.status.minute) + "′" });
+      { phase: "live", home: m.home_score, away: m.away_score, time: String(strip.status.minute) + "′" });
   }
   assert.equal(openingScore(fixture, running, now)?.time, "49′");
   assert.equal(openingScore(fixture, { ...live, minute: null, live_base_minute: 46 }, now)?.time, "");
 });
 
-test("oculta no intervalo, no fim e sem dados seguros", () => {
-  for (const status of ["halftime", "finished", "postponed", "cancelled", "interrupted", "unknown"]) {
+test("o intervalo confirmado mantém o marcador sem prolongar o relógio dos descontos", () => {
+  const paused = { ...live, status: "halftime", minute: 48, is_clock_running: true, home_score: 0 };
+  for (const lineups of [false, true]) {
+    assert.deepEqual(openingScore({ ...fixture, lineups }, paused, now),
+      { phase: "halftime", time: "", home: 0, away: 0 });
+  }
+  assert.equal(openingScore(fixture, { ...paused, away_score: null }, now), null);
+  assert.equal(openingScore(fixture, { ...paused, home_score: -1 }, now), null);
+  assert.equal(openingScore(fixture, { ...live, minute: 46 }, now)?.time, "46′");
+});
+
+test("oculta no fim e sem dados seguros", () => {
+  for (const status of ["finished", "postponed", "cancelled", "interrupted", "unknown"]) {
     assert.equal(openingScore(fixture, { ...live, status }, now), null);
   }
   assert.equal(openingScore(fixture, { ...live, away_score: null }, now), null);
@@ -82,5 +93,32 @@ test("a barra e a foto partilham a revisão e os emblemas sem alterar os dados o
   const active = render(live);
   assert.match(active(selector).text(), /Direto4′/);
   assert.equal(active("[data-public-match-team-score]").text(), "10");
+  const paused = render({ ...live, status: "halftime", minute: 45, home_score: 0, away_score: 1 });
+  assert.equal(paused("img + " + selector).length, 1);
+  assert.equal(paused(selector + " img").length, 2);
+  assert.equal(paused(selector).attr("data-live"), "false");
+  assert.match(paused(selector).text(), /^Intervalo/);
+  assert.doesNotMatch(paused(selector).text(), /Direto|Início|′/);
+  assert.equal(paused(selector).attr("aria-label"), "Intervalo Benfica 0 SC Braga 1");
+  assert.equal(paused("[data-public-match-team-score]").text(), "01");
   assert.equal(render({ ...live, status: "finished" })(selector).length, 0);
+});
+
+test("três chamadas mostram em simultâneo o minuto ou o intervalo do respetivo jogo", () => {
+  const games = [
+    { ...live, id: "a", minute: 39 },
+    { ...live, id: "b", status: "halftime", minute: 47, home_score: 0, away_score: 1 },
+    { ...live, id: "c", minute: 70, home_score: 2, away_score: 2 }
+  ];
+  const html = load(renderToStaticMarkup(
+    <Provider matches={games}>
+      {games.map(({ id }) => <Board key={id} fixture={{ id, lineups: false }} />)}
+    </Provider>
+  ));
+  const labels = html("[data-match-score]").map((_, el) => html(el).attr("aria-label")).get();
+  assert.deepEqual(labels, [
+    "Em direto 39′ Benfica 1 SC Braga 0",
+    "Intervalo Benfica 0 SC Braga 1",
+    "Em direto 70′ Benfica 2 SC Braga 2"
+  ]);
 });

@@ -35,18 +35,22 @@ export function openingScore(
   fixture: OpeningFixture, match: PublicMatchStripMatch, now: Date
 ) {
   if (fixture.id !== match.id) return null;
-  const { status, center } = getPublicMatchStripPresentation(match, now);
+  const { kind, status, center } = getPublicMatchStripPresentation(match, now);
   if (fixture.lineups && match.status === "scheduled") {
     const time = formatKickoffTime(match.kickoff_at);
     // Display only. The scheduled fixture in the strip still has no result.
-    return time ? { live: false, time, home: 0, away: 0 } : null;
+    return time ? { phase: "scheduled" as const, time, home: 0, away: 0 } : null;
   }
-  if (status.kind !== "live" || center.kind !== "score") return null;
+  if (center.kind !== "score") return null;
+  const goals = { home: match.home_score!, away: match.away_score! };
+  if (kind === "halftime") {
+    return { ...goals, phase: "halftime" as const, time: "" };
+  }
+  if (status.kind !== "live") return null;
   const phaseOnly = match.minute == null && !match.is_clock_running;
   return {
-    live: true,
-    time: phaseOnly || status.minute === null ? "" : String(status.minute) + "′",
-    home: match.home_score!,
-    away: match.away_score!
+    ...goals,
+    phase: "live" as const,
+    time: phaseOnly || status.minute === null ? "" : String(status.minute) + "′"
   };
 }
