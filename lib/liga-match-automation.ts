@@ -5,6 +5,7 @@ import { classifyVideoSummaryTitle, cleanRoundupTitleFromYouTube } from "./match
 import { parseVsportsMatchdayDiscoveries } from "./vsports-video-summary-discovery";
 
 export type Fixture = {
+  archive?: import("./liga-match-photos").Archive[] | null;
   id: string; matchday_id: string; season: string; round_no: number;
   home: string; away: string; kickoff_at: string;
   status: "scheduled" | "live" | "halftime" | "finished";
@@ -111,8 +112,10 @@ export function clockChange(match: Fixture, reports: ReturnType<typeof liveRepor
       (match.status === "halftime" || (match.live_base_minute ?? 0) > 45)) return null;
   if (r.phase === "live" && match.status === "halftime" && (r.added || age < 54)) return null;
   const time = getPublicLiveMinute(match, now);
+  // A feed may hold at 45 or 90 while the referee plays added time.
+  const atBoundary = (r.minute === 45 || r.minute === 90) && time !== null && time >= r.minute;
   const syncClock = r.phase === "live" && (match.status !== "live" || time === null
-    || (!r.added && Math.abs(time - r.minute) > 1)
+    || (!r.added && !atBoundary && Math.abs(time - r.minute) > 1)
     || (!r.added && r.minute > 45 && (match.live_base_minute ?? 0) <= 45 && age > 55));
   if (match.status === r.phase && match.home_score === r.home && match.away_score === r.away && !syncClock) return null;
   return {
@@ -156,7 +159,7 @@ export function fullSummary(match: Fixture, items: ReturnType<typeof parseVsport
 type Side = { homeAway: string; score: string; team?: { displayName: string } };
 type Event = {
   date: string; season?: { year: number }; competitions?: { competitors?: Side[] }[];
-  status?: { type?: { name: string; completed?: boolean }; displayClock?: string };
+  status?: { period?: number; type?: { name: string; completed?: boolean }; displayClock?: string };
 };
 
 // The public daily scoreboard includes the actual match period. A scheduled,
@@ -179,8 +182,9 @@ export function dailyReports(raw: string, season: string) {
       unique<Report>(reports, pair, { ...base, phase: "finished", minute: 90, added: false });
     } else if (state?.name === "STATUS_HALFTIME" || state?.name === "STATUS_HALF_TIME") {
       unique<Report>(reports, pair, { ...base, phase: "halftime", minute: 45, added: false });
-    } else if (state?.name === "STATUS_FIRST_HALF" || state?.name === "STATUS_SECOND_HALF") {
-      const first = state.name === "STATUS_FIRST_HALF";
+    } else if (state?.name === "STATUS_FIRST_HALF" || state?.name === "STATUS_SECOND_HALF"
+        || (state?.name === "STATUS_IN_PROGRESS" && (game.status?.period === 1 || game.status?.period === 2))) {
+      const first = state.name === "STATUS_FIRST_HALF" || (state.name === "STATUS_IN_PROGRESS" && game.status?.period === 1);
       const clock = /^(\d{1,2})['’]?(?:\s*\+\s*(\d{1,2})['’]?)?$/.exec(game.status?.displayClock?.trim() ?? "");
       if (!clock) continue;
       const minute = Number(clock[1]);

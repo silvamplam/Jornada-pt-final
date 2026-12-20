@@ -97,7 +97,7 @@ test("a associação automática usa o circuito VSPORTS separado do botão manua
   assert.match(automatic, /automaticCandidateForMatch\(associationBase, match\.id, targets\)/u);
   assert.match(confirmation, /await promoteCandidate\(base, candidate\)/u);
   const cron = sync.slice(sync.indexOf("export async function syncRelevantMatchVideoSummaries"), sync.indexOf("export async function confirmMatchVideoSummaryCandidate"));
-  assert.match(cron, /runLigaAutomation\(writeSupabaseAdminReturning\)/u);
+  assert.match(cron, /runLigaAutomation\(writeSupabaseAdminReturning, undefined, new Date\(\), publishLivePhotos\)/u);
   assert.doesNotMatch(cron, /autoAssociate/u);
   assert.match(sync.slice(sync.indexOf("async function promoteCandidate"), sync.indexOf("export async function syncMatchVideoSummaries")), /status: "published"/u);
 });

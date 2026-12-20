@@ -103,7 +103,7 @@ test("um único catálogo serve o jogo em curso e o já terminado, mesmo com as 
   const writes: string[] = [];
   const output = await runLigaAutomation(async <T>(path: string) => {
     writes.push(path);
-    return (path.includes("pending") ? [est,sc] : [{ published: true, live_revision: 1 }]) as T[];
+    return (path.includes("fixtures") ? [est,sc] : [{ published: true, live_revision: 1 }]) as T[];
   }, async url => {
     const html = pages.get(url);
     assert.ok(html);
@@ -119,16 +119,19 @@ test("um único catálogo serve o jogo em curso e o já terminado, mesmo com as 
 });
 
 test("confirma a fase da Liga por data, época, equipas e estado da ficha diária", () => {
-  const read = (name: string, displayClock: string) => dailyReports(JSON.stringify({
+  const read = (name: string, displayClock: string, period?: number) => dailyReports(JSON.stringify({
     leagues: [{ slug: "por.1" }], events: [{ date: sc.kickoff_at, season: { year: 2026 },
       competitions: [{ competitors: [
         { homeAway: "away", team: { displayName: "Vitória de Guimaraes" }, score: "0" },
         { homeAway: "home", team: { displayName: "Santa Clara" }, score: "0" }
-      ] }], status: { type: { name, completed: name === "STATUS_FULL_TIME" }, displayClock } }]
+      ] }], status: { period, type: { name, completed: name === "STATUS_FULL_TIME" }, displayClock } }]
   }), sc.season);
   assert.equal(clockChange(sc, read("STATUS_SCHEDULED", "0'"), b, now), null);
   assert.equal(clockChange(sc, read("STATUS_FIRST_HALF", "30'"), b, now)?.minute, 30);
   assert.equal(clockChange(sc, read("STATUS_FIRST_HALF", "45'+2'"), b, at(47))?.minute, 45);
+  assert.equal(clockChange(sc, read("STATUS_IN_PROGRESS", "45'", 1), b, at(45))?.minute, 45);
+  assert.equal(clockChange(sc, read("STATUS_IN_PROGRESS", "45'"), b, at(45)), null);
+  assert.equal(clockChange(live, read("STATUS_IN_PROGRESS", "45'", 1), b, at(48)), null);
   assert.equal(clockChange(live, read("STATUS_HALFTIME", "HT"), b, at(48))?.status, "halftime");
   assert.equal(clockChange({ ...live, status: "halftime" }, read("STATUS_SECOND_HALF", "46'"), b, at(63))?.minute, 46);
   assert.equal(clockChange(live, read("STATUS_FULL_TIME", "90'+4'"), vsportsBoard(board("0-0", false)), at(111))?.status, "finished");

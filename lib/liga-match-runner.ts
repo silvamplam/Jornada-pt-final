@@ -16,7 +16,7 @@ export const readLigaPage: Read = async (target, navigation = false) => {
   const signal = AbortSignal.timeout(7000);
   let url = new URL(target);
   for (let hop = 0; hop <= 3; hop++) {
-    if (![vs, zz, espn, "https://ligaportugal.vsports.pt/"].includes(url.origin + "/")
+    if (![vs, zz, espn, "https://www.abola.pt/", "https://ligaportugal.vsports.pt/"].includes(url.origin + "/")
         || url.username || url.password) break;
     const response = await fetch(url, {
       signal, redirect: "manual",
@@ -92,8 +92,9 @@ export function confirmedSummaryPlayer(html: string, id: string) {
     && new RegExp('\\bvid\\s*:\\s*["\']' + id + '["\']').test(html);
 }
 
-export async function runLigaAutomation(write: Write, read: Read = readLigaPage, now = new Date()) {
-  const fixtures = await write<Fixture>("rpc/liga_pending_fixtures_v1", { method: "POST", body: "{}" });
+export async function runLigaAutomation(write: Write, read: Read = readLigaPage, now = new Date(),
+  photos?: typeof import("./liga-match-photos.server").publishLivePhotos) {
+  const fixtures = await write<Fixture>("rpc/liga_desk_fixtures_v1", { method: "POST", body: "{}" });
   const result = { consideredCount: fixtures.length, reports: 0, boards: 0, confirmed: 0,
     clocks: 0, summaries: 0, failedCount: 0 };
   const groups = new Map<string, Fixture[]>();
@@ -159,5 +160,10 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
       } catch { result.failedCount++; }
     }));
   }));
+  // Photograph work is strictly downstream of score and summary writes.
+  if (photos && fixtures.some(m => m.archive?.length)) {
+    const updated = await photos(fixtures, read, now).catch(() => ({ failed: 1 }));
+    return { ...result, photos: updated };
+  }
   return result;
 }

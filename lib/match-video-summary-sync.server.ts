@@ -1,4 +1,5 @@
 import "server-only";
+import { publishLivePhotos } from "./liga-match-photos.server";
 import { runLigaAutomation } from "./liga-match-runner";
 
 import {
@@ -1245,7 +1246,7 @@ export async function syncMatchVideoSummaries(
 }
 
 export async function syncRelevantMatchVideoSummaries() {
-  return runLigaAutomation(writeSupabaseAdminReturning);
+  return runLigaAutomation(writeSupabaseAdminReturning, undefined, new Date(), publishLivePhotos);
 }
 
 export async function confirmMatchVideoSummaryCandidate(matchdayId: string, candidateId: string) {
