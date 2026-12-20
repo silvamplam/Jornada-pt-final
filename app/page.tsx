@@ -4,6 +4,7 @@ import PublicMasthead from "@/components/public/PublicMasthead";
 import { PublicEditorialLayout, type PublicEditorialHighlight, type PublicEditorialLatestNews } from "@/components/public/PublicEditorialLayout";
 import PublicHorizontalNewsStrip from "@/components/public/PublicHorizontalNewsStrip";
 import { readMatchSummariesForDays } from "@/lib/public-match-strip-summaries.server";
+import type { PressLink } from "@/lib/match-press-links";
 import { readPublicMatchChronicleLinks } from "@/lib/public-match-chronicles";
 import PublicMatchStrip, { type PublicMatchStripMatch } from "@/components/public/PublicMatchStrip";
 import editionStyles from "@/components/public/PublicMatchdayEdition.module.css";
@@ -133,6 +134,7 @@ type SiteFeaturedMatch = {
 };
 
 type HomeMatchRow = {
+  match_press_links?: readonly PressLink[] | null;
   id: string;
   matchday_id: string | null;
   home_team_id: string | null;
@@ -340,7 +342,7 @@ async function readHomeFeaturedMatches(): Promise<FeaturedStripMatch[]> {
 
   const matchesById = await readRowsById<HomeMatchRow>(
     "matches",
-    "id,matchday_id,home_team_id,away_team_id,scheduled_date,kickoff_at,status,minute,live_revision,live_started_at,live_base_minute,is_clock_running,home_score,away_score,broadcast_channel_id",
+    "id,matchday_id,home_team_id,away_team_id,scheduled_date,kickoff_at,status,minute,live_revision,live_started_at,live_base_minute,is_clock_running,home_score,away_score,broadcast_channel_id,match_press_links",
     matchIds
   );
   const matches = Array.from(matchesById.values());
@@ -369,6 +371,7 @@ async function readHomeFeaturedMatches(): Promise<FeaturedStripMatch[]> {
       id: match.id,
       scheduled_date: match.scheduled_date,
       kickoff_at: match.kickoff_at,
+      match_press_links: match.match_press_links,
       matchdayId: match.matchday_id,
       matchdayNumber: match.matchday_id ? matchdaysById.get(match.matchday_id)?.number ?? null : null,
       status: match.status ?? "scheduled",

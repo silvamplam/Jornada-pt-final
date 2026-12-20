@@ -1,5 +1,7 @@
 "use client";
 
+import type { PressLink } from "@/lib/match-press-links";
+import MatchConference from "./MatchConference";
 import PublicMatchMeta from "@/components/public/PublicMatchMeta";
 import PublicMatchStripCarousel from "@/components/public/PublicMatchStripCarousel";
 import PublicMatchSummaryDialog from "@/components/public/PublicMatchSummaryDialog";
@@ -47,6 +49,7 @@ export type PublicMatchStripMatch = {
   homeTeam?: PublicMatchStripTeam | null;
   awayTeam?: PublicMatchStripTeam | null;
   broadcastChannel?: PublicMatchStripBroadcastChannel | null;
+  match_press_links?: readonly PressLink[] | null;
   summary?: PublicMatchSummary | null;
 };
 
@@ -574,6 +577,10 @@ function CompactMatchCard({
             </>
           )}
         </span>
+      ) : null}
+      {visualVariant === "clean" && match.status === "scheduled" && match.match_press_links?.length
+        && !match.summary && !chronicleHref ? (
+        <MatchConference links={match.match_press_links} home={homeCompactName} away={awayCompactName} />
       ) : null}
       {match.summary ? (
         <MatchSummaryAction

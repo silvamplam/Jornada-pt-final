@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { conferenceChoices } from "./match-press-links";
+import { GET, POST } from "../app/api/admin/editorial/artigos/conferencias/route";
+
+test("CI mostra uma ligação para uma síntese comum e nenhuma para destinos inválidos", () => {
+  const links = [{ slug: "antevisao", home: "Vasco Seabra", away: "Marco Silva" }];
+  assert.deepEqual(conferenceChoices([...links, ...links], "Rio Ave", "Benfica"), [
+    { href: "/noticias/antevisao", coach: "Vasco Seabra e Marco Silva", club: "Rio Ave e Benfica" }
+  ]);
+  assert.deepEqual(conferenceChoices(null, "A", "B"), []);
+  assert.deepEqual(conferenceChoices([{ slug: "../a", home: "A" }, { slug: "x", away: "  " }], "A", "B"), []);
+});
+
+test("CI identifica o treinador, o clube e o endereço de cada peça", () => {
+  assert.deepEqual(conferenceChoices([{ home: "Ricardo Silva", slug: "a" }, { away: "Francesco Farioli", slug: "b" }],
+    "Famalicão", "Porto"), [
+    { href: "/noticias/a", coach: "Ricardo Silva", club: "Famalicão" },
+    { href: "/noticias/b", coach: "Francesco Farioli", club: "Porto" },
+  ]);
+});
+
+test("o editor reserva o lado ocupado e valida mudanças no servidor sem regravar o artigo", async t => {
+  const game = "00000000-0000-4000-8000-000000000001";
+  const article = "00000000-0000-4000-8000-000000000002";
+  const day = "00000000-0000-4000-8000-000000000003";
+  const rev = "00000000-0000-4000-8000-000000000004";
+  const origin = "https://example.test";
+  const base = origin + "/api/admin/editorial/artigos/conferencias";
+  const prev = { ...process.env };
+  process.env.NEXT_PUBLIC_SUPABASE_URL = origin;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "local-test";
+  t.after(() => {
+    for (const key of ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]) {
+      if (prev[key] === undefined) delete process.env[key]; else process.env[key] = prev[key];
+    }
+  });
+  const calls = t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    const target = new URL(url);
+    if (target.pathname === "/rest/v1/matches") {
+      assert.equal(target.searchParams.get("matchday_id"), "eq." + day);
+      assert.equal(target.searchParams.get("status"), "eq.scheduled");
+      return Response.json([{ id: game, home: { name: "Famalicão" }, away: { name: "Porto" },
+        links: [{ article_id: "other", home_coach: "Ricardo Silva" }] }]);
+    }
+    assert.equal(target.pathname, "/rest/v1/rpc/set_match_press_conference");
+    const params = JSON.parse(String(init.body));
+    assert.equal(params.p_article, article);
+    if (params.p_expected === rev) return Response.json({ message: "press-changed" }, { status: 400 });
+    assert.equal(params.p_home, null);
+    assert.equal(params.p_away, "Francesco Farioli");
+    return Response.json([{ revision: rev }]);
+  });
+  const input = { article, day, match: game, home: "", away: "Francesco Farioli", revision: null };
+  const submit = (body: object, site = origin) => POST(new Request(base,
+    { method: "POST", headers: { origin: site }, body: JSON.stringify(body) }));
+  assert.equal((await submit(input, "https://outside.test")).status, 403);
+  assert.equal((await submit({ ...input, away: "" })).status, 400);
+  assert.equal((await submit({ ...input, match: "x" })).status, 400);
+  assert.equal((await submit({ ...input, match: null, away: "" })).status, 400);
+  assert.equal(calls.mock.callCount(), 0);
+  const items = await (await GET(new Request(base + "?article=" + article + "&day=" + day))).json();
+  assert.equal(items[0].homeTaken, true);
+  assert.equal(items[0].awayTaken, false);
+  assert.deepEqual(await (await submit(input)).json(), { revision: rev });
+  assert.equal((await submit({ ...input, revision: rev })).status, 409);
+  assert.equal(calls.mock.callCount(), 3);
+});

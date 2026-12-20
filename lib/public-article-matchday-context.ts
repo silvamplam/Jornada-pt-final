@@ -1,3 +1,4 @@
+import type { PressLink } from "@/lib/match-press-links";
 import {
   fetchSupabaseAdminTable,
   type SupabaseBroadcastChannel,
@@ -22,6 +23,7 @@ type ArticleMatchRow = Pick<SupabaseMatch,
   "id" | "home_team_id" | "away_team_id" | "broadcast_channel_id" | "scheduled_date" | "kickoff_at"
   | "status" | "minute" | "home_score" | "away_score"
 > & {
+  match_press_links?: readonly PressLink[] | null;
   live_revision: number;
   live_started_at: string | null;
   live_base_minute: number | null;
@@ -86,7 +88,7 @@ export async function readPublicArticleMatchdayContext(
         `season_teams?select=status&season_id=eq.${encodeURIComponent(season.id)}&order=display_order.asc&limit=1000`,
       ),
       fetchSupabaseAdminTable<ArticleMatchRow>(
-        `matches?select=id,home_team_id,away_team_id,broadcast_channel_id,scheduled_date,kickoff_at,status,minute,live_revision,live_started_at,live_base_minute,is_clock_running,home_score,away_score&season_id=eq.${encodeURIComponent(season.id)}&matchday_id=eq.${encodeURIComponent(matchday.id)}&order=scheduled_date.asc.nullslast,kickoff_at.asc.nullslast,id.asc&limit=1000`,
+        `matches?select=id,home_team_id,away_team_id,broadcast_channel_id,scheduled_date,kickoff_at,status,minute,live_revision,live_started_at,live_base_minute,is_clock_running,home_score,away_score,match_press_links&season_id=eq.${encodeURIComponent(season.id)}&matchday_id=eq.${encodeURIComponent(matchday.id)}&order=scheduled_date.asc.nullslast,kickoff_at.asc.nullslast,id.asc&limit=1000`,
       ),
     ]);
 

@@ -1,3 +1,4 @@
+import MatchConferenceEditor from "./_matchConference";
 import { fetchSupabaseAdminTable } from "@/lib/supabase";
 import { singleLink } from "@/lib/editorial-chronicle";
 import { getEditorialArticleEditorData } from "@/lib/redacao-automatica/editorial-article-editor-repository-internal";
@@ -1234,6 +1235,10 @@ export default async function AdminEditorialArticlesPage({ searchParams }: PageP
                     : "/admin/editorial/artigos"
                 }
               />
+            ) : null}
+            {selectedArticle?.status === "published" && selectedArticle.matchday_id && !hasChronicle ? (
+              <MatchConferenceEditor key={selectedArticle.id + selectedArticle.matchday_id}
+                article={selectedArticle.id} day={selectedArticle.matchday_id} />
             ) : null}
             {selectedArticle ? (
               hasChronicle || selectedLinkData.placements.length > 0 ? (
