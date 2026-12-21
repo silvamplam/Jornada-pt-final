@@ -75,7 +75,9 @@ test("o centro do CI acompanha o eixo do canal na edição, incluindo a faixa ab
   assert.match(edition, /\[data-public-match-broadcast\]\s*\{[^}]*inset-block-start: calc\(var\(--edition-strip-detail-axis\) - 9px\)/);
   assert.match(trigger, /inset-block-start: var\(--edition-strip-detail-axis[,)]/);
   assert.match(trigger, /translate: 0 -50%/);
-  assert.match(trigger, /align-items: center/);
+  const icon = ci.match(/\.trigger > svg\s*\{([^}]+)\}/)?.[1] ?? "";
+  assert.match(icon, /position: absolute/);
+  assert.match(icon, /top: 50%;\s*left: 50%;\s*translate: -50% -50%/);
 });
 
 test("só a presença do microfone desloca o logótipo de TV na barra", async () => {
