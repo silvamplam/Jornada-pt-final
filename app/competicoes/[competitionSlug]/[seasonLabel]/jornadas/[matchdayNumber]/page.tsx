@@ -3760,6 +3760,7 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
         <PublicMatchStrip
           carouselLayout="fluid-peek"
           chronicleLinks={chronicleLinks}
+          currentMatchday={isManagedByEditorialDesk}
           variant="clean"
         />
       </div>

@@ -279,6 +279,7 @@ function MatchSummaryAction({ summary, label }: {
 type StripOptions = {
   chronicleLinks?: Readonly<Record<string, string>>;
   competitionSlug?: string | null;
+  currentMatchday?: boolean;
   carouselLayout?: PublicMatchStripCarouselLayout;
   variant?: PublicMatchStripVariant;
 };
@@ -478,7 +479,7 @@ function CompactMatchCard({
     <article
       className={`${styles.card} public-matchday-mini-card public-matchday-mini-card-${kind}`}
       data-live-focus={focus && (kind === "live" || kind === "halftime") ? "true" : undefined}
-      data-upcoming-focus={focus && kind === "scheduled" ? "true" : undefined}
+      data-opening-focus={focus && kind !== "live" && kind !== "halftime" ? "true" : undefined}
       data-public-match-card
       data-has-team-scores={cleanTeamScores ? "true" : undefined}
       data-visual-variant={visualVariant}
@@ -614,6 +615,7 @@ export default function PublicMatchStrip({ matches, ...options }: StripOptions &
 function MatchStripPanel({
   competitionSlug,
   chronicleLinks,
+  currentMatchday,
   carouselLayout = "fixed",
   variant = "clean"
 }: StripOptions) {
@@ -622,7 +624,7 @@ function MatchStripPanel({
   const { currentMatches, nowMs } = snapshot;
   const competitionTheme = getPublicMatchStripTheme(competitionSlug);
   const now = new Date(nowMs);
-  const focusedMatch = getPublicMatchStripFocus(currentMatches, now);
+  const focusedMatch = getPublicMatchStripFocus(currentMatches, now, currentMatchday);
 
   if (currentMatches.length === 0) {
     return null;
