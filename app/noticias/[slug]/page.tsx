@@ -337,7 +337,10 @@ export default async function NewsArticlePage({ params }: PageProps) {
     </div>
   );
   return (
-    <PublicMatchStripProvider bodyMatchId={fixture?.id} matches={articleMatches.map((match) => ({
+    <PublicMatchStripProvider bodyMatchId={fixture?.id}
+      followReports={article.body?.includes("Crónica provisória em atualização.") ? Object.keys(chronicleLinks)
+        .filter(id => chronicleLinks[id] === "/noticias/" + encodeURIComponent(article.slug)) : undefined}
+      matches={articleMatches.map((match) => ({
         ...match,
         matchdayNumber: match.matchday?.number ?? null,
         summary: matchSummaries.get(match.id) ?? null,

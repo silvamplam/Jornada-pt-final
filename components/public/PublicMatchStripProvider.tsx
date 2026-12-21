@@ -51,8 +51,9 @@ export function useMatchStripSnapshot() {
 }
 
 // The strip and opening photographs must use the same revision and clock tick.
-export default function PublicMatchStripProvider({ matches, children, bodyMatchId }: {
+export default function PublicMatchStripProvider({ matches, children, bodyMatchId, followReports }: {
   bodyMatchId?: string;
+  followReports?: readonly string[];
   matches: PublicMatchStripMatch[];
   children: ReactNode;
 }) {
@@ -175,7 +176,9 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
     };
   },[]);
   const [stamp, setStamp] = useState(0);
-  const missing = pendingPublicationIds(currentMatches, nowMs, photoPhases.current, visiblePhotos.current, bodyMatchId);
+  const completedReports = useRef(new Set<string>());
+  const missing = pendingPublicationIds(currentMatches, nowMs, photoPhases.current, visiblePhotos.current, bodyMatchId,
+    followReports, completedReports.current);
   // A goal requests a new shared edition immediately, even when a previous
   // edition remains in the CDN. Clock-only revisions never change the key.
   const edition = currentMatches.filter(m=>missing.split(",").includes(m.id)
@@ -192,13 +195,15 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
           + (edition ? "&edition="+encodeURIComponent(edition) : ""),
           { credentials: "omit", signal: controller.signal });
         if (!response.ok) return;
-        const { summaries = {}, chronicles = {}, changes = {}, bodyChanges = {}, headlines = {}, phases = {} } = await response.json() as {
+        const { summaries = {}, chronicles = {}, changes = {}, bodyChanges = {}, headlines = {}, phases = {}, completedReports: complete = [] } = await response.json() as {
+          completedReports?: string[];
           summaries?: Record<string, PublicMatchSummary>; chronicles?: Record<string,string>;
           headlines?: Record<string,PublishedCopy>;
           changes?: Record<string,string>; bodyChanges?: Record<string,string>; phases?: Record<string,string>;
         };
         if (controller.signal.aborted) return;
         for (const id of missing.split(",")) {
+          if (Array.isArray(complete) && complete.includes(id)) completedReports.current.add(id);
           if (phases[id]) photoPhases.current.set(id,phases[id]);
           else if (changes[id]) photoPhases.current.set(id,"lineups");
         }

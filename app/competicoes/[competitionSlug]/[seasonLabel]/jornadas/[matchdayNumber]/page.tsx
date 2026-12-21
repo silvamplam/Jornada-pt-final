@@ -4117,7 +4117,10 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
     </main>
   );
   return (
-    <PublicMatchStripProvider matches={context.matchesForMatchday.map((match) => ({
+    <PublicMatchStripProvider
+      followReports={previews ? Object.keys(chronicleLinks).filter(id =>
+        previews.layout.opening.slots.some(s => s.item?.linkUrl === chronicleLinks[id])) : undefined}
+      matches={context.matchesForMatchday.map((match) => ({
         ...match,
         matchdayNumber: context.matchday.number,
         summary: matchSummaries.get(match.id) ?? null,

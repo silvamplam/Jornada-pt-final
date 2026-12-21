@@ -40,6 +40,9 @@ declare
 begin
   if has_table_privilege('anon','public.liga_match_photos','SELECT')
     or has_function_privilege('authenticated','public.liga_reader_links_v3(uuid[])','execute')
+    or has_function_privilege('authenticated','public.liga_reader_links_v4(uuid[])','execute')
+    or has_function_privilege('anon','public.liga_reader_links_v4(uuid[])','execute')
+    or not has_function_privilege('service_role','public.liga_reader_links_v4(uuid[])','execute')
     or has_function_privilege('anon','public.liga_write_body_v1(uuid,uuid,timestamptz,bigint,text,integer,integer,uuid,text,timestamptz,text,integer,jsonb,text,text,text,jsonb)','execute')
     or has_function_privilege('anon','public.liga_photo_targets_v1(uuid,uuid)','execute')
     then raise exception 'unexpected public grant'; end if;
@@ -194,10 +197,23 @@ begin
   select * into strict article from public.editorial_articles where id=story;
   select linked into strict accepted from public.liga_event_v1(fixture,round_id,start_at,version_no,'live',
     '{"status":"finished","home_score":0,"away_score":0,"is_clock_running":false}',story,direct,article.updated_at,'Rio Ave 0-0 Benfica',
-    'Jogo sem golos','Empate final',false,'O jogo da Liga terminou sem golos neste encontro de teste.');
+    'Jogo sem golos','Empate final',false,'O jogo da Liga terminou sem golos neste encontro de teste. Crónica provisória em atualização.');
   if not accepted or not exists(select from public.editorial_articles where id=story
     and right(body,length(base))=base and strpos(body,para)=0) or not exists(
       select from public.liga_reader_links_v3(array[fixture]) where live_copy is null and body_at is null)
       then raise exception 'provisional report'; end if;
+  if not exists (select from public.liga_reader_links_v4(array[fixture]) r
+      where r.match_id=fixture and r.report_at is not null and r.report_pending and r.live_copy is null)
+    then raise exception 'not watching provisional report'; end if;
+  update public.editorial_articles set body='Crónica revista com as oportunidades de ambas as equipas.',
+    updated_at=clock_timestamp() where id=story returning updated_at into prev_version;
+  if not exists(select from public.liga_reader_links_v4(array[fixture]) r
+      join public.editorial_articles a on a.id=story and a.slug=r.chronicle
+      where r.report_pending is false and r.report_at=prev_version)
+    then raise exception 'final report revision not delivered'; end if;
+  update public.editorial_articles set status='draft' where id=story;
+  if exists(select from public.liga_reader_links_v4(array[fixture]) r
+      where r.report_pending is not null or r.report_at is not null or r.chronicle is not null)
+    then raise exception 'draft report disclosed'; end if;
 end $$;
 rollback;

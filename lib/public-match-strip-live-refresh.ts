@@ -123,7 +123,7 @@ export function pendingSummaryIds(matches: readonly (StripMatch & { summary?: un
 export function pendingPublicationIds(matches: readonly (StripMatch & {
   summary?: unknown; chronicleHref?: string; beforeEvent?: unknown; match_press_links?: unknown;
 })[], nowMs: number, phases?: ReadonlyMap<string,string>, visiblePhotos?: ReadonlyMap<string,number>,
-  bodyMatchId?: string) {
+  bodyMatchId?: string, followReports?: readonly string[], completedReports?: ReadonlySet<string>) {
   const pending = matches.filter(m => {
     const age = nowMs - Date.parse(m.kickoff_at ?? "");
     const watching = visiblePhotos?.has(m.id) === true;
@@ -136,8 +136,11 @@ export function pendingPublicationIds(matches: readonly (StripMatch & {
       // Even after a match photo is found, the published headline can change.
       return age >= 0 && age < 5*3600000 && (m.id === bodyMatchId || watching);
     }
+    // A replay can precede the final text. Follow a visible provisional
+    // chronicle in the same batch, without reactivating score polling.
+    const revising = (followReports?.includes(m.id) || m.beforeEvent) && !completedReports?.has(m.id);
     return m.status === "finished" && age >= 0 && age < 5*3600000
-      && (!m.summary || (m.beforeEvent && !m.chronicleHref));
+      && (!m.summary || (m.beforeEvent && !m.chronicleHref) || revising);
   });
   return parsePublicMatchStripMatchIds(pending.map(m => m.id).join(",")).sort().join(",");
 }

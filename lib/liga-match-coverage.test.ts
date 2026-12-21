@@ -226,14 +226,15 @@ test("a atualização de páginas abertas reúne os acessos sem antecipar o rel�
   let calls=0;
   t.mock.method(globalThis,"fetch",async (url:string)=>{
     calls++;
-    assert.match(url,/rpc\/liga_reader_links_v3/);
-    return Response.json([{match_id:id,chronicle:"cronica-jogo",heading_at:"2026-12-21T22:43Z",body_at:"2026-12-21T22:45Z"},
+    assert.match(url,/rpc\/liga_reader_links_v4/);
+    return Response.json([{match_id:id,chronicle:"cronica-jogo",report_pending:false,heading_at:"2026-12-21T22:43Z",body_at:"2026-12-21T22:45Z"},
       {match_id:"not-requested",chronicle:"outra"}]);
   });
   const result=await GET(new Request("https://test.invalid/api/public/matches/summaries?ids="+id));
   const links=await result.json();
   assert.equal(calls,1);
   assert.deepEqual(links.chronicles,{[id]:"/noticias/cronica-jogo"});
+  assert.deepEqual(links.completedReports,[id]);
   assert.equal(links.bodyChanges[id],"2026-12-21T22:45Z");
   assert.equal(links.changes[id],"2026-12-21T22:43Z");
 });
@@ -382,4 +383,16 @@ test("o primeiro aviso identifica o bis de livre sem repetir o golo no recomeço
   assert.match(tie.title!,/Aranda marca três vezes e garante o empate ao Famalicão/);
   assert.match(tie.subtitle,/Sainz.*1-3.*Aranda.*reduziu para 2-3 de livre direto e empatou aos 60 minutos .*3-3/);
   assert.doesNotMatch(tie.subtitle,/em vantagem/);
+});
+test("a crónica visível continua a ser verificada depois do resumo e para na edição definitiva",()=>{
+  const ready={...game,status:"finished",summary:{},chronicleHref:"/noticias/cronica"};
+  const pending=(follow:string[],complete:Set<string>,time=135)=>pendingPublicationIds(
+    [ready],at(time).getTime(),undefined,undefined,undefined,follow,complete);
+  assert.equal(pending([],new Set()),"");
+  assert.equal(pending([id],new Set()),id);
+  assert.equal(pending([id],new Set([id])),"");
+  assert.equal(pending([id],new Set(),301),"");
+  assert.equal(pendingPublicationIds([{...ready,beforeEvent:{status:"live"}}],at(120).getTime()),id);
+  assert.equal(pendingPublicationIds([{...ready,beforeEvent:{status:"live"}}],at(120).getTime(),
+    undefined,undefined,undefined,[],new Set([id])),"");
 });
