@@ -1,3 +1,4 @@
+import { intervalSummary } from "./liga-match-interval";
 import { createHash } from "node:crypto";
 import { matchBody } from "./liga-match-body";
 import { checkFault } from "./liga-match-evidence";
@@ -157,6 +158,15 @@ async function publishUpdate(write: Write, match: Fixture, change: NonNullable<R
     const minute=scorer.minute+(scorer.added?"+"+scorer.added:"");
     copy.subtitle=scorer.player+" fez o "+change.home_score+"-"+change.away_score+" para o "+club+
       (scorer.penalty?", de penálti,":"")+(minute==="1"?" no primeiro minuto.":" aos "+minute+" minutos.");
+  }
+  const restart=match.status==="halftime" && report?.phase==="live" && change.home_score===match.home_score
+    && change.away_score===match.away_score;
+  if (copy && report && (report.phase==="halftime" || restart) && report.feed?.kickoff===Date.parse(match.kickoff_at)
+      && report.feed.goals?.length) {
+    const summary=intervalSummary([publicClub(match.home),publicClub(match.away)],[report.home,report.away],
+      report.feed.goals.map(g=>({...g,way:g.penalty?"de penálti":""})),
+      [{shots:null,on:null},{shots:null,on:null}],[]);
+    if (summary) { if (!restart) copy.title=summary.title; copy.subtitle=summary.subtitle; }
   }
   const event = change.status !== match.status || change.home_score !== match.home_score
     || change.away_score !== match.away_score;

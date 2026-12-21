@@ -125,3 +125,48 @@ test("mesmo sem mexer no relógio o ciclo escreve uma só vez e entrega a versã
     assert.equal(writes.length,scored?2:expected?1:0);
   }
 });
+
+test("o intervalo reconstrói os golos e o balanço em vez de promover a última defesa",()=>{
+  const half:Report={...goal,minute:45,phase:"halftime"};
+  const m:Fixture={...fixture,home_score:1,status:"halftime",is_clock_running:false};
+  const save=row("187","shot-on-target","Attempt saved. Artur Nunes (Braga) left footed shot is saved by Diogo Franco (FC Porto).",44,0,["Artur Nunes"]);
+  for (const bodyIntroUntil of [0,13000]) {
+    const b=matchBody({...m,coverage:{bodyIntroUntil}},half,json(half,[goalPlay,save],[[8,4,50],[6,2,50]]),
+      new Date("2026-12-22T19:33Z"))!;
+    assert.match(b.subtitle!,/Reis adiantou o Braga de fora da área/);
+    assert.match(b.subtitle!,/quatro/);
+    assert.doesNotMatch(b.subtitle!,/Artur Nunes|44 minutos/);
+    assert.match(b.text,/Diogo Franco defendeu/);
+    assert.equal(b.text.includes("Luís Reis"),!bodyIntroUntil);
+  }
+  const restart={...goal,minute:46};
+  const second=JSON.parse(json(restart,[goalPlay,save],[[8,4,50],[6,2,50]]));
+  second.header.competitions[0].status={type:{name:"STATUS_SECOND_HALF"},period:2,displayClock:"46'"};
+  const update=matchBody({...fixture,home_score:1,coverage:{bodyIntroUntil:13000}},restart,JSON.stringify(second),
+    new Date("2026-12-22T19:49Z"))!;
+  assert.doesNotMatch(update.title!,/intervalo/);
+  assert.match(update.subtitle!,/Reis.*fora da área/);
+  assert.match(update.text,/Diogo Franco defendeu/);
+  assert.doesNotMatch(update.text,/intervalo|Luís Reis/);
+  const nil:Report={...report,minute:45,phase:"halftime"};
+  const b=matchBody({...m,home_score:0},nil,json(nil,[post,save],[[5,1,55],[3,0,45]]),
+    new Date("2026-12-22T19:33Z"))!;
+  assert.match(b.subtitle!,/barra/);
+  assert.match(b.subtitle!,/baliza/);
+  assert.doesNotMatch(b.subtitle!,/Artur Nunes/);
+});
+
+test("síntese da reviravolta, empate e primeira parte sem ocasiões",async()=>{
+  const {intervalSummary}=await import("./liga-match-interval");
+  const goals=[{...scorers[0],minute:11,way:"de cabeça"},
+    {side:"away" as const,player:"José Brito",minute:19,added:0,way:"após um canto"},
+    {side:"away" as const,player:"Marco Silva",minute:32,added:0,way:"de penálti"}];
+  const teams=["Braga","Porto"],stats=[{shots:6,on:2},{shots:9,on:5}];
+  const b=intervalSummary(teams,[1,2],goals,stats,[])!;
+  assert.match(b.title,/Porto dá a volta/);
+  assert.match(b.subtitle,/Reis.*cabeça.*Brito.*canto.*Silva.*penálti.*cinco/);
+  assert.ok(b.subtitle.length<190);
+  assert.match(intervalSummary(teams,[1,1],goals.slice(0,2),stats,[])!.subtitle,/empatou/);
+  assert.equal(intervalSummary(teams,[1,0],goals,stats,[]),null);
+  assert.match(intervalSummary(teams,[0,0],[],[{shots:0,on:0},{shots:0,on:0}],[])!.subtitle,/Nenhuma/);
+});

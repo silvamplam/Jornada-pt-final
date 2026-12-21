@@ -1,3 +1,4 @@
+import { intervalSummary, type BreakGoal } from "./liga-match-interval";
 import type { Fault, GoalEvidence } from "./liga-match-evidence";
 import { key, type Fixture, type Report } from "./liga-match-automation";
 import { publicClub } from "./liga-match-copy";
@@ -39,8 +40,8 @@ function shot(text:string) {
   const how = /header/i.test(text) ? "cabeceamento" : /left footed/i.test(text) ? "remate de pé esquerdo"
     : /right footed/i.test(text) ? "remate de pé direito" : "remate";
   const where = /outside the box/i.test(text) ? " de fora da área" : /very close range/i.test(text) ? " à queima-roupa"
-    : /centre of the box/i.test(text) ? " no centro da área" : /right side of the box/i.test(text) ? " na direita da área"
-    : /left side of the box/i.test(text) ? " na esquerda da área" : "";
+    : /centre of the box/i.test(text) ? " no centro da área" : /right side of the box/i.test(text) ? " do lado direito da área"
+    : /left side of the box/i.test(text) ? " do lado esquerdo da área" : "";
   return { how,where };
 }
 
@@ -99,6 +100,10 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
     const possession=Number(values?.find(s=>s.name==="possessionPct")?.displayValue);
     return {shots:get("totalShots"),on:get("shotsOnTarget"),reds:get("redCards"),possession};
   });
+  const carryingFirstHalf=part===2 && !!f.goals?.length && f.goals.every(g=>g.minute<=45);
+  const reviewHalf=half || carryingFirstHalf;
+  const recap=new Map<number,BreakGoal>();
+  const saves=new Map<string,{keeper:string;player:string;where:string;minute:number;side:number}>();
   const facts:Fact[]=[], seen=new Set<string>(), goals=new Set<number>();
   const intro=m.coverage?.bodyIntroUntil??0;
   let fault:Fault|undefined, check:GoalEvidence|undefined;
@@ -121,10 +126,10 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
     const subject=text.split(/Assisted by| is saved| replaces /i)[0];
     const named=player && (" "+nameKey(subject)+" ").includes(" "+nameKey(player)+" ") ? player : null;
     const sort=p.period!.number!*10000+time.sort;
-    if (sort<=intro) continue;
+    if (sort<=intro && !reviewHalf) continue;
     const lower=text.toLowerCase(), {when}=time;
     const add=(weight:number,copy:string,title?:string)=>{
-      if (facts.some(x=>x.text===copy)) return;
+      if (sort<=intro || facts.some(x=>x.text===copy)) return;
       seen.add(id);
       facts.push({id,sort,weight,text:copy,title});
     };
@@ -185,6 +190,13 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
         && (nameKey(text)+" ").includes("assisted by "+nameKey(assistant)+" ")
         ? " "+assistant+" fez a assistência." : "";
       const mistake=confirmed?.id===id && member(1-i,confirmed.name);
+      if (reviewHalf) {
+        const way=fromPenalty?"de penálti":mistake?"após erro de "+mistake.split(" ").at(-1):
+          start?start.replace("na sequência de um canto","após um canto"):how==="cabeceamento"?"de cabeça":
+          where?where.trim():how.includes("pé")?how.slice(7):"";
+        recap.set(idx,{...f.goals[idx],way});
+        if (sort<=intro) continue;
+      }
       if (mistake) fault={id,name:mistake};
       else if (latest && !fault && !time.added && minute-time.minute<=5)
         check={id,minute:time.minute,player:named,opponents:rosters[1-i]};
@@ -224,6 +236,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
         : "O "+club+" acertou "+target+" "+when+".",(named??club)+" acerta "+target+" frente ao "+clubs[1-i]);
     } else if (kind==="shot-on-target" && /^Attempt saved\./i.test(text) && named) {
       const keeper=member(1-i,/\bby ([^()]{1,65}) \([^)]+\)/i.exec(text.split("Assisted by")[0])?.[1]);
+      if (keeper && !time.added) saves.set(id,{keeper,player:named,where,minute:time.minute,side:i});
       const attempt=how==="cabeceamento"?"cabeceou":"rematou";
       add(2,named+" "+attempt+where+" "+when+", mas "+(keeper??"o guarda-redes do "+clubs[1-i])+" defendeu.");
     } else if (kind==="shot-off-target" && named && /very close range|just a bit too high|close, but misses/i.test(text)) {
@@ -249,15 +262,24 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
 
   // Do not replace an account with an incomplete revision of its goals.
   if (r.home+r.away>0 && (!f.goals || f.goals.length!==r.home+r.away
-    || goals.size!==f.goals.filter(g=>((g.minute>45?20000:10000)+g.minute*100+g.added)>intro).length)) return null;
+    || goals.size!==(reviewHalf?f.goals.length:f.goals.filter(g=>((g.minute>45?20000:10000)+g.minute*100+g.added)>intro).length))) return null;
   const used=new Set([...combined.values()].flat());
   const selected=selection(facts.filter(x=>!used.has(x.id)));
-  const lines=selected.map(x=>x.text), sources=selected.flatMap(x=>[x.id,...(combined.get(x.id)??[])]);
+  const lines:string[]=[], sources=selected.flatMap(x=>[x.id,...(combined.get(x.id)??[])]);
+  for (let n=0;n<selected.length;n++) {
+    const current=saves.get(selected[n].id), prior=saves.get(selected[n+1]?.id);
+    if (current && prior && prior.keeper===current.keeper && prior.side===current.side
+      && current.minute===prior.minute+1 && current.player!==prior.player) {
+      lines.push(prior.keeper+" defendeu o remate de "+prior.player+prior.where+", aos "+prior.minute+
+        " minutos. Um minuto depois, travou um remate de "+current.player+current.where+".");
+      n++;
+    } else lines.push(selected[n].text);
+  }
   if (fault && !sources.includes(fault.id)) fault=undefined;
   const decisive=selected.find(x=>x.title);
   if (!half && !r.home && !r.away && decisive) heading={title:decisive.title,subtitle:decisive.text};
   // Compare attempts, not just possession. Never emit a new version for a clock tick.
-  for (const i of [0,1]) {
+  if (!half) for (const i of [0,1]) {
     const {shots,on,possession}=stats[i], other=stats[1-i];
     if (shots===null || on===null || other.shots===null || other.on===null
       || shots<on || other.shots<other.on || on<(i?r.away:r.home) || other.on<(i?r.home:r.away)
@@ -274,17 +296,27 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
   }
   // Once a previously one-sided game evens out there may be no qualifying
   // shot left. Keep the report accurate rather than leaving "no shots" up.
-  if (!lines.length && m.coverage?.hadShotBalance && !r.home && !r.away && stats.every(s=>s.shots!==null
+  if (!half && !lines.length && m.coverage?.hadShotBalance && !r.home && !r.away && stats.every(s=>s.shots!==null
     && s.on!==null && s.on<=s.shots && s.shots<=55) && stats.some(s=>(s.shots??0)>0)) {
     const compare=(i:number)=>clubs[i]+" fez "+stats[i].shots+(stats[i].shots===1?" remate":" remates")+
       ", "+(stats[i].on===0?"nenhum":stats[i].on)+" à baliza";
     lines.push("O "+compare(0)+". O "+compare(1)+".");
     sources.push("shots");
   }
-  if (half && lines.length) lines.unshift(r.home===r.away
-    ? (r.home===0?"O intervalo chegou sem golos.":clubs[0]+" e "+clubs[1]+" chegaram ao intervalo empatados "+r.home+"-"+r.away+".")
-    : "O "+clubs[r.home>r.away?0:1]+" chegou ao intervalo a vencer por "+Math.max(r.home,r.away)+"-"+Math.min(r.home,r.away)+".");
-  if (half && selected.length) heading={title:lines[0].slice(0,-1).replace(/^O /,""),subtitle:selected[0].text};
+  if (reviewHalf) {
+    const goals=[...recap.entries()].sort(([i],[j])=>i-j).map(([,entry])=>entry);
+    const summary=intervalSummary(clubs,[r.home,r.away],goals,stats,selected,!half);
+    if (summary) {
+      heading={title:summary.title,subtitle:summary.subtitle};
+      if (half && summary.balance) {
+        lines.unshift(summary.balance);
+        sources.push("shots");
+      }
+    }
+    if (half && lines.length) lines.unshift(r.home===r.away
+      ? (r.home===0?"O intervalo chegou sem golos.":clubs[0]+" e "+clubs[1]+" chegaram ao intervalo empatados "+r.home+"-"+r.away+".")
+      : "O "+clubs[r.home>r.away?0:1]+" chegou ao intervalo a vencer por "+Math.max(r.home,r.away)+"-"+Math.min(r.home,r.away)+".");
+  }
   if ((heading.title?.length??0)>145 || (heading.subtitle?.length??0)>320) heading={};
   return lines.length ? {text:lines.join("\n\n"),cursor,sources:[...new Set(sources)].slice(0,16),...heading,
     ...(fault?{fault}:{}),...(check?{check}:{})} : null;
