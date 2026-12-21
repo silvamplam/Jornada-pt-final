@@ -87,7 +87,7 @@ test("a lista continua limitada apenas para navegação e não recebe uma cópia
   const page = readFileSync("app/admin/editorial/artigos/page.tsx", "utf8");
   assert.match(
     page,
-    /editorial_articles\?select=id,slug,title,subtitle,label,author,status,scope,image_url,published_at,created_at,updated_at,competition_id,season_id,matchday_id&order=.*&limit=100/,
+    /editorial_articles\?select=id,title,label,status,published_at,competition_id,season_id,matchday_id&order=published_at\.desc\.nullslast,created_at\.desc\.nullslast&limit=100/,
   );
   assert.doesNotMatch(
     page,

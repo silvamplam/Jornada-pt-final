@@ -1,3 +1,4 @@
+import { nextDataCacheFixture } from "./__fixtures__/public-matchday-structure/next-cache";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
@@ -24,7 +25,7 @@ for (const activeAd of [false, true]) {
       { slot_key: "lateral_primary", is_active: activeAd, target_url: "/campanha", image_url: "/campanha.jpg" },
     ];
     await withArticleContextTransport(data, async (calls) => {
-      const page = await NewsArticlePage({ params: Promise.resolve({ slug: "principal" }) });
+      const page = await nextDataCacheFixture().request(() => NewsArticlePage({ params: Promise.resolve({ slug: "principal" }) }));
       const $ = load(renderToStaticMarkup(page));
       assert.equal($("main h1").text(), "Notícia principal");
       assert.equal($("main figure figcaption").text(), "Legenda");
@@ -53,5 +54,6 @@ test("a página de jogos mostra os cartões sem pedir nem apresentar as últimas
     assert.equal($(".public-games-list article").length, 3);
     assert.equal($(".public-games-layout aside, .public-games-layout a[href^='/noticias/']").length, 0);
     assert.ok(!calls.some(({ table }) => table === "matchday_latest_news"));
+    assert.equal(calls.filter(({ table }) => table === "matches").length, 1);
   });
 });

@@ -1,4 +1,5 @@
 import type { PressLink } from "@/lib/match-press-links";
+import type { createPublicMatchdayStructuralReaders } from "./public-matchday-structural-context";
 import {
   fetchSupabaseAdminTable,
   type SupabaseBroadcastChannel,
@@ -54,6 +55,7 @@ function uniqueIds(ids: (string | null | undefined)[]) {
 
 export async function readPublicArticleMatchdayContext(
   article: ArticleContextIds,
+  structure?: ReturnType<typeof createPublicMatchdayStructuralReaders>["article"],
 ): Promise<PublicArticleMatchdayContext | null> {
   if (!article.matchday_id) return null;
 
@@ -70,13 +72,13 @@ export async function readPublicArticleMatchdayContext(
     const competitionId = season?.competition_id ?? article.competition_id;
     if (!season || !competitionId) return null;
 
-    const [competition] = await fetchSupabaseAdminTable<ArticleCompetition>(
+    const [competition] = structure ? await structure.competition(competitionId) : await fetchSupabaseAdminTable<ArticleCompetition>(
       `competitions?select=id,name,slug,logo_url,is_active&id=eq.${encodeURIComponent(competitionId)}&limit=1`,
     );
     if (!competition?.slug || competition.is_active === false) return null;
 
     const [seasons, matchdays, participants, matches] = await Promise.all([
-      fetchSupabaseAdminTable<PublicArticleMatchdayContext["seasons"][number]>(
+      structure ? structure.seasons(competition.id, season.label) : fetchSupabaseAdminTable<PublicArticleMatchdayContext["seasons"][number]>(
         `seasons?select=id,label&competition_id=eq.${encodeURIComponent(competition.id)}&order=label.desc&limit=100`,
       ),
       fetchSupabaseAdminTable<PublicArticleMatchdayContext["matchdays"][number]>(
@@ -98,18 +100,22 @@ export async function readPublicArticleMatchdayContext(
     const teamIds = uniqueIds(matches.flatMap((match) => [match.home_team_id, match.away_team_id]));
     const channelIds = uniqueIds(matches.map((match) => match.broadcast_channel_id));
     const [teams, channels] = await Promise.all([
-      teamIds.length ? fetchSupabaseAdminTable<ArticleTeam>(
+      structure ? structure.teams(teamIds) : teamIds.length ? fetchSupabaseAdminTable<ArticleTeam>(
         `teams?select=id,name,public_name,short_name,code,slug,logo_url&id=in.(${teamIds.map(encodeURIComponent).join(",")})&limit=1000`,
       ) : Promise.resolve([]),
-      channelIds.length ? fetchSupabaseAdminTable<ArticleBroadcastChannel>(
+      structure ? structure.channels(channelIds) : channelIds.length ? fetchSupabaseAdminTable<ArticleBroadcastChannel>(
         `broadcast_channels?select=id,name,logo_url&id=in.(${channelIds.map(encodeURIComponent).join(",")})&limit=500`,
       ) : Promise.resolve([]),
     ]);
-    const teamsById = new Map(teams.map((team) => [team.id, team]));
-    const channelsById = new Map(channels.map((channel) => [channel.id, channel]));
+    // Keep the article contract narrow even when sharing metadata with the Jornada.
+    const teamsById = new Map(teams.map(({ id, name, public_name, short_name, code, slug, logo_url }) =>
+      [id, { id, name, public_name, short_name, code, slug, logo_url }] as const));
+    const channelsById = new Map(channels.map(({ id, name, logo_url }) => [id, { id, name, logo_url }] as const));
+    const { id, name, slug, logo_url, is_active } = competition;
 
     return {
-      competition, season, seasons, matchday, matchdays,
+      competition: { id, name, slug, logo_url, is_active }, season,
+      seasons: seasons.map(({ id, label }) => ({ id, label })), matchday, matchdays,
       activeParticipantCount: participants.filter((participant) => participant.status !== "inactive").length,
       matchesForMatchday: matches.map((match) => ({
         ...match,

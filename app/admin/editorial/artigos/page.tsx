@@ -51,8 +51,12 @@ type ArticleContextSummary = {
   stateLabel: string;
 };
 
+type SidebarArticle = Pick<EditorialArticle,
+  "id" | "title" | "label" | "status" | "published_at" | "competition_id" | "season_id" | "matchday_id"
+>;
+type ArticleContextFields = Pick<SidebarArticle, "matchday_id" | "season_id" | "competition_id" | "status">;
 type ArticleSidebarItem = {
-  article: EditorialArticle;
+  article: SidebarArticle;
   articleContext: ArticleContextSummary;
   articleDate: string;
   isSelected: boolean;
@@ -90,14 +94,14 @@ type LinkPlacement = {
 
 async function readEditorialArticles() {
   try {
-    const articles = await fetchSupabaseAdminTable<EditorialArticle>(
-      "editorial_articles?select=id,slug,title,subtitle,label,author,status,scope,image_url,published_at,created_at,updated_at,competition_id,season_id,matchday_id&order=published_at.desc.nullslast,created_at.desc.nullslast&limit=100",
+    const articles = await fetchSupabaseAdminTable<SidebarArticle>(
+      "editorial_articles?select=id,title,label,status,published_at,competition_id,season_id,matchday_id&order=published_at.desc.nullslast,created_at.desc.nullslast&limit=100",
     );
 
     return { articles, error: null as string | null };
   } catch (error) {
     return {
-      articles: [] as EditorialArticle[],
+      articles: [] as SidebarArticle[],
       error: error instanceof Error ? error.message : "Não foi possível ler os artigos editoriais.",
     };
   }
@@ -632,7 +636,7 @@ function publicArticlePath(article: EditorialArticle) {
   return slug ? `/noticias/${encodeURIComponent(slug)}` : null;
 }
 
-function readableScope(article: EditorialArticle) {
+function readableScope(article: ArticleContextFields) {
   if (article.matchday_id) return "Jornada";
   if (article.season_id) return "Epoca";
   if (article.competition_id) return "Competicao";
@@ -648,7 +652,7 @@ function readableMatchdayLabel(matchday?: MatchdayOption | null) {
   return firstText(matchday.label, numberLabel, matchday.id);
 }
 
-function resolveArticleContext(article: EditorialArticle, context: ContextOptions): ArticleContextSummary {
+function resolveArticleContext(article: ArticleContextFields, context: ContextOptions): ArticleContextSummary {
   const matchday = article.matchday_id ? context.matchdays.find((item) => item.id === article.matchday_id) ?? null : null;
   const seasonId = matchday?.season_id ?? article.season_id;
   const season = seasonId ? context.seasons.find((item) => item.id === seasonId) ?? null : null;
@@ -767,20 +771,7 @@ function placementMatchdayDetail(matchdayId: string | null | undefined, context:
 
   const summary = resolveArticleContext(
     {
-      id: "",
-      slug: null,
-      title: null,
-      subtitle: null,
-      body: null,
-      label: null,
-      author: null,
       status: null,
-      scope: null,
-      image_url: null,
-      image_caption: null,
-      published_at: null,
-      created_at: null,
-      updated_at: null,
       competition_id: null,
       season_id: null,
       matchday_id: matchdayId,

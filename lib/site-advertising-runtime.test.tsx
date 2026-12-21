@@ -1,3 +1,4 @@
+import { nextDataCacheFixture } from "./__fixtures__/public-matchday-structure/next-cache";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
@@ -9,6 +10,8 @@ import {
   HORIZONTAL_ADVERTISING_SLOT_KEY as horizontal,
   PRIMARY_SIDE_ADVERTISING_SLOT_KEY as lateral,
   readAdvertisement,
+  readHorizontalAdvertisement,
+  readPrimarySideAdvertisement,
   isDisplayableSideAdvertisement,
   type SiteAdvertisingSlotRow,
 } from "./site-advertising";
@@ -171,6 +174,7 @@ test("publicidade manual: leitura, renderização e gravação isolada", async (
       failure = "timeout";
       tt.mock.timers.enable({ apis: ["setTimeout"] });
       const result = render();
+      await new Promise(resolve => setImmediate(resolve)); // Start the read after the cache lookup.
       tt.mock.timers.tick(8001);
       assert.equal(await result, null);
       failure = null;
@@ -217,16 +221,22 @@ test("publicidade manual: leitura, renderização e gravação isolada", async (
     async () => {
       rows = new Map([[lateral, row(lateral)]]);
       const existing = rows.get(lateral);
-      const response = await submit({
+      const cache = nextDataCacheFixture();
+      assert.equal((await cache.request(readHorizontalAdvertisement)).advertisement, null);
+      await cache.request(readPrimarySideAdvertisement);
+      assert.equal(cache.entries.size, 2);
+      const response = await cache.request(() => submit({
         slot_key: horizontal,
         name: "Faixa",
         image_url: "/ads/coral-lateral-v2.webp",
         target_url: "/contactos",
         is_active: "true",
         display_format: "tall",
-      });
+      }));
       assert.equal(response.status, 303);
       assert.match(response.headers.get("location")!, /saved=1/);
+      assert.equal(cache.entries.size, 1);
+      assert.equal((await cache.request(readHorizontalAdvertisement)).advertisement?.format, "tall");
       assert.equal(rows.get(lateral), existing);
       assert.equal(rows.get(horizontal)?.display_format, "tall");
       assert.equal(rows.get(horizontal)?.image_width, 701);

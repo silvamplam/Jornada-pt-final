@@ -14,6 +14,7 @@ export function pageFixture(hierarchical: boolean) {
   data.matchday_editorial_profile_assignments = [];
   data.matchday_historical_composition_zones = [];
   data.matchday_historical_composition_zone_items = [];
+  data.matchday_historical_column_groups = [];
   data.matchday_editorial_bank_items = [];
   data.editorial_articles = [];
   Object.assign(data.matchday_editorials[0], { title: "Editorial fixture", summary: "Resumo fixture", image_url: "/editorial.jpg" });
@@ -44,6 +45,10 @@ export function pageFixture(hierarchical: boolean) {
 }
 
 export function interceptPhysicalRead(table: string) {
+  if (table === "rpc/read_public_layout_v1") return Response.json([{
+    revision: "a".repeat(32),
+    payload: { physical_cutover: null, workspace_settings: null, zones: [], legacy_zone_projection: [], articles: [], assignments: [] },
+  }]);
   if (table !== "rpc/read_matchday_live_layout_workspace_v22") return;
   return Response.json([{ physical_cutover: null, workspace_settings: null, zones: [], legacy_zone_projection: [] }]);
 }

@@ -559,7 +559,7 @@ test("layout aprovado não depende de query parameter e a notícia sem jornada n
   assert.doesNotMatch(matchdaySource, /className="public-season-competition-emblem"/);
   assert.doesNotMatch(matchdaySource, /resolvePublicCompetitionLogoPresentation\(currentCompetitionMenuItem\)/);
   assert.match(matchdaySource, /<PublicCompetitionNavigation[\s\S]*?classificationHref=\{classificationHref\}[\s\S]*?showMessageTicker=\{false\}/);
-  assert.match(newsSource, /readPublicArticleMatchdayContext\(article\)/);
+  assert.match(newsSource, /readPublicArticleMatchdayContext\(article, structure\.article\)/);
   const articleReader = await readFile(new URL("./public-article-matchday-context.ts", import.meta.url), "utf8");
   assert.match(articleReader, /if \(!article\.matchday_id\) return null;/);
   assert.match(newsSource, /articleMatches\.length > 0 \? \([\s\S]*?<PublicMatchStrip/);
@@ -576,7 +576,7 @@ test("todas as ocorrencias publicas da faixa usam a variante clean partilhada", 
     assert.match(source, /<PublicMatchStrip[\s\S]*?variant="clean"/);
   }
   assert.match(stripSource, /variant = "clean"/);
-  assert.match(newsSource, /readPublicArticleMatchdayContext\(article\)/);
+  assert.match(newsSource, /readPublicArticleMatchdayContext\(article, structure\.article\)/);
   const articleReader = await readFile(new URL("./public-article-matchday-context.ts", import.meta.url), "utf8");
   assert.match(articleReader, /if \(!article\.matchday_id\) return null;/);
   assert.match(newsSource, /articleMatches\.length > 0 \? \([\s\S]*?<PublicMatchStrip/);

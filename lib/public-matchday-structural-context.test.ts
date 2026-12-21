@@ -290,7 +290,7 @@ test("base page differs only in reader wiring; helpers and all other production 
   for (const path of changed) assert.ok(allowed.includes(path) || path.startsWith("lib/__fixtures__/public-matchday-structure/"), path);
 });
 
-test("only target page opts into structural cache; global helpers, live and editorial stay no-store", () => {
+test("only Jornada and article pages opt into structural cache; global helpers, live and editorial stay no-store", () => {
   const page = source(pagePath), cache = source("lib/public-matchday-structural-context.ts");
   assert.match(page, /export const dynamic = "force-dynamic"/);
   assert.match(page, /getPublicCompetitionMenu\(structure.menu\)/);
@@ -299,5 +299,5 @@ test("only target page opts into structural cache; global helpers, live and edit
   assert.doesNotMatch(cache.slice(cache.indexOf("const cachedSeasons"), cache.indexOf("function sortedIds")), /catch\s*\(/);
   assert.match(source("lib/supabase.ts"), /cache: "no-store"/);
   const consumers = execFileSync("rg", ["-l", "public-matchday-structural-context", "app"], { encoding: "utf8" }).trim().split(/\r?\n/).map((path) => path.replace(/\\/g, "/"));
-  assert.deepEqual(consumers, [pagePath]);
+  assert.deepEqual(consumers.sort(), [pagePath, "app/noticias/[slug]/page.tsx"].sort());
 });

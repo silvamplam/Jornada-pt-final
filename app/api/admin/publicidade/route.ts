@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { revalidateTag } from "next/cache";
 import { adminRelativeRedirect } from "@/lib/admin-relative-redirect";
 import {
   measureAdvertisingImageBytes,
@@ -9,6 +10,7 @@ import {
 import {
   PRIMARY_SIDE_ADVERTISING_SLOT_KEY,
   HORIZONTAL_ADVERTISING_SLOT_KEY,
+  advertisementTag,
   emptyAdvertisement,
   isAdvertisingSlotKey,
   isAdvertisingFormat,
@@ -290,6 +292,12 @@ export async function POST(request: Request) {
       });
     }
 
+    try {
+      revalidateTag(advertisementTag(slotKey));
+    } catch {
+      // The write has committed. Do not prompt a second upload on a cache failure.
+      console.warn("Publicidade guardada sem invalidação imediata da cache", slotKey);
+    }
     return redirect(request, "saved", "1", slotKey);
   } catch (error) {
     return redirect(request, "error", codeFor(error), slotKey);

@@ -209,6 +209,7 @@ export default async function EditorialDaJornadaPage({
       seasonLabel:
         resolved.seasonLabel,
       matchdayNumber,
+      includeClassification: false,
     }),
     getPublicCompetitionMenu().catch(
       () => []

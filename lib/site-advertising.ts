@@ -1,4 +1,6 @@
-import { fetchSupabaseAdminTable } from "@/lib/supabase";
+import { cache } from "react";
+import { unstable_cache } from "next/cache";
+import { fetchSupabaseAdminTable, getSupabaseServiceConfig } from "@/lib/supabase";
 
 export const PRIMARY_SIDE_ADVERTISING_SLOT_KEY = "lateral_primary";
 export const HORIZONTAL_ADVERTISING_SLOT_KEY = "horizontal_between_zones";
@@ -189,10 +191,35 @@ export async function readAdvertisement(
   }
 }
 
+export const advertisementTag = (slot: AdvertisingSlotKey) => `advertisement:${slot}`;
+
+class UncachedAdvertisement extends Error {
+  constructor(readonly result: PublicSideAdvertisementReadResult) { super("Advertising read unavailable"); }
+}
+
+// Keep the editor fresh. Public pages can share a disabled slot as well as an
+// active one, but a timeout or a migration in progress must not cache a blank.
+const readPublicAdvertisement = cache(async (slot: AdvertisingSlotKey) => {
+  const project = getSupabaseServiceConfig()?.url;
+  if (!project) return readAdvertisement(slot);
+  const tag = advertisementTag(slot);
+  try {
+    return await unstable_cache(async () => {
+      const result = await readAdvertisement(slot);
+      if (!result.storageReady || !result.dimensionsReady) throw new UncachedAdvertisement(result);
+      return result;
+    }, ["public-ad-v1", project, tag], { tags: [tag], revalidate: 300 })();
+  } catch (error) {
+    if (error instanceof UncachedAdvertisement) return error.result;
+    // Outside the Next request runtime the Data Cache may be unavailable.
+    return readAdvertisement(slot);
+  }
+});
+
 export function readPrimarySideAdvertisement() {
-  return readAdvertisement(PRIMARY_SIDE_ADVERTISING_SLOT_KEY);
+  return readPublicAdvertisement(PRIMARY_SIDE_ADVERTISING_SLOT_KEY);
 }
 
 export function readHorizontalAdvertisement() {
-  return readAdvertisement(HORIZONTAL_ADVERTISING_SLOT_KEY);
+  return readPublicAdvertisement(HORIZONTAL_ADVERTISING_SLOT_KEY);
 }

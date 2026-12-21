@@ -18,6 +18,7 @@ import PublicSideAdvertisement from "@/components/public/PublicSideAdvertisement
 import { getPublicCompetitionMenu } from "@/lib/public-competition-menu";
 import { seasonLabelToUrlSegment } from "@/lib/public-matchday";
 import { readPublicArticleMatchdayContext } from "@/lib/public-article-matchday-context";
+import { createPublicMatchdayStructuralReaders } from "@/lib/public-matchday-structural-context";
 import { fetchSupabaseAdminTable } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -241,9 +242,10 @@ export default async function NewsArticlePage({ params }: PageProps) {
     notFound();
   }
 
+  const structure = createPublicMatchdayStructuralReaders();
   const [articleContext, publicCompetitionMenuBase] = await Promise.all([
-    readPublicArticleMatchdayContext(article),
-    getPublicCompetitionMenu().catch(() => [])
+    readPublicArticleMatchdayContext(article, structure.article),
+    getPublicCompetitionMenu(structure.menu).catch(() => [])
   ]);
   const label = firstText(article.label);
   const subtitle = firstText(article.subtitle);

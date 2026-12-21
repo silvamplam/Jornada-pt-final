@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 export function nextDataCacheFixture() {
   let now = 0;
   type Value = { kind: string; data: { body: string }; revalidate: number };
-  const entries = new Map<string, { value: Value; written: number }>();
+  const entries = new Map<string, { value: Value; written: number; tags: string[] }>();
   const incrementalCache = {
     isOnDemandRevalidate: false,
     async generateSimpleCacheKey(key: string) { return createHash("sha256").update(key).digest("hex"); },
@@ -14,7 +14,9 @@ export function nextDataCacheFixture() {
       const entry = entries.get(key);
       return entry ? { value: structuredClone(entry.value), isStale: now - entry.written > revalidate * 1000 } : null;
     },
-    async set(key: string, value: Value) { entries.set(key, { value: structuredClone(value), written: now }); },
+    async set(key: string, value: Value, options?: { tags?: string[] }) {
+      entries.set(key, { value: structuredClone(value), written: now, tags: options?.tags ?? [] });
+    },
   };
   return {
     entries,
@@ -25,7 +27,13 @@ export function nextDataCacheFixture() {
         route: "/competicoes/fixture/2026-27/jornadas/4", incrementalCache } as unknown as WorkStore;
       return workAsyncStorage.run(store, async () => {
         try { return await read(); }
-        finally { await Promise.all(Object.values(store.pendingRevalidates ?? {})); }
+        finally {
+          await Promise.all(Object.values(store.pendingRevalidates ?? {}));
+          // Emulate the cache backend receiving Next's tags at request completion.
+          for (const tag of store.pendingRevalidatedTags ?? []) {
+            for (const [key, entry] of entries) if (entry.tags.includes(tag)) entries.delete(key);
+          }
+        }
       });
     },
   };
