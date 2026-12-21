@@ -292,3 +292,17 @@ test("depois de um golo uma bola na barra também pode abrir, sem perder o resul
   assert.match(result.subtitle!,/27 minutos.*Braga vence por 1-0/);
   assert.match(result.text,/abriu o marcador/);
 });
+
+test("o livre direto, um cabeceamento e outros subtipos de golo não bloqueiam as jogadas seguintes",()=>{
+  for (const [type,how] of [["goal---free-kick","from a free kick with a right footed shot to the bottom right corner"],
+    ["goal---header","header from the centre of the box"],["goal---long-range","right footed shot from outside the box"]]) {
+    const play=row("456",type,"Goal! Braga 1, FC Porto 0. Luís Reis (Braga) "+how+".");
+    const result=matchBody({...fixture,home_score:1},goal,json(goal,[play]),now)!;
+    assert.ok(result);
+    if(type==="goal---free-kick"){
+      assert.match(result.title!,/livre direto/);
+      assert.match(result.subtitle!,/25 minutos.*1-0.*livre direto.*pé direito.*poste/);
+    } else assert.doesNotMatch(result.text,/livre direto/);
+    assert.equal(matchBody({...fixture,home_score:1},goal,json(goal,[{...play,play:{...play.play,type:{type:"goal---disallowed"}}}]),now),null);
+  }
+});

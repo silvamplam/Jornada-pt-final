@@ -3,7 +3,8 @@ import { bicycleGoals, confirmedPeriod } from "./liga-live-confirmation";
 import { createHash } from "node:crypto";
 import { matchBody } from "./liga-match-body";
 import { checkFault } from "./liga-match-evidence";
-import { liveCopy, livePair, matchNames, publicClub, type DeskReference } from "./liga-match-copy";
+import { scorerName } from "./liga-match-names";
+import { liveCopy, livePair, publicClub, type DeskReference } from "./liga-match-copy";
 import { clockChange, corroboratedGoal, dailyReports, fullSummary, key, liveReports, vsportsBoard, type Fixture, type Report } from "./liga-match-automation";
 import { fixtureNumber, fixtureUrl, lineupCopy, officialSheet, previewFor } from "./liga-match-lineups";
 import { provisionalReport, savedBicycle } from "./liga-match-report";
@@ -140,7 +141,7 @@ async function checkLineups(match: Fixture, group: Fixture[], read: Read, write:
   if (saved?.published && teams) {
     // Use the committed version and image immediately, not the stale preview
     // from the start of this tick. No extra desk read or clock inference.
-    match.coverage = { ...c,ready:true,article:target.id };
+    match.coverage = { ...c,ready:true,article:target.id,squad:lineupCopy(match,teams).lineups };
     match.archive = saved.archive;
   }
   return !!saved?.published;
@@ -159,15 +160,15 @@ async function publishUpdate(write: Write, match: Fixture, change: NonNullable<R
   if (copy && scorer && report?.phase==="live" && report.feed?.kickoff===Date.parse(match.kickoff_at)) {
     const club=publicClub(scorer.side==="home"?match.home:match.away);
     const minute=scorer.minute+(scorer.added?"+"+scorer.added:"");
-    copy.subtitle=matchNames(scorer.player)+" fez o "+change.home_score+"-"+change.away_score+" para o "+club+
-      (scorer.penalty?", de penálti,":"")+(minute==="1"?" no primeiro minuto.":" aos "+minute+" minutos.");
+    copy.subtitle=scorerName(match,scorer)+" fez o "+change.home_score+"-"+change.away_score+" para o "+club+
+      (scorer.penalty?", de penálti,":scorer.freeKick?", de livre direto,":"")+(minute==="1"?" no primeiro minuto.":" aos "+minute+" minutos.");
   }
   const restart=match.status==="halftime" && report?.phase==="live" && change.home_score===match.home_score
     && change.away_score===match.away_score;
   if (copy && report && (report.phase==="halftime" || restart) && report.feed?.kickoff===Date.parse(match.kickoff_at)
       && report.feed.goals?.length) {
     const summary=intervalSummary([publicClub(match.home),publicClub(match.away)],[report.home,report.away],
-      report.feed.goals.map((g,i)=>({...g,way:g.penalty?"de penálti":savedBicycle(match,g,i)?"de bicicleta":""})),
+      report.feed.goals.map((g,i)=>({...g,player:scorerName(match,g),way:g.penalty?"de penálti":g.freeKick?"de livre direto":savedBicycle(match,g,i)?"de bicicleta":""})),
       [{shots:null,on:null},{shots:null,on:null}],[]);
     if (summary) { if (!restart) copy.title=summary.title; copy.subtitle=summary.subtitle; }
   }

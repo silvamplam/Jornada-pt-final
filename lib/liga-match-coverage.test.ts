@@ -309,3 +309,23 @@ test("o leitor recebe só as fases pendentes, sem alterar a consulta do relógio
   assert.deepEqual(links.changes,{[id]:at(-25).toISOString()});
   assert.deepEqual(links.phases,{[id]:"warmup"});
 });
+
+test("o relato e a crónica adotam o nome do onze para o mesmo clube, camisola e jogador",async()=>{
+  const {matchBylines,scorerName}=await import("./liga-match-names");
+  const teams=officialSheet(sheet(),game,5)!.teams!;
+  teams.away.forEach((p,i)=>{p.name="Atleta "+String.fromCharCode(65+i);});
+  teams.away[8].name="Samu";
+  teams.away[9].name="Zaidu";
+  const m={...game,coverage:{...game.coverage,squad:lineupCopy(game,teams).lineups}};
+  const z={athlete:{displayName:"Zaidu Sanusi"},jersey:"10",starter:true};
+  const resolve=(q:typeof z)=>matchBylines(m,[[],[q]])("Zaidu Sanusi cruzou para Samu Aghehowa.");
+  assert.equal(resolve(z),"Zaidu cruzou para Samu.");
+  assert.match(resolve({...z,jersey:"9"}),/Zaidu Sanusi/);
+  assert.match(resolve({...z,starter:false}),/Zaidu Sanusi/);
+  const event={...play,athletesInvolved:[{displayName:"Zaidu Sanusi",jersey:"10",team:{id:"2"}}]};
+  const facts=dailyReports(feed([event]),game.season).get("famalicao|porto")!;
+  assert.equal(scorerName(m,facts.goals![0]),"Zaidu");
+  assert.doesNotMatch(provisionalReport(m,0,1,facts).body,/Sanusi/);
+  assert.equal(scorerName(m,{...facts.goals![0],side:"home"}),"Zaidu Sanusi");
+  assert.equal(scorerName(m,{...facts.goals![0],player:"Outro Nome"}),"Outro Nome");
+});

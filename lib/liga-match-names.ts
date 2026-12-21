@@ -1,0 +1,62 @@
+import { key, type Fixture } from "./liga-match-automation";
+import { matchNames } from "./liga-match-copy";
+import type { Goal } from "./liga-match-report";
+
+type Shirt={number:number;name:string;starter:boolean};
+type RecordPlayer={athlete?:{displayName?:string};jersey?:string;starter?:boolean};
+const plain=(s:string)=>s.toLowerCase().normalize("NFD").replace(/\p{M}/gu,"").replace(/[^a-z0-9]+/g," ").trim();
+const includes=(a:string,b:string)=>(" "+plain(a)+" ").includes(" "+plain(b)+" ");
+
+// The two competitions use unrelated player identifiers. Bind to the official
+// published XI by club, shirt, role and compatible name. Never infer an alias
+// from a number alone. Parse only the two known starting and substitute lists.
+function squad(m:Fixture) {
+  const parts=m.coverage?.squad?.trim().split(/\r?\n\r?\n/);
+  if (!parts || parts.length!==9 || parts[8]!=="Onzes confirmados pela Liga Portugal." ||
+    parts[2]!=="Suplentes" || parts[6]!=="Suplentes" || key(parts[0],parts[4])!==key(m.home,m.away)) return [];
+  return [0,4].map(i=>{
+    const people:Shirt[]=[];
+    for (const section of [1,3]) {
+      const row=parts[i+section];
+      if (section===3 && row==="Por confirmar.") continue;
+      for (const item of row.replace(/\.$/,"").split(", ")) {
+        const entry=/^([1-9]\d?)\. ([\p{L}][\p{L}\p{M} .’'ʼ-]{0,69}?)(?: \(cap\.\))?$/u.exec(item);
+        if (!entry || people.some(p=>p.number===Number(entry[1]))) return [];
+        people.push({number:Number(entry[1]),name:entry[2],starter:section===1});
+      }
+    }
+    return people.filter(p=>p.starter).length===11?people:[];
+  });
+}
+function resolve(side:Shirt[]|undefined,name:string,number:number,starter?:boolean) {
+  const player=side?.find(p=>p.number===number);
+  if (!player || (starter!==undefined && player.starter!==starter)) return null;
+  const known=player.name;
+  if (plain(name)===plain(known)) return known;
+  if (Math.min(plain(known).length,plain(name).length)<3 || (!includes(name,known) && !includes(known,name))) return null;
+  if (side?.some(other=>other!==player && (includes(other.name,known) || includes(other.name,name)))) return null;
+  return known;
+}
+export function scorerName(m:Fixture,g:Goal) {
+  const chosen=g.shirt && resolve(squad(m)[g.side==="home"?0:1],g.player,g.shirt);
+  return matchNames(chosen || g.player);
+}
+
+// Substitute names only in the generated copy, after all evidence checks.
+export function matchBylines(m:Fixture,rosters:RecordPlayer[][]) {
+  const lists=squad(m);
+  const names=rosters.flat().map(p=>p.athlete?.displayName??"");
+  const aliases=new Map<string,string>();
+  for (const [i,players] of rosters.entries()) for (const p of players) {
+    const n=p.athlete?.displayName;
+    if (!n || !/^[1-9]\d?$/.test(p.jersey??"") || typeof p.starter!=="boolean" ||
+      !/^[\p{L}][\p{L}\p{M} .’'ʼ-]{0,69}$/u.test(n) || players.filter(a=>a.jersey===p.jersey).length!==1) continue;
+    const known=resolve(lists[i],n,Number(p.jersey),p.starter);
+    if (!known || known===n || names.filter(other=>includes(other,n) || includes(other,known)).length!==1) continue;
+    aliases.set(n,known);
+  }
+  if (!aliases.size) return matchNames;
+  const pattern=new RegExp("(?<![\\p{L}\\p{M}])(?:"+[...aliases.keys()].sort((a,b)=>b.length-a.length)
+    .map(n=>n.replaceAll(".","\\.")).join("|")+")(?![\\p{L}\\p{M}])","gu");
+  return (copy:string)=>matchNames(copy.replace(pattern,name=>aliases.get(name)??name));
+}

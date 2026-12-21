@@ -2,13 +2,14 @@ import { bicycleKey, savedBicycle } from "./liga-match-report";
 import { intervalSummary, type BreakGoal } from "./liga-match-interval";
 import type { Fault, GoalEvidence } from "./liga-match-evidence";
 import { key, type Fixture, type Report } from "./liga-match-automation";
-import { matchNames, publicClub } from "./liga-match-copy";
+import { matchBylines } from "./liga-match-names";
+import { publicClub } from "./liga-match-copy";
 import { normalizeAgendaTvText as norm } from "./matchday-agenda-tv-sync";
 
 // Only facts leave the input parser. The source's sentences are never rendered.
 type Team = { id?:string; displayName?:string };
 type Side = { homeAway?:string; team?:Team; score?:string };
-type Player = { athlete?:{displayName?:string}; stats?:{name:string;value:number}[] };
+type Player = { jersey?:string; starter?:boolean; athlete?:{displayName?:string}; stats?:{name:string;value:number}[] };
 type Play = {
   id?:string; type?:{type?:string}; text?:string; team?:Team; participants?:Player[];
   clock?:{displayValue?:string}; period?:{number?:number}; wallclock?:string;
@@ -193,7 +194,9 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
       }
     }
     const volley=kind==="goal---volley";
-    if (kind==="goal" || volley || kind==="penalty---scored") {
+    const openGoal=/^goal(?:-+[a-z]+)*$/.test(kind)
+      && !/(cancel|disallow|overturn|offside|annul|denied|own|miss|review|penalty|no-goal)/.test(kind);
+    if (openGoal || kind==="penalty---scored") {
       // A ball in the net or a VAR check is insufficient. Reconstruct the
       // confirmed score from the daily feed, then match this specific goal.
       const idx=f.goals?.findIndex(g=>g.side===(i?"away":"home") && g.minute===time.minute
@@ -205,7 +208,9 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
       goals.add(idx);
       // The provider sometimes downgrades a volley to a generic footed goal.
       // A cross is a reason to check the match sheet, never proof of technique.
-      const footed=kind==="goal" && /footed shot/i.test(text) && !/header/i.test(text);
+      const directKick=!f.goals[idx].penalty && /from a free kick/i.test(text)
+        && (kind==="goal---free-kick" || f.goals[idx].freeKick===true || kind==="goal");
+      const footed=!directKick && kind==="goal" && /footed shot/i.test(text) && !/header/i.test(text);
       const candidate=volley || (footed && /with a cross\b/i.test(text));
       const bicycle=!!((candidate && bicycles?.has(idx)) ||
         ((volley || footed) && savedBicycle(m,f.goals[idx],idx)));
@@ -226,11 +231,11 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
       const lead=(i?away-home:home-away);
       const action=idx===0?"abriu o marcador":level?"fez o empate ("+home+"-"+away+")"
         :lead<0?"reduziu para "+home+"-"+away:"fez o "+home+"-"+away;
-      const start=/following a corner/i.test(text)?"na sequência de um canto"
+      const start=directKick?"":/following a corner/i.test(text)?"na sequência de um canto"
         :/following a fast break/i.test(text)?"num contra-ataque"
         :/from a free kick/i.test(text)?"de livre direto"
         :/following a set piece/i.test(text)?"na sequência de uma bola parada":"";
-      const finish=fromPenalty?"de penálti":bicycle?"com um pontapé de bicicleta"+where:
+      const finish=fromPenalty?"de penálti":directKick?"de livre direto":bicycle?"com um pontapé de bicicleta"+where:
         volley?"com um remate de primeira"+where:/header|footed shot/i.test(text)?"com um "+how+where:"";
       const detail=[finish,start].filter(Boolean).join(", ");
       const assistant=member(i,who(p.participants?.[1]));
@@ -251,7 +256,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
       const follow=rebound ? timed+named+" fez o "+home+"-"+away+" na recarga, depois de "+
         (save.keeper??"o guarda-redes do "+clubs[1-i])+" defender "+(save.player===named?"o primeiro remate":"o remate de "+save.player)+"." : "";
       if (reviewHalf) {
-        const way=rebound?"na recarga":bicycle?"de bicicleta":volley?"de primeira":fromPenalty?"de penálti":mistake?"após erro de "+mistake.split(" ").at(-1):
+        const way=directKick?"de livre direto":rebound?"na recarga":bicycle?"de bicicleta":volley?"de primeira":fromPenalty?"de penálti":mistake?"após erro de "+mistake.split(" ").at(-1):
           start?start.replace("na sequência de um canto","após um canto"):how==="cabeceamento"?"de cabeça":
           where?where.trim():how.includes("pé")?how.slice(7):"";
         recap.set(idx,{...f.goals[idx],way});
@@ -262,6 +267,12 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
         check={id,minute:time.minute,player:named,opponents:rosters[1-i]};
       const setup=mistake?"Após um erro de "+mistake+", ":"";
       let line=setup+named+" "+action+" para o "+club+" "+when+(detail?", "+detail:"")+"."+assist;
+      const corner=/bottom right corner/i.test(text)?"junto ao poste direito":/bottom left corner/i.test(text)?"junto ao poste esquerdo":
+        /top right corner/i.test(text)?"ao ângulo superior direito":/top left corner/i.test(text)?"ao ângulo superior esquerdo":"";
+      if (directKick) {
+        const foot=/right footed/i.test(text)?" de pé direito":/left footed/i.test(text)?" de pé esquerdo":"";
+        line=timed+named+" fez o "+home+"-"+away+" de livre direto"+(foot || corner ? ", com um remate"+foot+(corner?" "+corner:""):"")+".";
+      }
       if (bicycle && cross && !mistake) {
         line=timed+cross+" cruzou e "+named+" marcou de bicicleta"+where+". Foi o "+home+"-"+away+" para o "+club+".";
       }
@@ -279,13 +290,15 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
       if (latest && !half) {
         const verb=level?"empata para o "+club:lead===1?"põe o "+club+" em vantagem":
           lead>1?"amplia a vantagem do "+club:"reduz a desvantagem do "+club;
-        const title=bicycle ? named+(count===2?" bisa":count===3?" faz o terceiro golo":" marca")+" de bicicleta":
+        const title=directKick ? named+(count===2?" bisa":count===3?" faz o terceiro golo":" marca")+" de livre direto"+
+          (level?" e empata o jogo":lead<0?" e reduz para "+home+"-"+away:lead===1?" e adianta o "+club:""):
+          bicycle ? named+(count===2?" bisa":count===3?" faz o terceiro golo":" marca")+" de bicicleta":
           count===2 && lead===1 && !backInFront && !mistake ? named+" bisa e volta a pôr o "+club+" em vantagem":
           backInFront ? named+" completa a reviravolta do "+club : named+(mistake?" aproveita erro de "+mistake+" e ":" ")+verb;
         const sub=bicycle && cross ? timed+"após cruzamento de "+cross+", "+named+" fez o "+home+"-"+away+
           " com um pontapé de bicicleta"+where+"." : timed+named+" fez o "+home+"-"+away+
           (detail?", "+detail:"")+"."+assist;
-        heading={title,subtitle:follow || (incident?incident.offender+" fez falta sobre "+incident.victim+" na área. "+
+        heading={title,subtitle:directKick?line:follow || (incident?incident.offender+" fez falta sobre "+incident.victim+" na área. "+
           named+" converteu o penálti "+when+" e fez o "+home+"-"+away+".":sub)};
       }
     } else if (kind==="shot-hit-woodwork" && /hits (?:the )?(?:(?:left|right) post|bar|crossbar)/i.test(text)) {
@@ -405,6 +418,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
     }
   }
   if ((heading.title?.length??0)>145 || (heading.subtitle?.length??0)>320) heading={};
+  const matchNames=matchBylines(m,sheets);
   return lines.length ? {text:matchNames(lines.join("\n\n")),cursor,sources:[...new Set([...techniques,...sources])].slice(0,16),
     ...(heading.title && heading.subtitle?{title:matchNames(heading.title),subtitle:matchNames(heading.subtitle)}:{}),
     ...(volleys.length?{volleys}:{}),...(fault?{fault}:{}),...(check?{check}:{})} : null;

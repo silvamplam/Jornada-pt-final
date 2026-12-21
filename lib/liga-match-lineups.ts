@@ -6,6 +6,7 @@ export type Coverage = {
   approvedPhoto?: {url:string;page:string;caption:string;sha256:string};
   bodyHash?: string;
   techniques?: string[];
+  squad?: string;
   hadShotBalance?: boolean;
   bodySource?: string;
   bodyCursor?: number;
