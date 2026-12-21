@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import type { CopyState } from "@/lib/liga-match-copy";
+import type { CopyState, PublishedCopy } from "@/lib/liga-match-copy";
 import type { PublicMatchSummary } from "@/lib/public-match-summary-links";
 import type { PublicMatchStripMatch } from "./PublicMatchStrip";
 import {
@@ -14,7 +14,7 @@ import {
   type PublicMatchStripLiveUpdate
 } from "@/lib/public-match-strip-live-refresh";
 
-type VisibleMatch = PublicMatchStripMatch & { beforeEvent?: CopyState; chronicleHref?: string };
+type VisibleMatch = PublicMatchStripMatch & { headline?: PublishedCopy; beforeEvent?: CopyState; chronicleHref?: string };
 
 // Refresh server-rendered copy once per actual publication, never on a clock tick.
 function RefreshEdition({ stamp }: { stamp: number }) {
@@ -36,7 +36,7 @@ export function mergeVisibleMatches(current: VisibleMatch[], updates: PublicMatc
   return merged.map((match, index) => {
     const { status, home_score, away_score } = current[index];
     if (match.status === status && match.home_score === home_score && match.away_score === away_score) return match;
-    return { ...match, beforeEvent: { status, home_score, away_score } };
+    return { ...match, headline:undefined, beforeEvent: { status, home_score, away_score } };
   });
 }
 
@@ -51,7 +51,8 @@ export function useMatchStripSnapshot() {
 }
 
 // The strip and opening photographs must use the same revision and clock tick.
-export default function PublicMatchStripProvider({ matches, children }: {
+export default function PublicMatchStripProvider({ matches, children, bodyMatchId }: {
+  bodyMatchId?: string;
   matches: PublicMatchStripMatch[];
   children: ReactNode;
 }) {
@@ -68,9 +69,11 @@ export default function PublicMatchStripProvider({ matches, children }: {
         // those already received for this same fixture until the props arrive.
         const keepLinks = old?.status === "finished" && m.status === "finished"
           && old.live_revision === m.live_revision && (old.chronicleHref || old.summary);
-        if (m === matches[i] && !keepLinks) return m;
+        const headline = old?.status === m.status && old?.home_score === m.home_score
+          && old?.away_score === m.away_score ? old?.headline : undefined;
+        if (m === matches[i] && !keepLinks && !headline) return m;
         return {
-          ...m,
+          ...m,headline,
           ...(m !== matches[i] ? {beforeEvent:old?.beforeEvent ?? matches[i]} : {}),
           ...(keepLinks ? {chronicleHref:old.chronicleHref,summary:m.summary ?? old.summary} : {})
         };
@@ -172,30 +175,42 @@ export default function PublicMatchStripProvider({ matches, children }: {
     };
   },[]);
   const [stamp, setStamp] = useState(0);
-  const missing = pendingPublicationIds(currentMatches, nowMs, photoPhases.current, visiblePhotos.current);
-  const summaryMinute = Math.floor((nowMs - 15000) / 60000);
+  const missing = pendingPublicationIds(currentMatches, nowMs, photoPhases.current, visiblePhotos.current, bodyMatchId);
+  // A goal requests a new shared edition immediately, even when a previous
+  // edition remains in the CDN. Clock-only revisions never change the key.
+  const edition = currentMatches.filter(m=>missing.split(",").includes(m.id)
+    && (m.status==="live" || m.status==="halftime"))
+    .map(m=>m.id+"-"+m.status+"-"+m.home_score+"-"+m.away_score).sort().join(",");
+  const summaryMinute = Math.floor((nowMs - 10000) / (edition ? 30000 : 60000));
   useEffect(() => {
     if (!missing || document.visibilityState !== "visible" || !navigator.onLine) return;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 8000);
     void (async () => {
       try {
-        const response = await fetch("/api/public/matches/summaries?ids=" + encodeURIComponent(missing),
+        const response = await fetch("/api/public/matches/summaries?ids=" + encodeURIComponent(missing)
+          + (edition ? "&edition="+encodeURIComponent(edition) : ""),
           { credentials: "omit", signal: controller.signal });
         if (!response.ok) return;
-        const { summaries = {}, chronicles = {}, changes = {}, phases = {} } = await response.json() as {
+        const { summaries = {}, chronicles = {}, changes = {}, bodyChanges = {}, headlines = {}, phases = {} } = await response.json() as {
           summaries?: Record<string, PublicMatchSummary>; chronicles?: Record<string,string>;
-          changes?: Record<string,string>; phases?: Record<string,string>;
+          headlines?: Record<string,PublishedCopy>;
+          changes?: Record<string,string>; bodyChanges?: Record<string,string>; phases?: Record<string,string>;
         };
         if (controller.signal.aborted) return;
         for (const id of missing.split(",")) {
           if (phases[id]) photoPhases.current.set(id,phases[id]);
           else if (changes[id]) photoPhases.current.set(id,"lineups");
         }
-        const published = Math.max(0, ...missing.split(",").map(id => Date.parse(changes[id]) || 0));
+        const published = Math.max(bodyMatchId ? Date.parse(bodyChanges[bodyMatchId]) || 0 : 0,
+          ...missing.split(",").map(id => Date.parse(changes[id]) || 0));
         if (published > opened.current) setStamp(old => Math.max(old,published));
-        if (!Object.keys(summaries).length && !Object.keys(chronicles).length) return;
+        if (!Object.keys(summaries).length && !Object.keys(chronicles).length && !Object.keys(headlines).length) return;
         setCurrentMatches(current => current.map(m => {
+          const headline = headlines[m.id];
+          if (headline && (m.status==="live" || m.status==="halftime") &&
+              headline.home_score===m.home_score && headline.away_score===m.away_score && headline.status===m.status
+              && headline.live_revision >= (m.headline?.live_revision??0)) return {...m,headline};
           if (m.status !== "finished") return m;
           const summary = summaries[m.id];
           const href = chronicles[m.id];
@@ -210,7 +225,7 @@ export default function PublicMatchStripProvider({ matches, children }: {
       }
     })();
     return () => { controller.abort(); window.clearTimeout(timeout); };
-  }, [missing, summaryMinute]);
+  }, [missing, summaryMinute, bodyMatchId, edition]);
 
   return (
     <MatchStripContext.Provider value={{ currentMatches, nowMs, watchPhoto }}>

@@ -1,3 +1,4 @@
+import type { PublishedCopy } from "@/lib/liga-match-copy";
 import { NextResponse } from "next/server";
 import { parsePublicMatchStripMatchIds } from "@/lib/public-match-strip-live-refresh";
 import { publicMatchSummariesByMatchId } from "@/lib/public-match-summary-links";
@@ -14,12 +15,15 @@ export async function GET(request: Request) {
       "match_id" | "title" | "video_url" | "is_embeddable" | "type" | "status"> & {
         chronicle: string | null; lineups_at: string | null; report_at: string | null;
         photo_at: string | null; photo_stage: string | null;
+        heading_at: string | null; body_at: string | null; live_copy: PublishedCopy | null;
       }>(
-      "rpc/liga_reader_links_v2?p_ids=" + encodeURIComponent("{" + ids.join(",") + "}")
+      "rpc/liga_reader_links_v3?p_ids=" + encodeURIComponent("{" + ids.join(",") + "}")
     );
     const summaries = Object.fromEntries([...publicMatchSummariesByMatchId(rows)]
       .filter(([id, summary]) => ids.includes(id) && vsportsEmbedUrl(summary.embedUrl)));
     const chronicles: Record<string,string> = {};
+    const bodyChanges: Record<string,string> = {};
+    const headlines: Record<string,PublishedCopy> = {};
     const changes: Record<string,string> = {};
     const phases: Record<string,string> = {};
     for (const row of rows) {
@@ -28,12 +32,14 @@ export async function GET(request: Request) {
         chronicles[row.match_id] = "/noticias/" + encodeURIComponent(row.chronicle);
       }
       if (row.photo_stage) phases[row.match_id] = row.photo_stage;
-      for (const stamp of [row.lineups_at,row.photo_at,row.report_at]) {
+      if (row.live_copy && row.heading_at) headlines[row.match_id]=row.live_copy;
+      if (row.body_at) bodyChanges[row.match_id] = row.body_at;
+      for (const stamp of [row.lineups_at,row.photo_at,row.report_at,row.heading_at]) {
         if (stamp && Date.parse(stamp) > (Date.parse(changes[row.match_id]) || 0)) changes[row.match_id] = stamp;
       }
     }
-    return NextResponse.json({ summaries, chronicles, changes, phases },
-      { headers: { "Cache-Control": "public, max-age=0, s-maxage=35" } });
+    return NextResponse.json({ summaries, chronicles, changes, bodyChanges, headlines, phases },
+      { headers: { "Cache-Control": Object.keys(headlines).length ? "public, max-age=0, s-maxage=12" : "public, max-age=0, s-maxage=35" } });
   } catch {
     return NextResponse.json({ summaries: {} }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }

@@ -5,13 +5,15 @@ import { normalizeAgendaTvText as norm } from "./matchday-agenda-tv-sync";
 
 export type PhotoStage = "arrival" | "warmup" | "play";
 export type Archive = { id: string; label: string; image: string; caption: string; version: string;
-  stage?: PhotoStage; page?: string; seen?: string[] };
+  after?: string; stage?: PhotoStage; page?: string; seen?: string[] };
 
 export function archiveFor(match: Fixture) {
   if (match.coverage?.linked) return null;
   const found = match.archive?.filter(row => {
     if (!row.image || !row.version || (match.coverage?.article && match.coverage.article !== row.id)) return false;
-    if (row.stage ? !["arrival","warmup"].includes(row.stage) || !row.page : !/\barquivo\b/i.test(row.caption)) return false;
+    if (row.stage==="play") {
+      if (!row.after || !row.page || !match.photoGoals?.length || match.status==="scheduled") return false;
+    } else if (row.stage ? !["arrival","warmup"].includes(row.stage) || !row.page : !/\barquivo\b/i.test(row.caption)) return false;
     const pair = livePair(row.label);
     if (!pair || key(pair.home,pair.away) !== key(match.home,match.away)) return false;
     if (match.status === "scheduled") {
@@ -176,7 +178,7 @@ export function verifiedCaption(match: Fixture, fields: Map<number,string> | nul
 type Item = { "@type": string; "@id": string; startDate?: string; name?: string; description?: string;
   mainEntityOfPage?: { "@id": string }; about?: { "@id": string }; image?: { "@id": string }[]; dateModified?: string };
 
-function eventPage(match: Fixture, page: string, $: CheerioAPI, now: Date) {
+export function eventPage(match: Fixture, page: string, $: CheerioAPI, now: Date) {
   if ($('link[rel="canonical"]').attr("href") !== page) return null;
   const graph: Item[] = [];
   $('script[type="application/ld+json"]').each((_, el) => {
@@ -240,7 +242,7 @@ export function livePhotoProof(match: Fixture, source: PhotoSource, html: string
   return event && leadProof(match,source,event,$,html);
 }
 
-export type PhotoCandidate = { source: PhotoSource; proof: Evidence };
+export type PhotoCandidate = { source: PhotoSource; proof: Evidence; record?: {caption:string;sha256?:string} };
 export function photoCandidates(match: Fixture, card: PhotoPage, html: string, now: Date) {
   const $ = load(html);
   const event = eventPage(match,card.page,$,now);
@@ -299,4 +301,59 @@ export function verifiedPhoto(match: Fixture, proof: Evidence, iptc?: Buffer) {
 
 export function photoCaption(match: Fixture, proof: Evidence, iptc?: Buffer) {
   return verifiedPhoto(match,proof,iptc)?.caption ?? null;
+}
+
+// The second source has live match cards, not an agency feed. Only consider
+// action that the caption links to a known participant in a confirmed goal.
+const recordImage=/^https:\/\/cdn\.record\.pt\/images\/(\d{4}-\d\d)\/img_\d+x\d+uu((\d{4}-\d\d-\d\d)-(\d\d)-(\d\d)-(\d\d)-\d{4,12})\.jpg$/;
+function recordPair(page:string,m:Fixture) {
+  const pair=/^https:\/\/www\.record\.pt\/jogos-em-direto\/\d+\/([a-z0-9-]+)-vs-([a-z0-9-]+)$/.exec(page);
+  return pair && key(pair[1].replaceAll("-"," "),pair[2].replaceAll("-"," "))===key(m.home,m.away);
+}
+
+function recordSource(m:Fixture,a:Archive,page:string,raw:string,now:Date) {
+  const parts=recordImage.exec(raw);
+  if (!parts || (m.status!=="live" && m.status!=="halftime") || !recordPair(page,m)
+    || parts[3]!==localDay(m).join("-") || parts[1]!==parts[3].slice(0,7)) return null;
+  const url="https://cdn.record.pt/images/"+parts[1]+"/img_1280x720uu"+parts[2]+".jpg";
+  const local=(t:Date)=>new Intl.DateTimeFormat("pt-PT",{timeZone:"Europe/Lisbon",hour:"2-digit",
+    minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(t);
+  const stamp=parts.slice(4,7).join(":"), start=new Date(m.kickoff_at);
+  if (stamp<local(start) || stamp>local(now) || a.seen?.includes(mediaId(url))
+    || (a.after && stamp<=local(new Date(a.after)))) return null;
+  return {url,page,alt:""};
+}
+
+export function recordPhoto(m:Fixture,a:Archive,html:string,now:Date):PhotoCandidate|null {
+  const approved=m.coverage?.approvedPhoto;
+  if (approved && !a.after && /^[a-f0-9]{64}$/.test(approved.sha256)) {
+    const source=recordSource(m,a,approved.page,approved.url,now);
+    if (source && source.url===approved.url)
+      return {source,proof:{club:null,stage:"play"},record:{caption:approved.caption,sha256:approved.sha256}};
+  }
+  if (!html || !m.photoGoals?.length || m.home_score==null || m.away_score==null
+    || m.home_score+m.away_score!==m.photoGoals.length) return null;
+  const $=load(html), hits=new Map<string,PhotoCandidate>();
+  $('article.liveMatch figure.image a[href^="/jogos-em-direto/"] img').each((_,el)=>{
+    const image=$(el), card=image.closest("article"), link=image.closest("a").attr("href");
+    if (!link || card.find("h2 a").attr("href")!==link || !new RegExp("\\b"+m.round_no+
+      " (?:a )?jornada da liga betclic\\b").test(norm(card.contents().toArray().map(n=>$(n).text()).join(" ")))) return;
+    const score=card.find("span.matchStatusR").first().parent().parent().text().replace(/\s+/g," ");
+    if (!new RegExp("\\b"+m.home_score+"\\s*-\\s*"+m.away_score+"\\b").test(score)) return;
+    const page="https://www.record.pt"+link;
+    const source=recordSource(m,a,page,image.attr("data-src")||image.attr("src")||"",now);
+    if (!source) return;
+    const alt=" "+norm(image.attr("alt")||"")+" ";
+    if (excluded.test(alt) || /\b(video|arquivo|grafico|onze|fotomontagem|treinador|antes|outro jogo)\b/.test(alt)) return;
+    const has=(name:string)=> {
+      const full=norm(name), last=full.split(" ").at(-1)!;
+      return alt.includes(" "+full+" ") || (last.length>=4 && alt.includes(" "+last+" "));
+    };
+    const scorer=scene(alt)==="play" && (a.after?m.photoGoals!.slice(-1):m.photoGoals!).some(g=>has(g.player));
+    const error=!a.after && m.coverage?.bodyFault && has(m.coverage.bodyFault.name) && /\b(erro|falha)\b/.test(alt);
+    if (!scorer && !error) return;
+    const caption="Lance do "+m.home+"-"+m.away+" na "+m.round_no+".ª jornada da Liga Portugal. Fotografia via Record.";
+    hits.set(source.url,{source,proof:{club:null,stage:"play"},record:{caption}});
+  });
+  return hits.size===1?[...hits.values()][0]:null;
 }

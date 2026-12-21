@@ -337,7 +337,7 @@ export default async function NewsArticlePage({ params }: PageProps) {
     </div>
   );
   return (
-    <PublicMatchStripProvider matches={articleMatches.map((match) => ({
+    <PublicMatchStripProvider bodyMatchId={fixture?.id} matches={articleMatches.map((match) => ({
         ...match,
         matchdayNumber: match.matchday?.number ?? null,
         summary: matchSummaries.get(match.id) ?? null,

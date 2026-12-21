@@ -1,14 +1,15 @@
+import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { createImageFreezeStorage } from "./editorial-image-freeze-storage.server";
 import { freezeEditorialImage, type ImageFreezeTransport } from "./editorial-image-freeze.server";
 import { getSupabaseServiceConfig, writeSupabaseAdminReturning } from "./supabase";
 import {
-  archiveFor, canAdvance, mediaId, photoCandidates, photoPages, verifiedPhoto,
+  archiveFor, canAdvance, mediaId, photoCandidates, photoPages, recordPhoto, verifiedPhoto,
   type Archive, type PhotoCandidate, type VerifiedPhoto,
 } from "./liga-match-photos";
 import type { Fixture } from "./liga-match-automation";
 
-async function freezePhoto(match: Fixture, article: Archive, {source,proof}: PhotoCandidate, transport: ImageFreezeTransport) {
+async function freezePhoto(match: Fixture, article: Archive, {source,proof,record}: PhotoCandidate, transport: ImageFreezeTransport) {
   const decision = "liga-photo:" + match.id + ":" + mediaId(source.url);
   let photo: VerifiedPhoto | null = null;
   const image = await freezeEditorialImage(decision,source.url,{
@@ -20,8 +21,12 @@ async function freezePhoto(match: Fixture, article: Archive, {source,proof}: Pho
       const meta = await sharp(file.bytes,{ limitInputPixels: 40000000 }).metadata();
       if (!meta.width || !meta.height || meta.width < 900 || meta.height < 500
         || meta.width < meta.height || meta.width > 2.2 * meta.height) throw new Error("photo-format");
-      photo = verifiedPhoto(match,proof,meta.iptc);
-      if (!photo || !canAdvance(match,photo.stage,article.stage)) throw new Error("photo-needs-review");
+      if (record) {
+        if (meta.width!==1280 || meta.height!==720 || (record.sha256
+          && createHash("sha256").update(file.bytes).digest("hex")!==record.sha256)) throw new Error("photo-mismatch");
+        photo={stage:"play",caption:record.caption};
+      } else photo = verifiedPhoto(match,proof,meta.iptc);
+      if (!photo || (!canAdvance(match,photo.stage,article.stage) && !(record && article.after))) throw new Error("photo-needs-review");
       return file;
     },
     async claim(key, url) {
@@ -43,16 +48,26 @@ export async function publishLivePhotos(matches: Fixture[], read: (url: string) 
   const transport = storage ?? (config && createImageFreezeStorage(config).transport);
   if (!transport) throw new Error("photo-storage-unavailable");
   // A known match feed remains usable when its front-page link disappears.
-  const cover = await read("https://www.abola.pt/").catch(() => { result.failed++; return ""; });
+  const cover = targets.some(m=>archiveFor(m)?.stage!=="play") ? await read("https://www.abola.pt/").catch(() => { result.failed++; return ""; }) : "";
   const items = photoPages(cover,targets);
   await Promise.all(targets.map(async match => {
     const article = archiveFor(match);
     const card = items.get(match.id);
-    if (!article || !card) return;
+    if (!article) return;
     try {
-      const candidates = photoCandidates(match,card,await read(card.page),now);
-      // Bound the cost even if a single post contains an entire photo gallery.
-      for (const candidate of candidates.slice(0,2)) {
+      const approved=recordPhoto(match,article,"",now);
+      const primary=card && !approved && article.stage!=="play"
+        ? photoCandidates(match,card,await read(card.page).catch(()=>"") ,now) : [];
+      const candidates=approved?[approved]:primary.slice(0,2);
+      // A stale graphic, missing blog or rejected first candidate must not
+      // disable a second verified source. Both use the same immutable store.
+      for (let i=0;i<2;i++) {
+        if (i===candidates.length && !approved && match.photoGoals?.length && (match.status==="live" || match.status==="halftime")) {
+          const second=recordPhoto(match,article,await read("https://www.record.pt/").catch(()=>""),now);
+          if (second) candidates.push(second);
+        }
+        const candidate=candidates[i];
+        if (!candidate) break;
         const frozen = await freezePhoto(match,article,candidate,transport).catch(error => {
           if (error instanceof Error && error.message.startsWith("photo-")) return null;
           throw error;
@@ -65,7 +80,7 @@ export async function publishLivePhotos(matches: Fixture[], read: (url: string) 
             p_article: article.id, p_label: article.label, p_version: article.version,
             p_previous: article.image, p_old_caption: article.caption, p_photo: image.publicUrl,
             p_source: candidate.source.url, p_caption: photo.caption, p_digest: image.sha256,
-            p_stage: photo.stage, p_page: card.page })
+            p_stage: photo.stage, p_page: candidate.source.page })
         });
         if (row?.published) result.changed++;
         else result.review++;

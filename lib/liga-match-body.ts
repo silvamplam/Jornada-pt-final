@@ -1,0 +1,291 @@
+import type { Fault, GoalEvidence } from "./liga-match-evidence";
+import { key, type Fixture, type Report } from "./liga-match-automation";
+import { publicClub } from "./liga-match-copy";
+import { normalizeAgendaTvText as norm } from "./matchday-agenda-tv-sync";
+
+// Only facts leave the input parser. The source's sentences are never rendered.
+type Team = { id?:string; displayName?:string };
+type Side = { homeAway?:string; team?:Team; score?:string };
+type Player = { athlete?:{displayName?:string}; stats?:{name:string;value:number}[] };
+type Play = {
+  id?:string; type?:{type?:string}; text?:string; team?:Team; participants?:Player[];
+  clock?:{displayValue?:string}; period?:{number?:number}; wallclock?:string;
+};
+type Feed = {
+  header?:{ id?:string; season?:{year?:number}; league?:{slug?:string};
+    competitions?:{id?:string; date?:string; commentaryAvailable?:boolean; competitors?:Side[];
+      status?:{type?:{name?:string};displayClock?:string;period?:number}}[] };
+  rosters?:{team?:Team;roster?:Player[]}[];
+  boxscore?:{teams?:{team?:Team;statistics?:{name?:string;displayValue?:string}[]}[]};
+  commentary?:{play?:Play; text?:string; time?:{displayValue?:string}}[];
+};
+type Fact = { id:string; sort:number; weight:number; text:string; title?:string };
+type Chance = {id:string;side:number;sort:number;player:string;kind:string;detail:string};
+export type LiveBody = { text:string; cursor:number; sources:string[]; title?:string; subtitle?:string;
+  fault?: Fault; check?:GoalEvidence };
+const numeric = (id?:string) => typeof id==="string" && /^\d{1,15}$/.test(id);
+const validName = (s?:string):s is string => !!s && /^[\p{L}][\p{L}\p{M} .’'ʼ-]{0,64}$/u.test(s);
+function clock(value?:string) {
+  const match=/^(\d{1,2})['’′]?(?:\s*\+\s*(\d{1,2})['’′]?)?$/.exec(value??"");
+  if (!match) return null;
+  const minute=Number(match[1]), added=Number(match[2]??0);
+  if (minute>90 || (added && minute!==45 && minute!==90)) return null;
+  return {minute,added,sort:minute*100+added,when:minute===1?"no primeiro minuto"
+    :"aos "+minute+(added?"+"+added:"")+" minutos"};
+}
+const who = (p?:Player) => p?.athlete?.displayName;
+const nameKey = (name:string) => norm(name).replace(/\b(da|do|de|dos|das) /g,"");
+function shot(text:string) {
+  const how = /header/i.test(text) ? "cabeceamento" : /left footed/i.test(text) ? "remate de pé esquerdo"
+    : /right footed/i.test(text) ? "remate de pé direito" : "remate";
+  const where = /outside the box/i.test(text) ? " de fora da área" : /very close range/i.test(text) ? " à queima-roupa"
+    : /centre of the box/i.test(text) ? " no centro da área" : /right side of the box/i.test(text) ? " na direita da área"
+    : /left side of the box/i.test(text) ? " na esquerda da área" : "";
+  return { how,where };
+}
+
+function selection(facts:Fact[]) {
+  // Retain every major decision before filling remaining space with the
+  // latest chances. Present the newest first, keeping the score history clear.
+  const sorted=facts.sort((a,b)=>b.sort-a.sort);
+  const main=sorted.filter(x=>x.weight>=3).slice(0,10);
+  const chances=sorted.filter(x=>x.weight<3).slice(0,Math.max(2,6-main.length));
+  return [...main,...chances].sort((a,b)=>b.sort-a.sort || b.weight-a.weight);
+}
+
+export function matchBody(m:Fixture,r:Report,raw:string,now:Date,fault=m.coverage?.bodyFault):LiveBody|null {
+  try { return compose(m,r,JSON.parse(raw) as Feed,now,fault); }
+  catch { return null; }
+}
+
+function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBody|null {
+  const f=r.feed, header=data.header, c=header?.competitions?.[0];
+  const start=Date.parse(m.kickoff_at), age=(now.getTime()-start)/60000;
+  if (!f || !numeric(f.event) || !Number.isFinite(age) || age<0 || age>300 || f.kickoff!==start
+    || (m.status!=="live" && m.status!=="halftime") || r.phase!==m.status
+    || (m.status==="live" && !m.is_clock_running) || m.home_score!==r.home || m.away_score!==r.away
+    || header?.league?.slug!=="por.1" || header.season?.year!==Number(m.season.slice(0,4))
+    || header.id!==f.event || header.competitions?.length!==1 || c?.id!==f.event
+    || Date.parse(c.date??"")!==start || c.competitors?.length!==2
+    || c.commentaryAvailable!==true || !Array.isArray(data.commentary) || data.commentary.length>1500
+    || (m.coverage?.bodySource && m.coverage.bodySource!==f.event)) return null;
+  const teams=["home","away"].map(side=>c.competitors!.find(x=>x.homeAway===side));
+  const ids=[f.home,f.away], clubs=[publicClub(m.home),publicClub(m.away)];
+  if (ids[0]===ids[1] || !teams.every((t,i)=>t?.team?.id===ids[i] && t.team.displayName
+    && t.score===String(i?r.away:r.home)) ||
+    key(teams[0]!.team!.displayName!,teams[1]!.team!.displayName!)!==key(m.home,m.away)) return null;
+  const state=c.status?.type?.name, part=c.status?.period;
+  const half=m.status==="halftime", minute=half?45:clock(c.status?.displayClock)?.minute;
+  if (!minute || minute>age+3 || Math.abs(minute-r.minute)>2
+    || (half ? !["STATUS_HALFTIME","STATUS_HALF_TIME"].includes(state??"")
+      : !((part===1 && minute<=45 && (state==="STATUS_FIRST_HALF" || state==="STATUS_IN_PROGRESS"))
+        || (part===2 && minute>=45 && (state==="STATUS_SECOND_HALF" || state==="STATUS_IN_PROGRESS"))))) return null;
+  const cursor=half?14599:(part! * 10000 + minute*100);
+  if (cursor<(m.coverage?.bodyCursor??0)) return null;
+
+  const sheets=ids.map(id=>data.rosters?.find(t=>t.team?.id===id)?.roster??[]);
+  const rosters=sheets.map(roster=>roster.map(who).filter(validName));
+  const member=(i:number,name?:string)=>{
+    if (!validName(name)) return null;
+    const matches=rosters[i].filter(n=>nameKey(n)===nameKey(name));
+    return matches.length===1 ? matches[0] : null;
+  };
+  const stats=ids.map(id=>{
+    const values=data.boxscore?.teams?.find(t=>t.team?.id===id)?.statistics;
+    const get=(k:string)=>{
+      const v=values?.find(s=>s.name===k)?.displayValue;
+      return v && /^\d{1,2}$/.test(v) ? Number(v) : null;
+    };
+    const possession=Number(values?.find(s=>s.name==="possessionPct")?.displayValue);
+    return {shots:get("totalShots"),on:get("shotsOnTarget"),reds:get("redCards"),possession};
+  });
+  const facts:Fact[]=[], seen=new Set<string>(), goals=new Set<number>();
+  const intro=m.coverage?.bodyIntroUntil??0;
+  let fault:Fault|undefined, check:GoalEvidence|undefined;
+  const attempts:Chance[]=[], combined=new Map<string,string[]>();
+  const penaltyFouls=new Map<string,{sort:number;side:number;offender:string;victim?:string}>();
+  let heading:Pick<LiveBody,"title"|"subtitle">={};
+  for (const row of data.commentary) {
+    const p=row.play, kind=p?.type?.type, text=p?.text, id=p?.id;
+    if (!p || !kind || !text || text!==row.text || !id || !numeric(id) || !p.team?.displayName
+        || ![1,2].includes(p.period?.number??0) || row.time?.displayValue!==p.clock?.displayValue) continue;
+    const time=clock(p.clock?.displayValue);
+    const stamp=Date.parse(p.wallclock??"");
+    if (!time?.minute || (p.period?.number===1 ? time.minute>45 : half || part!==2 || time.minute<45)
+        || time.minute>minute+1 || time.minute+time.added>age+3
+        || (p.wallclock && (!Number.isFinite(stamp) || stamp<start-180000 || stamp>now.getTime()+60000))) continue;
+    const team=p.team.displayName;
+    const i=clubs.findIndex(club=>key(club,club)===key(team,team));
+    if (i<0 || seen.has(id)) continue;
+    const club=clubs[i], player=member(i,who(p.participants?.[0]));
+    const subject=text.split(/Assisted by| is saved| replaces /i)[0];
+    const named=player && (" "+nameKey(subject)+" ").includes(" "+nameKey(player)+" ") ? player : null;
+    const sort=p.period!.number!*10000+time.sort;
+    if (sort<=intro) continue;
+    const lower=text.toLowerCase(), {when}=time;
+    const add=(weight:number,copy:string,title?:string)=>{
+      if (facts.some(x=>x.text===copy)) return;
+      seen.add(id);
+      facts.push({id,sort,weight,text:copy,title});
+    };
+    const {how,where}=shot(text);
+    if (named && ((kind==="shot-off-target" && /^Attempt missed\./.test(text))
+        || (kind==="shot-on-target" && /^Attempt saved\./.test(text)))) {
+      attempts.push({id,side:i,sort,player:named,kind,detail:how});
+    }
+    if (kind==="foul" && player) {
+      // The offence and the player fouled are separate commentary rows.
+      // Both point to the same play, whose text describes the victim.
+      const won=/^Penalty ([^.]+)\. (.+) draws a foul in the penalty area\./i.exec(text);
+      const victim=member(1-i,who(p.participants?.[1]));
+      if (won && victim && nameKey(won[2])===nameKey(victim) && key(won[1],team)===key(clubs[1-i],club)) {
+        const offence=data.commentary.find(x=>x.play?.id===id && x.play?.wallclock===p.wallclock
+          && x.time?.displayValue===row.time?.displayValue && x.play?.team?.displayName===team
+          && x.play?.type?.type==="foul" && who(x.play.participants?.[0])===player
+          && /^Penalty conceded by .+ after a foul in the penalty area\./i.test(x.text??"")
+          && nameKey(x.text??"").startsWith("penalty conceded by "+nameKey(player)+" "));
+        if (offence) penaltyFouls.set(id,{sort,side:i,offender:player,victim});
+      }
+    }
+    if (kind==="goal" || kind==="penalty---scored") {
+      // A ball in the net or a VAR check is insufficient. Reconstruct the
+      // confirmed score from the daily feed, then match this specific goal.
+      const idx=f.goals?.findIndex(g=>g.side===(i?"away":"home") && g.minute===time.minute
+        && g.added===time.added && g.penalty===(kind==="penalty---scored")
+        && named && nameKey(g.player)===nameKey(named))??-1;
+      if (idx<0 || !f.goals || !named || goals.has(idx) || !/^Goal!/i.test(text)
+        || /disallowed|overturned|cancelled/i.test(text)) continue;
+      const home=f.goals.slice(0,idx+1).filter(g=>g.side==="home").length, away=idx+1-home;
+      goals.add(idx);
+      const latest=idx===f.goals.length-1, level=home===away;
+      const fromPenalty=kind==="penalty---scored";
+      const fouls=fromPenalty?[...penaltyFouls].filter(([,v])=>v.side===1-i && v.victim &&
+        v.sort<=sort && v.sort>=sort-600):[];
+      const incident=fouls.length===1 ? fouls[0][1] : null;
+      if (incident) combined.set(id,[fouls[0][0]]);
+      const backInFront=idx>=2 && (i?away-home:home-away)===1 &&
+        f.goals.slice(0,idx).some((_,n)=>{
+          const previous=f.goals!.slice(0,n+1);
+          return previous.filter(g=>g.side===(i?"home":"away")).length*2>previous.length;
+        });
+      const lead=(i?away-home:home-away);
+      const action=idx===0?"abriu o marcador":level?"fez o empate ("+home+"-"+away+")"
+        :lead<0?"reduziu para "+home+"-"+away:"fez o "+home+"-"+away;
+      const start=/following a corner/i.test(text)?"na sequência de um canto"
+        :/following a fast break/i.test(text)?"num contra-ataque"
+        :/from a free kick/i.test(text)?"de livre direto"
+        :/following a set piece/i.test(text)?"na sequência de uma bola parada":"";
+      const finish=kind==="penalty---scored"?"de penálti":/header|footed shot/i.test(text)?"com um "+how+where:"";
+      const detail=[finish,start].filter(Boolean).join(", ");
+      const assistant=member(i,who(p.participants?.[1]));
+      // Provisional assists change. Require the play, the individual statistic
+      // and a settling period. Re-evaluate the attribution on later editions.
+      const assist=assistant && assistant!==named && (minute-time.minute>=4 || half)
+        && sheets[i].find(x=>who(x)===assistant)?.stats?.some(s=>s.name==="goalAssists" && s.value>0)
+        && (nameKey(text)+" ").includes("assisted by "+nameKey(assistant)+" ")
+        ? " "+assistant+" fez a assistência." : "";
+      const mistake=confirmed?.id===id && member(1-i,confirmed.name);
+      if (mistake) fault={id,name:mistake};
+      else if (latest && !fault && !time.added && minute-time.minute<=5)
+        check={id,minute:time.minute,player:named,opponents:rosters[1-i]};
+      const previous=attempts.filter(x=>x.side===i && x.sort===sort);
+      const save=previous.at(-1);
+      const rebound=!fromPenalty && save && save.kind==="shot-on-target" && save.player!==named &&
+        /very close range/.test(lower) && previous.length<=4;
+      const setup=mistake?"Após um erro de "+mistake+", ":"";
+      let line=setup+named+" "+action+" para o "+club+" "+when+(detail?", "+detail:"")+"."+assist;
+      if (incident) {
+        const outcome=backInFront?"completou a reviravolta do "+club:action+" para o "+club;
+        line=named+" "+outcome+" "+when+". "+incident.offender+" fez falta sobre "+incident.victim+
+          " na área e "+named+" converteu o penálti"+(how.includes("pé")?" "+how.slice(7):"")+
+          (backInFront?", fazendo o "+home+"-"+away:"")+".";
+      }
+      if (rebound && !mistake) {
+        const first=previous.find(x=>x.kind==="shot-off-target" && x.player===named);
+        const context=first ? named+" falhou a primeira tentativa e o guarda-redes do "+clubs[1-i]
+          +" defendeu o "+save.detail+" de "+save.player+". " :
+          "O guarda-redes do "+clubs[1-i]+" ainda defendeu o "+save.detail+" de "+save.player+". ";
+        line=context+line;
+        combined.set(id,first?[first.id,save.id]:[save.id]);
+      }
+      add(5,line);
+      if (latest && !half) {
+        const verb=level?"empata para o "+club:lead===1?"põe o "+club+" em vantagem":
+          lead>1?"amplia a vantagem do "+club:"reduz a desvantagem do "+club;
+        const title=backInFront ? named+" completa a reviravolta do "+club : named+(mistake?" aproveita erro de "+mistake+" e ":" ")+verb;
+        const sub=when.charAt(0).toUpperCase()+when.slice(1)+", "+named+" fez o "+home+"-"+away+
+          (detail?", "+detail:"")+"."+assist+(rebound?" Pouco antes, "+save.player+" tinha obrigado o guarda-redes a defender.":"");
+        heading={title,subtitle:incident?incident.offender+" fez falta sobre "+incident.victim+" na área. "+
+          named+" converteu o penálti "+when+" e fez o "+home+"-"+away+".":sub};
+      }
+    } else if (kind==="shot-hit-woodwork" && /hits (?:the )?(?:(?:left|right) post|bar|crossbar)/i.test(text)) {
+      const target=/post/i.test(text)?"no poste":"na barra";
+      add(3,named ? named+" acertou "+target+" "+when+", num "+how+where+"."
+        : "O "+club+" acertou "+target+" "+when+".",(named??club)+" acerta "+target+" frente ao "+clubs[1-i]);
+    } else if (kind==="shot-on-target" && /^Attempt saved\./i.test(text) && named) {
+      const keeper=member(1-i,/\bby ([^()]{1,65}) \([^)]+\)/i.exec(text.split("Assisted by")[0])?.[1]);
+      const attempt=how==="cabeceamento"?"cabeceou":"rematou";
+      add(2,named+" "+attempt+where+" "+when+", mas "+(keeper??"o guarda-redes do "+clubs[1-i])+" defendeu.");
+    } else if (kind==="shot-off-target" && named && /very close range|just a bit too high|close, but misses/i.test(text)) {
+      add(1,named+" esteve perto de marcar para o "+club+" "+when+", mas o "+how+where+" saiu fora.");
+    } else if (/^(red-card|second-yellow-card|yellow-red-card|second-yellow|yellow---red-card)$/.test(kind)
+        && (stats[i].reds??0)>0 && /red card|second yellow/i.test(text)) {
+      add(4,named ? named+" foi expulso "+when+(/second yellow/i.test(text)?", por acumulação de amarelos":"")+"."
+        : "O "+club+" teve um jogador expulso "+when+".",named?named+" é expulso frente ao "+clubs[1-i]:undefined);
+    } else if (/^penalty-+(saved|missed|hit-woodwork|off-target)$/.test(kind)
+        && /penalty (?:saved|missed)|fails to capitalise|misses (?:a |the )?penalty/i.test(text)) {
+      add(4,(named??"O "+club)+" falhou um penálti "+when+(/saved/i.test(text)?". O guarda-redes do "+clubs[1-i]+" defendeu.":"."),(named??club)+" falha penálti frente ao "+clubs[1-i]);
+    } else if (kind==="substitution" && /because of an injury/i.test(text)) {
+      const off=member(i,who(p.participants?.[1]));
+      if (named && off && named!==off && nameKey(text).includes(nameKey(named)+" replaces "+nameKey(off)+" "))
+        add(3,off+" saiu lesionado "+when+". "+named+" entrou para o seu lugar no "+club+".");
+    } else if (kind.startsWith("var-") && /^VAR Decision:/i.test(text)) {
+      if (/\b(no goal|goal disallowed)\b/.test(lower)) add(4,"O árbitro anulou um golo após intervenção do VAR "+when+".");
+      else if (/^VAR Decision: No Penalty\b/i.test(text)) add(3,"Após a revisão do lance "+when+", o árbitro decidiu que não havia penálti.");
+      else if (/^VAR Decision: Penalty /i.test(text) && key(text.slice("VAR Decision: Penalty ".length),team)===key(club,club))
+        add(3,"O árbitro assinalou penálti a favor do "+club+" "+when+", após intervenção do VAR.");
+    }
+  }
+
+  // Do not replace an account with an incomplete revision of its goals.
+  if (r.home+r.away>0 && (!f.goals || f.goals.length!==r.home+r.away
+    || goals.size!==f.goals.filter(g=>((g.minute>45?20000:10000)+g.minute*100+g.added)>intro).length)) return null;
+  const used=new Set([...combined.values()].flat());
+  const selected=selection(facts.filter(x=>!used.has(x.id)));
+  const lines=selected.map(x=>x.text), sources=selected.flatMap(x=>[x.id,...(combined.get(x.id)??[])]);
+  if (fault && !sources.includes(fault.id)) fault=undefined;
+  const decisive=selected.find(x=>x.title);
+  if (!half && !r.home && !r.away && decisive) heading={title:decisive.title,subtitle:decisive.text};
+  // Compare attempts, not just possession. Never emit a new version for a clock tick.
+  for (const i of [0,1]) {
+    const {shots,on,possession}=stats[i], other=stats[1-i];
+    if (shots===null || on===null || other.shots===null || other.on===null
+      || shots<on || other.shots<other.on || on<(i?r.away:r.home) || other.on<(i?r.home:r.away)
+      || shots>55 || other.shots>55 || minute<10 || (shots-other.shots<4 && other.shots>0)
+      || on-other.on<2 || (intro && !lines.length && minute<20)) continue;
+    const response=other.shots===0?"não rematou":other.on===0?"não acertou na baliza"
+      : "fez "+other.shots+(other.shots===1?" remate":" remates")+", "+other.on+" à baliza";
+    const more=other.possession>=55 && other.possession<=95 && Math.abs(possession+other.possession-100)<1;
+    const attempts=shots===on ? "os "+shots+" remates do "+clubs[i]+" foram todos à baliza" :
+      "o "+clubs[i]+" acertou na baliza em "+on+" dos "+shots+" remates";
+    const balance=attempts.charAt(0).toUpperCase()+attempts.slice(1)+". O "+clubs[1-i]+(more?" teve mais bola, mas ":" ")+response+".";
+    lines.push(balance);
+    sources.push("shots");
+  }
+  // Once a previously one-sided game evens out there may be no qualifying
+  // shot left. Keep the report accurate rather than leaving "no shots" up.
+  if (!lines.length && m.coverage?.hadShotBalance && !r.home && !r.away && stats.every(s=>s.shots!==null
+    && s.on!==null && s.on<=s.shots && s.shots<=55) && stats.some(s=>(s.shots??0)>0)) {
+    const compare=(i:number)=>clubs[i]+" fez "+stats[i].shots+(stats[i].shots===1?" remate":" remates")+
+      ", "+(stats[i].on===0?"nenhum":stats[i].on)+" à baliza";
+    lines.push("O "+compare(0)+". O "+compare(1)+".");
+    sources.push("shots");
+  }
+  if (half && lines.length) lines.unshift(r.home===r.away
+    ? (r.home===0?"O intervalo chegou sem golos.":clubs[0]+" e "+clubs[1]+" chegaram ao intervalo empatados "+r.home+"-"+r.away+".")
+    : "O "+clubs[r.home>r.away?0:1]+" chegou ao intervalo a vencer por "+Math.max(r.home,r.away)+"-"+Math.min(r.home,r.away)+".");
+  if (half && selected.length) heading={title:lines[0].slice(0,-1).replace(/^O /,""),subtitle:selected[0].text};
+  if ((heading.title?.length??0)>145 || (heading.subtitle?.length??0)>320) heading={};
+  return lines.length ? {text:lines.join("\n\n"),cursor,sources:[...new Set(sources)].slice(0,16),...heading,
+    ...(fault?{fault}:{}),...(check?{check}:{})} : null;
+}

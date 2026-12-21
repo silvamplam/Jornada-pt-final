@@ -1,6 +1,6 @@
 "use client";
 
-import { liveCopy, type LiveCopy } from "@/lib/liga-match-copy";
+import { liveCopy, publishedCopyFor, type LiveCopy } from "@/lib/liga-match-copy";
 import { openingMatchForLabel } from "@/lib/public-opening-score";
 import { useMatchStripSnapshot } from "./PublicMatchStripProvider";
 import PublicOpeningTitle from "./PublicOpeningTitle";
@@ -11,7 +11,9 @@ function useLiveCopy(label: string) {
   const fixture = openingMatchForLabel(label, snapshot.currentMatches);
   if (!fixture) return null;
   const current = snapshot.currentMatches.find(m => m.id === fixture.id);
-  return current?.beforeEvent ? liveCopy(label, current.beforeEvent, current) : null;
+  if (!current) return null;
+  return publishedCopyFor(label,current,current.headline)
+    ?? (current.beforeEvent ? liveCopy(label, current.beforeEvent, current) : null);
 }
 
 export default function PublicLiveCopy({ label, field, fallback }: {

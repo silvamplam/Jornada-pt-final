@@ -167,3 +167,23 @@ test("o mesmo artigo passa da chegada ao aquecimento e ao jogo, com quatro prév
   assert.deepEqual(downloads,[second,third,url]);
   assert.equal(new Set(previews).size,12);
 });
+
+test("o segundo jornal substitui o arquivo sem escolha prévia e só renova ação com um golo novo",async()=>{
+  const {recordPhoto}=await import("./liga-match-photos");
+  const m:Fixture={...game,home:"Braga",away:"FC Porto",home_score:1,photoGoals:[
+    {side:"home",player:"Luís Reis",minute:8,added:0,penalty:false}]};
+  const source="https://cdn.record.pt/images/2026-12/img_476x268uu2026-12-20-20-45-00-1234567.jpg";
+  const href="/jogos-em-direto/231/braga-vs-porto";
+  const lead='<article class="liveMatch"><figure class="image"><a href="'+href+'"><img src="'+source+
+    '" alt="Luís Reis festeja o golo"></a></figure><div><div><span class="matchStatusR">22′</span> 1-0</div></div>'+
+    '<h2><a href="'+href+'">Braga em vantagem</a></h2>15.ª jornada da Liga Betclic</article>';
+  const now=new Date("2026-12-20T20:53Z");
+  const row={...archive,label:"DIRETO | Braga-Porto"};
+  assert.equal(recordPhoto(m,row,lead,now)?.source.url,source.replace("476x268","1280x720"));
+  for (const bad of [lead.replace("1-0","0-0"),lead.replace("15.ª","13.ª"),lead.replaceAll("braga-vs","benfica-vs"),
+    lead.replace("Luís Reis","André"),lead.replace("festeja","arquivo"),lead.replace("20-45-00","19-45-00")])
+    assert.equal(recordPhoto(m,row,bad,now),null);
+  const old={...row,stage:"play" as const,page,after:"2026-12-20T20:46Z"};
+  assert.equal(recordPhoto(m,old,lead,now),null);
+  assert.ok(recordPhoto(m,old,lead.replace("20-45-00","20-50-00"),now));
+});

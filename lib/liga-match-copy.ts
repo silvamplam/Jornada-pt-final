@@ -6,6 +6,15 @@ export type CopyState = {
   away_score?: number | null;
 };
 export type LiveCopy = { label: string; title: string; subtitle: string };
+export type PublishedCopy = LiveCopy & CopyState & { live_revision:number };
+export function publishedCopyFor(label:string, match:CopyState & {live_revision?:number|null}, copy?:PublishedCopy) {
+  if (!copy || !copy.title || !copy.subtitle || copy.status!==match.status
+    || (copy.status!=="live" && copy.status!=="halftime")
+    || copy.home_score!==match.home_score || copy.away_score!==match.away_score
+    || !Number.isSafeInteger(copy.live_revision) || copy.live_revision>(match.live_revision??-1)) return null;
+  const before=livePair(label), after=livePair(copy.label);
+  return before && after && before.home===after.home && before.away===after.away ? copy : null;
+}
 export type DeskReference = { id: string; label: string; version: string };
 
 export function livePair(label?: string | null) {
@@ -41,7 +50,7 @@ export function liveCopy(label: string, before: CopyState, after: CopyState): Li
   const level = h === 0 ? "sem golos" : "empatados " + h + "-" + a;
   const changed = valid(x) && valid(y) && h >= x && a >= y && h + a === x + y + 1;
   const previous = changed
-    ? "O " + (h > x! ? home : away) + " fez o " + h + "-" + a + " no encontro entre o " + home + " e o " + away + "." : null;
+    ? "O " + (h > x! ? home : away) + " fez o " + h + "-" + a + "." : null;
 
   if (status === "finished") {
     return { label: result, title: draw ? home + " e " + away + " empatam " + (h ? goals : "sem golos")

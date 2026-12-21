@@ -3,6 +3,14 @@ import { livePair, publicClub, type DeskReference } from "./liga-match-copy";
 
 export type Preview = DeskReference & { slot: number; press: string | null };
 export type Coverage = {
+  approvedPhoto?: {url:string;page:string;caption:string;sha256:string};
+  bodyHash?: string;
+  hadShotBalance?: boolean;
+  bodySource?: string;
+  bodyCursor?: number;
+  bodyIntroUntil?: number;
+  bodyFault?: { id:string; name:string };
+  bodyBlocked?: boolean;
   source?: number | null;
   article?: string | null;
   ready?: boolean;

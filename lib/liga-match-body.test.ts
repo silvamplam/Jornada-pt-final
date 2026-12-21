@@ -1,0 +1,127 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { corroboratedGoal, type Fixture, type Report } from "./liga-match-automation";
+import { matchBody } from "./liga-match-body";
+import { confirmedFault } from "./liga-match-evidence";
+import { publishedCopyFor } from "./liga-match-copy";
+import { runLigaAutomation } from "./liga-match-runner";
+
+const story={id:"art",label:"DIRETO | Braga-Porto",version:"antes"};
+const fixture:Fixture={home:"Braga",away:"FC Porto",kickoff_at:"2026-12-22T18:45Z",round_no:15,
+  id:"m",matchday_id:"round",season:"2026/27",status:"live",home_score:0,away_score:0,live_revision:3,
+  minute:27,live_base_minute:27,is_clock_running:true,live_started_at:"2026-12-22T19:12Z",
+  coverage:{article:"art",ready:true},stories:[story],archive:[{...story,image:"image",caption:"Arquivo"}]};
+const now=new Date(fixture.live_started_at!);
+const feed={event:"100022",home:"10",away:"20",kickoff:Date.parse(fixture.kickoff_at)};
+const report:Report={date:"2026-12-22",phase:"live",minute:27,added:false,feed,home:0,away:0};
+const player=(displayName:string)=>({athlete:{displayName}});
+const clubs=[{id:"10",displayName:"Braga"},{id:"20",displayName:"FC Porto"}];
+const scorers=[{player:"Luís Reis",minute:25,added:0,side:"home" as const,penalty:false}];
+const goal:Report={...report,home:1,feed:{...feed,goals:scorers}};
+function row(id:string,kind:string,text:string,minute=25,team=0,people=["Luís Reis"]) {
+  const time={displayValue:minute+"'"};
+  return {text,time,play:{id,type:{type:kind},text,team:clubs[team],period:{number:1},clock:time,
+    participants:people.map(player)}};
+}
+const post=row("133","shot-hit-woodwork","Luís Reis (Braga) hits the bar with a header from the centre of the box.");
+const goalPlay=row("134","goal","Goal! Braga 1, FC Porto 0. Luís Reis (Braga) right footed shot from outside the box.");
+function json(r:Report,commentary:ReturnType<typeof row>[],shots?:number[][]) {
+  return JSON.stringify({header:{id:feed.event,season:{year:2026},league:{slug:"por.1"},
+    competitions:[{id:feed.event,date:fixture.kickoff_at,commentaryAvailable:true,
+      status:{type:{name:r.phase==="halftime"?"STATUS_HALFTIME":"STATUS_FIRST_HALF"},displayClock:r.minute+"'",period:1},
+      competitors:clubs.map((team,i)=>({team,score:String(i?r.away:r.home),homeAway:i?"away":"home"}))}]},
+    rosters:clubs.map((team,i)=>({team,roster:(i?["Diogo Franco","Marco Silva"]:["Luís Reis","Artur Nunes"]).map(player)})),
+    boxscore:{teams:clubs.map((team,i)=>({team,statistics:["totalShots","shotsOnTarget","possessionPct","redCards"]
+      .map((name,k)=>({name,displayValue:String(shots?.[i][k])}))}))},commentary});
+}
+test("um 0-0 muda com uma bola na barra, uma defesa ou um desequilíbrio real, sem inventar domínio",()=>{
+  const save=row("130","shot-on-target","Attempt saved. Luís Reis (Braga) left footed shot from outside the box is saved by Diogo Franco (FC Porto).",14);
+  const a=matchBody(fixture,report,json(report,[save,post,post]),now)!;
+  assert.match(a.title!,/barra/);
+  assert.match(a.text,/Diogo Franco defendeu/);
+  assert.deepEqual(a.sources,["133","130"]);
+  assert.equal(matchBody(fixture,report,json(report,[],[[1,0,72],[1,1,28]]),now),null);
+  const stats=json(report,[],[[2,2,38],[0,0,62]]);
+  assert.match(matchBody(fixture,report,stats,now)!.text,/Porto teve mais bola, mas não rematou/);
+  assert.equal(matchBody({...fixture,coverage:{bodyCursor:13000}},report,stats,now),null);
+  assert.equal(matchBody({...fixture,coverage:{bodyIntroUntil:12500}},report,json(report,[post]),now),null);
+});
+test("autor e remate exigem a mesma partida, resultado, plantel e confirmação da sequência",()=>{
+  const m={...fixture,home_score:1};
+  const source=json(goal,[goalPlay]);
+  const b=matchBody(m,goal,source,now)!;
+  assert.match(b.text,/Luís Reis abriu.*25 minutos.*pé direito de fora da área/);
+  assert.doesNotMatch(b.text,/erro|falha|assistência/);
+  for(const raw of [source.replace("por.1","por.2"),source.replace("18:45","18:46"),
+    source.replace("Luís Reis","Outro"),source.replace("100022","100023"),"{",json(goal,[post])])
+    assert.equal(matchBody(m,goal,raw,now),null);
+  assert.equal(matchBody(fixture,goal,source,now),null);
+  assert.equal(matchBody(m,report,source,now),null);
+  const sheet='<title>Braga 1-0 FC Porto</title><div><div class="game-report__time">25\\x27</div><div class="game-report__content"><div class="game-report__subtitle">Golo! Braga 1, FC Porto 0. Luís Reis marcou.</div></div></div>'.replace("\\x27","'");
+  assert.ok(corroboratedGoal(sheet,m,goal));
+  assert.ok(!corroboratedGoal(sheet.replace("Luís Reis","Outro"),m,goal));
+  assert.ok(!corroboratedGoal(sheet.replace("1-0","0-0"),m,goal));
+});
+test("o penálti identifica infrator e vítima apenas com os dois registos da falta",()=>{
+  const r={...goal,feed:{...feed,goals:[{...scorers[0],penalty:true}]}};
+  const m={...fixture,home_score:1};
+  const offence=row("123","foul","Penalty Braga. Artur Nunes draws a foul in the penalty area.",23,1,["Diogo Franco","Artur Nunes"]);
+  const detail={...offence,text:"Penalty conceded by Diogo Franco (FC Porto) after a foul in the penalty area."};
+  const kick=row("124","penalty---scored","Goal! Braga 1, FC Porto 0. Luís Reis (Braga) converts the penalty with a right footed shot.");
+  const b=matchBody(m,r,json(r,[detail,offence,kick]),now)!;
+  assert.match(b.subtitle!,/Diogo Franco fez falta sobre Artur Nunes/);
+  assert.match(b.text,/penálti de pé direito/);
+  assert.doesNotMatch(matchBody(m,r,json(r,[offence,kick]),now)!.text,/Franco/);
+});
+test("duas fontes do mesmo encontro têm de atribuir o erro ao mesmo adversário",()=>{
+  const g=matchBody({...fixture,home_score:1},goal,json(goal,[goalPlay]),now)!.check!;
+  const page="https://www.abola.pt/futebol/jogo/braga-porto-123456/liveblog";
+  const meta={"@graph":[{"@type":"SportsEvent","@id":"game",mainEntityOfPage:{"@id":page},name:"Liga Portugal Betclic Jornada 15",
+    startDate:fixture.kickoff_at,description:"Braga vs. FC Porto"},{"@type":"LiveBlogPosting",mainEntityOfPage:{"@id":page},about:{"@id":"game"},dateModified:now}]};
+  const blog='<link rel="canonical" href="'+page+'"><script type="application/ld+json">'+JSON.stringify(meta)+
+    '</script><div wire:key="post-42">25\\x27 Golo Luís Reis aproveita erro de Franco.</div>'.replace("\\x27","'");
+  const other='<article><h2><a href="/jogos-em-direto/231/braga-vs-porto">Luís Reis marca após falha de Franco</a></h2> 15.ª jornada da Liga Betclic</article>';
+  assert.equal(confirmedFault(fixture,g,page,blog,other,now)?.name,"Diogo Franco");
+  for (const bad of [other.replace("Franco","Silva"),other.replace("15.","12."),other.replace("após","sem"),""])
+    assert.equal(confirmedFault(fixture,g,page,blog,bad,now),null);
+});
+test("a chamada publicada só prevalece no mesmo jogo, fase, revisão compatível e resultado",()=>{
+  const headline={...story,title:"O remate à barra",subtitle:"Remate aos 25 minutos",status:"live",live_revision:3,home_score:0,away_score:0};
+  assert.equal(publishedCopyFor(story.label,fixture,headline),headline);
+  assert.equal(publishedCopyFor(story.label,{...fixture,home_score:1},headline),null);
+  assert.equal(publishedCopyFor(story.label,{...fixture,status:"halftime"},headline),null);
+  assert.equal(publishedCopyFor("DIRETO | Porto-Braga",fixture,headline),null);
+});
+test("mesmo sem mexer no relógio o ciclo escreve uma só vez e entrega a versão à fotografia",async()=>{
+  for (const mode of ["normal","repetido","manual","golo"]) {
+    const scored=mode==="golo", r=scored?goal:report;
+    const source=json(r,[scored?goalPlay:post]);
+    const hash=createHash("sha256").update(matchBody(fixture,report,json(report,[post]),now)!.text+"\n\n").digest("hex");
+    const m={...fixture,coverage:{...fixture.coverage,bodyHash:mode==="repetido"?hash:undefined,bodyBlocked:mode==="manual"}};
+    const pages=['<a href="/vsports/competicao/i-liga/31/">Liga</a>',
+      '<select><option value="/liga/competicao/i-liga/31/jornadas">2026/27</option></select>',
+      '<a href="/liga/competicao/i-liga/31/jornadas/4118">15</a>',
+      '<div class="gameDay"><a href="/liga/jogo/i-liga/braga-porto/20480"><div class="gameMatch"><div class="homeTeam"><p>Braga</p></div><div class="awayTeam"><p>FC Porto</p></div><div class="gameTime"><h4>'+r.home+'-0</h4></div><div class="gameInfo">LIVE</div></div></a></div>'];
+    const sheet=JSON.parse(source).header;
+    if (scored) sheet.competitions[0].details=[{scoringPlay:true,scoreValue:1,team:clubs[0],clock:goalPlay.time,athletesInvolved:[{displayName:"Luís Reis"}]}];
+    const day=JSON.stringify({leagues:[sheet.league],events:[{...sheet,date:fixture.kickoff_at,status:sheet.competitions[0].status}]});
+    const writes:string[]=[], versions:string[]=[];
+    const result=await runLigaAutomation(async<T>(path:string,init:RequestInit)=>{
+      if(path.includes("fixtures"))return [m] as T[];
+      writes.push(path);
+      if (path.includes("score_copy")) return [{live_revision:4,edited:"score"}] as T[];
+      const data=JSON.parse(String(init.body));
+      assert.equal(data.p_version,scored?4:3);
+      assert.equal(data.p_edited,scored?"score":"antes");
+      return [{edited:"depois",heading:true}] as T[];
+    },async url=>url.includes("scoreboard")?day:url.includes("summary?")?source:pages.shift()??"",now,async rows=>{
+      versions.push(rows[0].archive![0].version);
+      return {looking:1,changed:0,review:0,failed:0};
+    });
+    const expected=mode==="normal" || scored;
+    assert.equal(result.bodies.changed,expected?1:0,mode);
+    assert.deepEqual(versions,[expected?"depois":"antes"]);
+    assert.equal(writes.length,scored?2:expected?1:0);
+  }
+});

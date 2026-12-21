@@ -6,6 +6,7 @@ import { classifyVideoSummaryTitle, cleanRoundupTitleFromYouTube } from "./match
 import { parseVsportsMatchdayDiscoveries } from "./vsports-video-summary-discovery";
 
 export type Fixture = {
+  photoGoals?: Goal[];
   coverage?: import("./liga-match-lineups").Coverage | null;
   stories?: import("./liga-match-copy").DeskReference[] | null;
   archive?: import("./liga-match-photos").Archive[] | null;
@@ -31,7 +32,8 @@ export const key = (home: string, away: string) => team(home) + "|" + team(away)
 const lisbonDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Lisbon" });
 
 type Score = { home: number; away: number };
-export type Report = Score & { phase: "live" | "halftime" | "finished"; minute: number; added: boolean; date: string; goals?: Goal[] };
+export type LigaFeed = { event: string; home: string; away: string; kickoff: number; goals?: Goal[] };
+export type Report = Score & { feed?: LigaFeed; phase: "live" | "halftime" | "finished"; minute: number; added: boolean; date: string; goals?: Goal[] };
 type Board = Score & { live: boolean; url: string };
 function score(text: string): Score | null {
   const pair = /^(\d{1,2})\s*[-–]\s*(\d{1,2})$/.exec(text.trim());
@@ -94,6 +96,22 @@ export function vsportsBoard(html: string) {
     unique<Board>(boards, key(home, away), { ...result, live, url: url.href });
   });
   return boards;
+}
+
+// The round list can lag the individual VSPORTS report. The URL must come
+// from this round's unique live card. Require its heading AND latest goal to
+// agree with the other provider, including the scorer and the goal minute.
+export function corroboratedGoal(html:string,match:Fixture,r:Report) {
+  const g=r.feed?.goals?.at(-1);
+  if (!g || r.feed?.kickoff!==Date.parse(match.kickoff_at) || r.phase!=="live" || g.added) return false;
+  const $=load(html);
+  const title=/^(.+?)\s+(\d{1,2})-(\d{1,2})\s+(.+)$/.exec($("title").first().text().trim());
+  if (!title || key(title[1],title[4])!==key(match.home,match.away) || +title[2]!==r.home || +title[3]!==r.away) return false;
+  const goal=$(".game-report__subtitle").filter((_,el)=>/^Golo!/.test($(el).text().trim())).first();
+  const line=/^Golo!+\s+(.+?) (\d+), (.+?) (\d+)\. (.+)/.exec(goal.text().trim());
+  return !!line && key(line[1],line[3])===key(match.home,match.away) && +line[2]===r.home && +line[4]===r.away
+    && (normalizeAgendaTvText(line[5])+" ").startsWith(normalizeAgendaTvText(g.player)+" ")
+    && goal.closest(".game-report__content").siblings(".game-report__time").text().trim()===g.minute+"'";
 }
 
 export function clockChange(match: Fixture, reports: ReturnType<typeof liveReports>,
@@ -161,7 +179,7 @@ export function fullSummary(match: Fixture, items: ReturnType<typeof parseVsport
 
 type Side = { homeAway: string; score: string; team?: { id?: string; displayName: string } };
 type Event = {
-  date: string; season?: { year: number }; competitions?: { competitors?: Side[]; details?: ScoringPlay[] }[];
+  id?: string; date: string; season?: { year: number }; competitions?: { id?:string; competitors?: Side[]; details?: ScoringPlay[] }[];
   status?: { period?: number; type?: { name: string; completed?: boolean }; displayClock?: string };
 };
 
@@ -180,12 +198,18 @@ export function dailyReports(raw: string, season: string) {
     if (!h?.team?.displayName || !a?.team?.displayName || !/^\d{1,2}$/.test(h.score) || !/^\d{1,2}$/.test(a.score)) continue;
     const pair = key(h.team.displayName, a.team.displayName);
     const base = { date: lisbonDate.format(new Date(game.date)), home: Number(h.score), away: Number(a.score) };
+    const fixture = game.competitions?.[0];
+    const feed = game.id && /^\d{4,14}$/.test(game.id) && fixture?.id===game.id
+      && h.team.id && a.team.id && h.team.id!==a.team.id
+      ? {event:game.id,home:h.team.id,away:a.team.id,kickoff:Date.parse(game.date),
+        goals:confirmedGoals(fixture.details,h.team.id,a.team.id,base.home,base.away)}
+      : undefined;
     const state = game.status?.type;
     if (state?.name === "STATUS_FULL_TIME" && state.completed) {
       const goals = confirmedGoals(game.competitions?.[0]?.details, h.team.id, a.team.id, base.home, base.away);
       unique<Report>(reports, pair, { ...base, phase: "finished", minute: 90, added: false, ...(goals ? { goals } : {}) });
     } else if (state?.name === "STATUS_HALFTIME" || state?.name === "STATUS_HALF_TIME") {
-      unique<Report>(reports, pair, { ...base, phase: "halftime", minute: 45, added: false });
+      unique<Report>(reports, pair, { ...base, ...(feed ? {feed} : {}), phase: "halftime", minute: 45, added: false });
     } else if (state?.name === "STATUS_FIRST_HALF" || state?.name === "STATUS_SECOND_HALF"
         || (state?.name === "STATUS_IN_PROGRESS" && (game.status?.period === 1 || game.status?.period === 2))) {
       const first = state.name === "STATUS_FIRST_HALF" || (state.name === "STATUS_IN_PROGRESS" && game.status?.period === 1);
@@ -193,7 +217,7 @@ export function dailyReports(raw: string, season: string) {
       if (!clock) continue;
       const minute = Number(clock[1]);
       if ((first && minute > 45) || (!first && (minute < 45 || minute > 90))) continue;
-      unique<Report>(reports, pair, { ...base, phase: "live", minute: Math.max(first ? 1 : 46, minute),
+      unique<Report>(reports, pair, { ...base, ...(feed ? {feed} : {}), phase: "live", minute: Math.max(first ? 1 : 46, minute),
         added: Boolean(clock[2]) });
     }
   }

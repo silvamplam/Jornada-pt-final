@@ -159,14 +159,15 @@ test("a atualização de páginas abertas reúne os acessos sem antecipar o rel�
   let calls=0;
   t.mock.method(globalThis,"fetch",async (url:string)=>{
     calls++;
-    assert.match(url,/rpc\/liga_reader_links_v2/);
-    return Response.json([{match_id:id,chronicle:"cronica-jogo",report_at:"2026-12-21T22:43Z"},
+    assert.match(url,/rpc\/liga_reader_links_v3/);
+    return Response.json([{match_id:id,chronicle:"cronica-jogo",heading_at:"2026-12-21T22:43Z",body_at:"2026-12-21T22:45Z"},
       {match_id:"not-requested",chronicle:"outra"}]);
   });
   const result=await GET(new Request("https://test.invalid/api/public/matches/summaries?ids="+id));
   const links=await result.json();
   assert.equal(calls,1);
   assert.deepEqual(links.chronicles,{[id]:"/noticias/cronica-jogo"});
+  assert.equal(links.bodyChanges[id],"2026-12-21T22:45Z");
   assert.equal(links.changes[id],"2026-12-21T22:43Z");
 });
 
@@ -230,7 +231,8 @@ test("o leitor recebe só as fases pendentes, sem alterar a consulta do relógio
   assert.equal(pendingPublicationIds([m],at(-34).getTime(),phases,visible),"");
   assert.equal(pendingPublicationIds([{...m,status:"live"}],at(1).getTime(),phases,visible),id);
   phases.set(id,"play");
-  assert.equal(pendingPublicationIds([{...m,status:"live"}],at(5).getTime(),phases,visible),"");
+  assert.equal(pendingPublicationIds([{...m,status:"live"}],at(5).getTime(),phases,visible),id);
+  assert.equal(pendingPublicationIds([{...game,status:"live"}],at(5).getTime(),phases,undefined,id),id);
   const previous=process.env;
   process.env={...previous,NEXT_PUBLIC_SUPABASE_URL:"https://jornada.invalid",SUPABASE_SERVICE_ROLE_KEY:"test"};
   t.after(()=>{process.env=previous;});
