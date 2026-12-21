@@ -225,6 +225,18 @@ test("um lugar vazio não promove outra notícia e o modelo 1+2+3 continua autó
   assert.doesNotMatch(rule(tiered("style").text(), ".public-six-news-tiered-subtitle"), /line-clamp|overflow:\s*hidden/);
 });
 
+test("Dois destaques conserva o topo só na fotografia principal, seja qual for o tema", () => {
+  for (const [key, title] of [["atualidade", "Atualidade"], ["clube", "Sporting"], ["historical:zone", "1ª Liga"], ["historical-preview:zone", ""]]) {
+    const $ = load(renderToStaticMarkup(<PublicFlexibleZoneContent
+      zone={zone(key, "five_news_balanced", 5, title)} matchdayNumber={15} />));
+    const images = $("[data-two-leads] article img");
+    assert.deepEqual(images.map((_, img) => $(img).attr("style")).get(), [
+      "object-position:center top",
+      ...Array(4).fill("object-position:center 38%"),
+    ]);
+  }
+});
+
 test("cinco equilibradas na viva usam sempre dois destaques e três complementares", () => {
   for (const [number, heading, showTitle] of [[1, "Atualidade", true], [15, "", true], [34, "Braga", false]] as const) {
     const original = zone("zona-" + number, "five_news_balanced", 5, heading);

@@ -700,15 +700,18 @@ function InterpretiveMedia({
   slotKey,
   showEmptySlots,
   liveCardSize,
+  alignTop = false,
 }: {
   slot: HierarchicalCompositionSlot | null;
   slotKey: HierarchicalCompositionSlotKey;
   showEmptySlots: boolean;
   liveCardSize?: "half" | "card";
+  alignTop?: boolean;
 }) {
   if (!slot && !showEmptySlots) return null;
 
   const inlineMedia = slotKey === "dominant_main" ? hierarchicalCompositionMediaSnapshot(slot) : null;
+  const framing = hierarchicalEditorialImageFramingProps(slotKey);
   const media = (
     <div className="composition-interpretive-media">
       {inlineMedia ? (
@@ -721,7 +724,8 @@ function InterpretiveMedia({
         <PublicEditorialImage
           imageSize={liveCardSize ?? (slotKey === "dominant_main" ? "headline" : "card")}
           loading={liveCardSize ? "lazy" : undefined}
-          {...hierarchicalEditorialImageFramingProps(slotKey)}
+          {...framing}
+          style={alignTop ? { objectPosition: "center top" } : framing.style}
           alt=""
           src={slot.image_url_snapshot}
         />
@@ -917,7 +921,7 @@ export function InterpretiveOtherGamesSection({
     return (
       <>
         <InterpretiveMedia showEmptySlots={showEmptySlots} slot={slot} slotKey={slotKey}
-          liveCardSize={slotKey === primary ? "half" : "card"} />
+          liveCardSize={slotKey === primary ? "half" : "card"} alignTop={slotKey === primary} />
         <InterpretiveNewsCopy showEmptySlots={showEmptySlots} slot={slot} slotKey={slotKey}
           titleColor={slotKey === primary ? zoneHeading.leadTitleColor : null}
           showSubtitle={featured} liveHeading={{ club: null }} />
