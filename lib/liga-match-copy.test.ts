@@ -104,7 +104,7 @@ test("o golo confirmado exige uma só escrita com a versão do jogo e a versão 
     assert.equal(data.p_title,liveCopy(label,base,goal)!.title);
     return [{live_revision:4,edited:"2026-12-20T21:49:00Z"}] as T[];
   },async url=>url.includes("espn.com")?day:pages.shift()!,new Date("2026-12-20T21:49:00Z"));
-  assert.deepEqual(paths,["rpc/liga_desk_fixtures_v2","rpc/liga_score_copy_v1"]);
+  assert.deepEqual(paths,["rpc/liga_desk_fixtures_v3","rpc/liga_score_copy_v1"]);
   assert.equal(result.clocks,1);
   assert.equal(result.headlines,1);
   assert.equal(result.failedCount,0);

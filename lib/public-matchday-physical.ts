@@ -29,6 +29,7 @@ type AssignmentRow = Readonly<{
 }>;
 
 export type PublicMatchdayPhysicalArticleRow = Readonly<{
+  liga_opening_time?: string | null;
   id: string;
   slug: string | null;
   status: string | null;
@@ -299,6 +300,23 @@ function resolvePublicItems(
   return itemByPlacementId;
 }
 
+// A confirmed big game can take the lead without rewriting the editor's saved
+// layout. Keep another live game central and never move the right-hand article.
+export function withMatchLead(slots: PublicMatchdayPhysicalSpecialSlot[], rows: readonly Pick<PublicMatchdayPhysicalArticleRow,"id"|"liga_opening_time">[]) {
+  const timed = new Map(rows.filter(r => r.liga_opening_time).map(r => [r.id,Date.parse(r.liga_opening_time!)]));
+  if (!timed.size) return slots;
+  const central = slots.slice(0,4).map(s => s.item);
+  const active = central.filter((i): i is PublicMatchdayPhysicalItem => !!i && Number.isFinite(timed.get(i.sourceId)))
+    .sort((a,b) => timed.get(a.sourceId)! - timed.get(b.sourceId)!);
+  if (!active.length) return slots;
+  const order = [...active,...central.filter(i=>!i || !active.includes(i))];
+  return slots.map((s,i) => {
+    if (i>=4 || s.item===order[i]) return s;
+    const item = order[i];
+    return {...s,item:item ? {...item,sortOrder:s.position} : null};
+  });
+}
+
 export function buildPublicMatchdayPhysicalSnapshot(
   workspace: LiveLayoutWorkspaceStateV22,
   articleRows: readonly PublicMatchdayPhysicalArticleRow[],
@@ -368,7 +386,7 @@ export function buildPublicMatchdayPhysicalSnapshot(
     authority: "physical",
     stateToken: workspace.stateToken,
     opening: {
-      slots: materializeSpecialSlots(
+      slots: withMatchLead(materializeSpecialSlots(
         5,
         (position) => position === 1
           ? "headline"
@@ -377,7 +395,7 @@ export function buildPublicMatchdayPhysicalSnapshot(
             : "highlight",
         openingPlacements,
         itemByPlacementId,
-      ),
+      ), articleRows),
     },
     faixa: {
       publicTitle: settings.faixaPublicTitle,
@@ -495,7 +513,7 @@ export async function readPublicMatchdayPhysicalSnapshot(
 
     const articles = placedSourceIds.length > 0
       ? await fetchTable<PublicMatchdayPhysicalArticleRow>(
-          `editorial_articles?select=id,slug,status,label,title,subtitle,image_url,author,published_at&id=in.(${articleIdsFilter(
+          `editorial_articles?select=id,slug,status,label,title,subtitle,image_url,author,published_at,liga_opening_time&id=in.(${articleIdsFilter(
             placedSourceIds,
           )})`,
         )

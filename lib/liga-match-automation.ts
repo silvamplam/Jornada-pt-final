@@ -1,10 +1,12 @@
 import { load } from "cheerio";
+import { confirmedGoals, type ScoringPlay, type Goal } from "./liga-match-report";
 import { getPublicLiveMinute } from "./live-match-clock";
 import { canonicalAgendaTeamKey, normalizeAgendaTvText } from "./matchday-agenda-tv-sync";
 import { classifyVideoSummaryTitle, cleanRoundupTitleFromYouTube } from "./match-video-summary-matcher";
 import { parseVsportsMatchdayDiscoveries } from "./vsports-video-summary-discovery";
 
 export type Fixture = {
+  coverage?: import("./liga-match-lineups").Coverage | null;
   stories?: import("./liga-match-copy").DeskReference[] | null;
   archive?: import("./liga-match-photos").Archive[] | null;
   id: string; matchday_id: string; season: string; round_no: number;
@@ -29,7 +31,7 @@ export const key = (home: string, away: string) => team(home) + "|" + team(away)
 const lisbonDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Lisbon" });
 
 type Score = { home: number; away: number };
-export type Report = Score & { phase: "live" | "halftime" | "finished"; minute: number; added: boolean; date: string };
+export type Report = Score & { phase: "live" | "halftime" | "finished"; minute: number; added: boolean; date: string; goals?: Goal[] };
 type Board = Score & { live: boolean; url: string };
 function score(text: string): Score | null {
   const pair = /^(\d{1,2})\s*[-–]\s*(\d{1,2})$/.exec(text.trim());
@@ -157,9 +159,9 @@ export function fullSummary(match: Fixture, items: ReturnType<typeof parseVsport
     p_title: item.title, p_caption: cleanRoundupTitleFromYouTube(item.title), p_published: item.publishedAt };
 }
 
-type Side = { homeAway: string; score: string; team?: { displayName: string } };
+type Side = { homeAway: string; score: string; team?: { id?: string; displayName: string } };
 type Event = {
-  date: string; season?: { year: number }; competitions?: { competitors?: Side[] }[];
+  date: string; season?: { year: number }; competitions?: { competitors?: Side[]; details?: ScoringPlay[] }[];
   status?: { period?: number; type?: { name: string; completed?: boolean }; displayClock?: string };
 };
 
@@ -180,7 +182,8 @@ export function dailyReports(raw: string, season: string) {
     const base = { date: lisbonDate.format(new Date(game.date)), home: Number(h.score), away: Number(a.score) };
     const state = game.status?.type;
     if (state?.name === "STATUS_FULL_TIME" && state.completed) {
-      unique<Report>(reports, pair, { ...base, phase: "finished", minute: 90, added: false });
+      const goals = confirmedGoals(game.competitions?.[0]?.details, h.team.id, a.team.id, base.home, base.away);
+      unique<Report>(reports, pair, { ...base, phase: "finished", minute: 90, added: false, ...(goals ? { goals } : {}) });
     } else if (state?.name === "STATUS_HALFTIME" || state?.name === "STATUS_HALF_TIME") {
       unique<Report>(reports, pair, { ...base, phase: "halftime", minute: 45, added: false });
     } else if (state?.name === "STATUS_FIRST_HALF" || state?.name === "STATUS_SECOND_HALF"

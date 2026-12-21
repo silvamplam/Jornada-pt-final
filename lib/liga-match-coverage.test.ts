@@ -1,0 +1,142 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { GET } from "../app/api/public/matches/summaries/route";
+import { dailyReports, type Fixture } from "./liga-match-automation";
+import { fixtureNumber, officialSheet, previewFor } from "./liga-match-lineups";
+import { provisionalReport } from "./liga-match-report";
+import { runLigaAutomation } from "./liga-match-runner";
+import { pendingPublicationIds } from "./public-match-strip-live-refresh";
+import { withMatchLead, type PublicMatchdayPhysicalSpecialSlot } from "./public-matchday-physical";
+
+const id="11111111-1111-4111-8111-111111111111";
+const ref={id:"story",label:"CONFERÊNCIA DE IMPRENSA | Antevisão do Famalicão-Porto",
+  version:"2026-12-20T20:55Z",slot:3,press:id};
+const game:Fixture={id,season:"2026/27",round_no:15,matchday_id:"round",
+  home:"Famalicão",away:"FC Porto",kickoff_at:"2026-12-21T20:45:00Z",status:"scheduled",
+  live_revision:0,minute:null,is_clock_running:false,live_started_at:null,live_base_minute:null,
+  home_score:null,away_score:null,coverage:{source:5,previews:[ref]}};
+const at=(age:number)=>new Date(Date.parse(game.kickoff_at)+age*60000);
+function sheet(count=11,duplicate=false,wrongTeam=false) {
+  const values:unknown[]=[];
+  const add=(value:unknown)=>values.push(value)-1;
+  const club=(name:string,team:string)=>add({name:add(name),external_id:add(team)});
+  const home=club("FC Famalicão","1"),away=club("FC Porto","2");
+  const players=(team:number,offset:number)=>add(Array.from({length:23},(_,i)=>add({
+    external_id:add(offset+(duplicate ? 1 : i)),name:add(i===0?"José António":i<count?"João Mendes":"Suplente"),
+    team:wrongTeam?home:team,intervenientType:add(i<count?1:2),kitNumber:add(i+1),captain:add(i===4),
+    position:add(i===0?"Guarda-Redes":"Defesa")
+  })));
+  add({id:add("5"),competition:add({id:add("ligaportugalbetclic")}),round:add({id:add(15)}),
+    status:add(2),date:add(game.kickoff_at),fixtureDateIsDefined:add(true),homeTeam:home,awayTeam:away,
+    homeTeamPlayers:players(home,100),awayTeamPlayers:players(away,200)});
+  add({seasonCode:add("20262027"),competitionName:add("ligaportugalbetclic"),matchweekNumber:add(15),
+    fixtureNumber:add(5),fixtureDate:add(game.kickoff_at),homeTeam:home,awayTeam:away});
+  return '<script type="application/json" id="__NUXT_DATA__">'+JSON.stringify(values)+'</script>';
+}
+test("a ficha tem de coincidir com a jornada, as equipas, a hora e os 22 titulares distintos",()=>{
+  assert.equal(fixtureNumber(sheet(),game),5);
+  assert.equal(officialSheet(sheet(),game,5)?.teams?.away.length,11);
+  for (const html of [sheet(0),sheet(10),sheet(12),sheet(11,true),sheet(11,false,true),sheet().replace("José António","<script>"),""]) {
+    assert(!officialSheet(html,game,5)?.teams);
+  }
+  for(const m of [{...game,round_no:16},{...game,home:game.away,away:game.home},{...game,kickoff_at:at(1).toISOString()}]){
+    assert.equal(fixtureNumber(sheet(),m),null);
+    assert.equal(officialSheet(sheet(),m,5),null);
+  }
+  assert.equal(officialSheet(sheet(),game,6),null);
+});
+test("a lateral, a outra conferência e os pares ambíguos ficam protegidos",()=>{
+  assert.equal(previewFor(game),ref);
+  for (const previews of [[{...ref,slot:5}],[{...ref,press:"outro"}],[ref,{...ref,id:"2"}],
+    [{...ref,label:"CONFERÊNCIA DE IMPRENSA | Antevisão do Porto-Famalicão"}]]) {
+    assert.equal(previewFor({...game,coverage:{previews}}),null);
+  }
+});
+test("antes da bola rolar só consulta a Liga e só publica com os dois onzes",async()=>{
+  for (const age of [-100,-90,-60,-5]) {
+    const reads:string[] = [], writes:string[] = [];
+    const result=await runLigaAutomation(async<T>(path:string,init:RequestInit)=>{
+      if(path.includes("fixtures"))return [game] as T[];
+      writes.push(path);
+      const data=JSON.parse(String(init.body));
+      assert.equal(data.p_article,ref.id);
+      assert.equal(data.p_copy.label,"ONZES | Famalicão-Porto");
+      assert.match(data.p_copy.subtitle,/20h45/);
+      assert.doesNotMatch(data.p_copy.lineups,/Suplente/);
+      assert.equal(data.p_players.home.length+data.p_players.away.length,22);
+      return [{published:true}] as T[];
+    },async url=>{reads.push(url);return age===-90?sheet(0):sheet();},at(age));
+    assert.deepEqual(reads,age < -90 ? []:["https://www.ligaportugal.pt/match/20262027/ligaportugalbetclic/15/5"]);
+    assert.deepEqual(writes,age <= -90 ? []:["rpc/liga_lineups_v1"]);
+    assert.equal(result.lineups,writes.length);
+    assert.equal(result.clocks,0);
+    assert.equal(result.failedCount,0);
+  }
+});
+
+const play={clock:{displayValue:"90'+3'"},team:{id:"2"},scoringPlay:true,scoreValue:1,
+  shootout:false,ownGoal:false,penaltyKick:true,athletesInvolved:[{displayName:"José Silva"}]};
+const feed=(events:unknown[])=>JSON.stringify({leagues:[{slug:"por.1"}],events:[{season:{year:2026},date:game.kickoff_at,
+  status:{type:{name:"STATUS_FULL_TIME",completed:true}},
+  competitions:[{competitors:[{homeAway:"home",score:"0",team:{displayName:"Famalicão",id:"1"}},
+    {homeAway:"away",score:"1",team:{displayName:"FC Porto",id:"2"}}],details:events}]}]});
+test("a crónica dispensa atribuições incertas e distingue o empate sem golos",()=>{
+  for(const plays of [[play,play],[{...play,ownGoal:true}],[{...play,team:{id:"1"}}],[]]){
+    const facts=dailyReports(feed(plays),game.season).get("famalicao|porto");
+    assert.doesNotMatch(provisionalReport(game,0,1,facts).body,/José Silva|penálti/);
+  }
+  assert.match(provisionalReport(game,0,0).body,/empataram sem golos/);
+});
+test("a crónica e o resultado final seguem na mesma gravação antes de haver vídeo",async()=>{
+  const live:Fixture={...game,status:"live",is_clock_running:true,home_score:0,away_score:1,minute:90,
+    stories:[{...ref,label:"DIRETO | Famalicão-Porto"}],coverage:{article:ref.id,ready:true}};
+  const pages = ['<a href="/vsports/competicao/i-liga/31/">Liga</a>',
+    '<select><option value="/liga/competicao/i-liga/31/jornadas">2026/27</option></select>',
+    '<a href="/liga/competicao/i-liga/31/jornadas/4118">15</a>',
+    '<div class="gameDay"><a href="/liga/jogo/i-liga/famalicao-fc-porto/345"><div class="gameMatch"><div class="homeTeam"><p>Famalicão</p></div><div class="awayTeam"><p>FC Porto</p></div><div class="gameTime"><h4>0-1</h4></div></div></a></div>'];
+  const writes:string[]=[];
+  const result=await runLigaAutomation(async<T>(path:string,init:RequestInit)=>{
+    writes.push(path);
+    if (path.includes("fixtures"))return [live] as T[];
+    const data=JSON.parse(String(init.body));
+    assert.equal(data.p_change.status,"finished");
+    assert.equal(data.p_label,"Famalicão 0-1 Porto");
+    assert.match(data.p_report,/José Silva.*90\+3.*penálti/);
+    assert.match(data.p_report,/Crónica provisória/);
+    return [{live_revision:1,edited:"stamp",linked:true}] as T[];
+  },async url=>url.includes("espn.com")?feed([play]):pages.shift()??"",at(115));
+  assert.deepEqual(writes,["rpc/liga_desk_fixtures_v3","rpc/liga_event_v1"]);
+  assert.equal(result.chronicles,1);
+  assert.equal(result.summaries,0);
+});
+test("dois grandes continuam na abertura sem mexer na peça da direita nem na disposição gravada",()=>{
+  const slots=Array.from({length:5},(_,i)=>({position:i+1,role:i===0?"headline":i===4?"context":"highlight",
+    item:{sourceId:String(i),sortOrder:i+1}})) as PublicMatchdayPhysicalSpecialSlot[];
+  const articles=[{id:"2",liga_opening_time:"2026-12-21T20:45Z"},{id:"3",liga_opening_time:"2026-12-21T18:45Z"}];
+  const order=withMatchLead(slots,articles);
+  assert.deepEqual(order.map(s=>s.item?.sourceId),["3","2","0","1","4"]);
+  assert.equal(order[4],slots[4]);
+  assert.equal(withMatchLead(slots,[]),slots);
+});
+
+test("a atualização de páginas abertas reúne os acessos sem antecipar o relógio",async t=>{
+  const m={...game,match_press_links:[]};
+  assert.equal(pendingPublicationIds([m],at(-91).getTime()),"");
+  assert.equal(pendingPublicationIds([m],at(-60).getTime()),id);
+  assert.equal(pendingPublicationIds([{...m,status:"live"}],at(1).getTime()),"");
+  const previous=process.env;
+  process.env={...previous,NEXT_PUBLIC_SUPABASE_URL:"https://jornada.invalid",SUPABASE_SERVICE_ROLE_KEY:"test"};
+  t.after(()=>{process.env=previous;});
+  let calls=0;
+  t.mock.method(globalThis,"fetch",async (url:string)=>{
+    calls++;
+    assert.match(url,/rpc\/liga_reader_links_v1/);
+    return Response.json([{match_id:id,chronicle:"cronica-jogo",report_at:"2026-12-21T22:43Z"},
+      {match_id:"not-requested",chronicle:"outra"}]);
+  });
+  const result=await GET(new Request("https://test.invalid/api/public/matches/summaries?ids="+id));
+  const links=await result.json();
+  assert.equal(calls,1);
+  assert.deepEqual(links.chronicles,{[id]:"/noticias/cronica-jogo"});
+  assert.equal(links.changes[id],"2026-12-21T22:43Z");
+});

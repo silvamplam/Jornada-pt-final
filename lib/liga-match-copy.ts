@@ -83,3 +83,5 @@ export function liveCopy(label: string, before: CopyState, after: CopyState): Li
   return { label: liveLabel, title,
     subtitle: previous ?? "O " + winner + " está em vantagem no " + home + "-" + away + " da Liga." };
 }
+
+export const publicClub = (s: string) => s === "FC Porto" ? "Porto" : s === "Estoril Praia" ? "Estoril" : s;

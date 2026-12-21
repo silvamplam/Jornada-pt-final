@@ -24,6 +24,15 @@ const match: PublicMatchStripMatch = {
 const fixture = { id: match.id, lineups: true };
 const live = { ...match, status: "live", home_score: 1, away_score: 0, minute: 4 };
 
+test("Famalicão-Porto reconhece o nome editorial da equipa principal e exige a ordem certa", () => {
+  const game = { ...match, homeTeam: { name: "Famalicão" },
+    awayTeam: { name: "FC Porto", slug: "fc-porto", short_name: "FCP", public_name: null } };
+  assert.deepEqual(openingMatchForLabel("ONZES | Famalicão-Porto", [game]), fixture);
+  assert.deepEqual(openingMatchForLabel("DIRETO | Famalicão 0-1 Porto", [game]), { ...fixture, lineups:false });
+  assert.equal(openingMatchForLabel("DIRETO | Porto-Famalicão", [game]), null);
+  assert.equal(openingMatchForLabel("ONZES | Famalicão-Porto", [{ ...game, awayTeam:{ name: "FC Porto B" } }]), null);
+});
+
 test("só a confirmação editorial do par de equipas, na ordem certa e sem ambiguidades, ativa o placard", () => {
   const other = { ...live, id: "other", homeTeam: { name: "Sporting" } };
   assert.deepEqual(openingMatchForLabel("ONZES | Benfica-Braga", [other, match]), fixture);

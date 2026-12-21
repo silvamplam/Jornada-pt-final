@@ -11,13 +11,25 @@ export async function GET(request: Request) {
   if (!ids.length) return NextResponse.json({ summaries: {} });
   try {
     const rows = await fetchSupabaseAdminTable<Pick<SupabaseMatchdayRoundupItem,
-      "match_id" | "title" | "video_url" | "is_embeddable" | "type" | "status">>(
-      "matchday_roundup_items?select=match_id,title,video_url,is_embeddable,type,status"
-      + "&status=eq.published&type=in.(video,resumo)&is_embeddable=is.true&match_id=in.(" + ids.join(",") + ")"
+      "match_id" | "title" | "video_url" | "is_embeddable" | "type" | "status"> & {
+        chronicle: string | null; lineups_at: string | null; report_at: string | null;
+      }>(
+      "rpc/liga_reader_links_v1?p_ids=" + encodeURIComponent("{" + ids.join(",") + "}")
     );
     const summaries = Object.fromEntries([...publicMatchSummariesByMatchId(rows)]
       .filter(([id, summary]) => ids.includes(id) && vsportsEmbedUrl(summary.embedUrl)));
-    return NextResponse.json({ summaries }, { headers: { "Cache-Control": "public, max-age=0, s-maxage=25" } });
+    const chronicles: Record<string,string> = {};
+    const changes: Record<string,string> = {};
+    for (const row of rows) {
+      if (!row.match_id || !ids.includes(row.match_id)) continue;
+      if (row.chronicle && !/^[.]{1,2}$|[/?#\\]/.test(row.chronicle)) {
+        chronicles[row.match_id] = "/noticias/" + encodeURIComponent(row.chronicle);
+      }
+      const stamp = row.lineups_at ?? row.report_at;
+      if (stamp) changes[row.match_id] = stamp;
+    }
+    return NextResponse.json({ summaries, chronicles, changes },
+      { headers: { "Cache-Control": "public, max-age=0, s-maxage=35" } });
   } catch {
     return NextResponse.json({ summaries: {} }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }

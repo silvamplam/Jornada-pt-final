@@ -117,3 +117,20 @@ export function pendingSummaryIds(matches: readonly (StripMatch & { summary?: un
   });
   return parsePublicMatchStripMatchIds(pending.map(match => match.id).join(",")).sort().join(",");
 }
+
+// No extra score requests. Use the same minute and URL for every visible card,
+// including a recently finished game whose video became available first.
+export function pendingPublicationIds(matches: readonly (StripMatch & {
+  summary?: unknown; chronicleHref?: string; beforeEvent?: unknown; match_press_links?: unknown;
+})[], nowMs: number, confirmed?: ReadonlySet<string>) {
+  const pending = matches.filter(m => {
+    const age = nowMs - Date.parse(m.kickoff_at ?? "");
+    if (m.status === "scheduled") {
+      return m.match_press_links !== undefined && age >= -90 * 60000 && age < 0
+        && (!confirmed?.has(m.id) || age >= -3 * 60000 || new Date(nowMs).getUTCMinutes() % 5 === 0);
+    }
+    return m.status === "finished" && age >= 0 && age < 5*3600000
+      && (!m.summary || (m.beforeEvent && !m.chronicleHref));
+  });
+  return parsePublicMatchStripMatchIds(pending.map(m => m.id).join(",")).sort().join(",");
+}

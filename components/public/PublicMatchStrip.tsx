@@ -641,7 +641,7 @@ function MatchStripPanel({
           <PublicMatchStripCarousel layout={carouselLayout}>
             {currentMatches.map((match) => (
               <CompactMatchCard
-                chronicleHref={chronicleLinks?.[match.id]}
+                chronicleHref={chronicleLinks?.[match.id] ?? match.chronicleHref}
                 focus={focusedMatch?.id === match.id}
                 key={match.id}
                 match={match}
@@ -658,7 +658,7 @@ function MatchStripPanel({
           >
             {currentMatches.map((match) => (
               <CompactMatchCard
-                chronicleHref={chronicleLinks?.[match.id]}
+                chronicleHref={chronicleLinks?.[match.id] ?? match.chronicleHref}
                 focus={focusedMatch?.id === match.id}
                 key={match.id}
                 match={match}

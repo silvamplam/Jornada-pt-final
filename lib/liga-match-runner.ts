@@ -1,5 +1,7 @@
-import { liveCopy, livePair, type DeskReference } from "./liga-match-copy";
-import { clockChange, dailyReports, fullSummary, key, liveReports, vsportsBoard, type Fixture } from "./liga-match-automation";
+import { liveCopy, livePair, publicClub, type DeskReference } from "./liga-match-copy";
+import { clockChange, dailyReports, fullSummary, key, liveReports, vsportsBoard, type Fixture, type Report } from "./liga-match-automation";
+import { fixtureNumber, fixtureUrl, lineupCopy, officialSheet, previewFor } from "./liga-match-lineups";
+import { provisionalReport } from "./liga-match-report";
 import {
   currentLigaPortugalCompetitionUrl, ligaPortugalSeasonUrl, ligaPortugalMatchdayUrl,
   ligaVsportsCatalogueUrl, parseVsportsMatchdayDiscoveries
@@ -11,13 +13,14 @@ type Write = <T>(path: string, init: RequestInit) => Promise<T[]>;
 const vs = "https://vsports.pt/";
 const zz = "https://www.zerozero.pt/";
 const espn = "https://site.api.espn.com/";
+const liga = "https://www.ligaportugal.pt/";
 
 // Only the navigation pages are stable. Never cache a score or a catalogue of videos.
 export const readLigaPage: Read = async (target, navigation = false) => {
   const signal = AbortSignal.timeout(7000);
   let url = new URL(target);
   for (let hop = 0; hop <= 3; hop++) {
-    if (![vs, zz, espn, "https://www.abola.pt/", "https://ligaportugal.vsports.pt/"].includes(url.origin + "/")
+    if (![vs, zz, espn, liga, "https://www.abola.pt/", "https://ligaportugal.vsports.pt/"].includes(url.origin + "/")
         || url.username || url.password) break;
     const response = await fetch(url, {
       signal, redirect: "manual",
@@ -103,33 +106,69 @@ export function liveStory(match: Fixture, group: Fixture[]) {
   return found?.length === 1 ? found[0] : null;
 }
 
-type ScoreReceipt = { live_revision: number; edited?: string | null };
+// Identify a game by competition, round, both teams in order and exact kick-off.
+// The home page may list only live games. In that case try one route per tick
+// and retain a confirmed match number, never a cached team sheet.
+async function checkLineups(match: Fixture, group: Fixture[], read: Read, write: Write, now: Date) {
+  const c = match.coverage;
+  const age = (now.getTime()-Date.parse(match.kickoff_at))/60000;
+  if (!c || c.linked || age < -90 || age > 20 || (match.status !== "scheduled" &&
+      (match.status !== "live" || c.ready || !match.is_clock_running))) return false;
+  const story = liveStory(match,group);
+  const target = c.article ? story : previewFor(match);
+  if (!target || (c.article ? c.article !== target.id : !!story)) return false;
+  if (c.ready && age < -3 && now.getUTCMinutes()%5 !== 0) return false;
+  const n = c.source ?? fixtureNumber(await read(liga).catch(() => ""),match)
+    ?? 1 + (Math.floor(now.getTime()/60000) % 9);
+  const url = fixtureUrl(match,n);
+  if (!url) return false;
+  const sheet = officialSheet(await read(url),match,n);
+  if (!sheet || (!sheet.teams && c.source)) return false;
+  const teams = sheet.teams;
+  const [saved] = await write<{published:boolean}>("rpc/liga_lineups_v1", { method:"POST",
+    body:JSON.stringify({p_match:match.id,p_round:match.matchday_id,p_kickoff:match.kickoff_at,
+      p_version:match.live_revision,p_number:n,p_article:target.id,p_edited:target.version,p_old_label:target.label,
+      p_copy:teams ? lineupCopy(match,teams) : null,
+      p_players:teams ? {home:teams.home.map(p=>p.id),away:teams.away.map(p=>p.id)} : null }) });
+  return !!saved?.published;
+}
+
+type ScoreReceipt = { live_revision: number; edited?: string | null; linked?: boolean };
 async function publishUpdate(write: Write, match: Fixture, change: NonNullable<ReturnType<typeof clockChange>>,
-  story: DeskReference | null) {
-  const copy = story && liveCopy(story.label,match,change);
+  current: DeskReference | null, report?: Report | null) {
+  const final = change.status === "finished";
+  const retry = match.status === "finished";
+  const preview = !current && !retry && !match.coverage?.article ? previewFor(match) : null;
+  const story = match.coverage?.linked ? null : current ?? preview;
+  const sourceLabel = preview ? "DIRETO | " + publicClub(match.home) + "-" + publicClub(match.away) : story?.label;
+  const copy = sourceLabel && liveCopy(sourceLabel,retry ? {} : match,change);
   const event = change.status !== match.status || change.home_score !== match.home_score
     || change.away_score !== match.away_score;
   let missed = false;
-  if (story && copy && event) {
+  if (story && copy && (event || retry)) {
     try {
-      const [row] = await write<ScoreReceipt>("rpc/liga_score_copy_v1", { method:"POST",
+      const article = final ? provisionalReport(match,change.home_score,change.away_score,report) : null;
+      const [row] = await write<ScoreReceipt>(final || preview ? "rpc/liga_event_v1" : "rpc/liga_score_copy_v1", { method:"POST",
         body: JSON.stringify({ p_match:match.id, p_round:match.matchday_id, p_kickoff:match.kickoff_at,
           p_version:match.live_revision, p_status:match.status, p_change:change, p_article:story.id,
           p_old_label:story.label, p_edited:story.version, p_label:copy.label,
-          p_title:copy.title, p_subtitle:copy.subtitle }) });
+          p_title:copy.title, p_subtitle:article?.subtitle ?? copy.subtitle,
+          ...(final || preview ? { p_report:article?.body ?? null,p_preview:!!preview } : {}) }) });
       // If the story was edited, pass its new version to the existing photo
       // replacement guard. An intervening manual edit will still take priority.
       if (row?.edited && match.archive) {
         match.archive = match.archive.map(a => a.id === story.id && a.version === story.version
           ? { ...a, label:copy.label, version:row.edited! } : a);
       }
-      return { row, missed: Boolean(row && !row.edited) };
+      if (row) return { row, missed: !row.edited };
+      missed = true;
     } catch {
       // A failure in the editorial write must not freeze the public clock.
       // The same version guard also protects against a lost response after commit.
       missed = true;
     }
   }
+  if (retry) return { row:undefined,missed };
   const path = "matches?id=eq." + match.id + "&matchday_id=eq." + match.matchday_id
     + "&kickoff_at=eq." + encodeURIComponent(match.kickoff_at) + "&status=eq." + match.status
     + "&manual_override=is.true&live_revision=eq." + match.live_revision + "&select=live_revision";
@@ -139,9 +178,9 @@ async function publishUpdate(write: Write, match: Fixture, change: NonNullable<R
 
 export async function runLigaAutomation(write: Write, read: Read = readLigaPage, now = new Date(),
   photos?: typeof import("./liga-match-photos.server").publishLivePhotos) {
-  const fixtures = await write<Fixture>("rpc/liga_desk_fixtures_v2", { method: "POST", body: "{}" });
+  const fixtures = await write<Fixture>("rpc/liga_desk_fixtures_v3", { method: "POST", body: "{}" });
   const result = { consideredCount: fixtures.length, reports: 0, boards: 0, confirmed: 0,
-    clocks: 0, headlines: 0, editorialConflicts: 0, summaries: 0, failedCount: 0 };
+    clocks: 0, headlines: 0, editorialConflicts: 0, summaries: 0, failedCount: 0, lineups:0, chronicles:0 };
   const groups = new Map<string, Fixture[]>();
   for (const match of fixtures) {
     const group = groups.get(match.matchday_id) ?? [];
@@ -149,7 +188,33 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
     groups.set(match.matchday_id, group);
   }
 
-  await Promise.all([...groups.values()].map(async group => {
+  const reads = new Map<string,Promise<string>>();
+  const leagueRead:Read = url => {
+    if (!reads.has(url)) reads.set(url,read(url));
+    return reads.get(url)!;
+  };
+  const lineups = async (m:Fixture,group:Fixture[]) => {
+    try { if (await checkLineups(m,group,leagueRead,write,now)) result.lineups++; }
+    catch { result.failedCount++; }
+  };
+  const early = [...groups.values()].flatMap(group => group.filter(m => Date.parse(m.kickoff_at)>now.getTime())
+    .map(m => lineups(m,group)));
+  await Promise.all([...early,...[...groups.values()].map(async all => {
+    const group = all.filter(m => Date.parse(m.kickoff_at)<=now.getTime());
+    if (!group.length) return;
+    // A previous isolated editorial failure must not make a confirmed result
+    // wait for VSPORTS to publish a video. Retry only the registered live URL.
+    await Promise.all(group.map(async m => {
+      const ref = m.coverage?.report;
+      const pair = livePair(ref?.label);
+      if (!ref || !pair || m.status!=="finished" || m.coverage?.linked || ref.id!==m.coverage?.article
+        || key(pair.home,pair.away)!==key(m.home,m.away) || m.home_score==null || m.away_score==null) return;
+      const {row,missed} = await publishUpdate(write,m,{status:"finished",home_score:m.home_score,
+        away_score:m.away_score,is_clock_running:false},ref);
+      if (row?.linked) result.chronicles++;
+      if (missed) result.editorialConflicts++;
+    }));
+    if (group.every(m => m.status === "finished" && m.coverage?.summary)) return;
     const active = group.some(m => m.status !== "finished");
     const [page, reports] = await Promise.all([
       catalogue(group[0], read).catch(() => null),
@@ -163,19 +228,20 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
     const finals: Fixture[] = [];
     // A slow or missing video must never hold up a score change.
     await Promise.all(group.map(async match => {
-      if (match.status === "finished") { finals.push(match); return; }
+      if (match.status === "finished") { if (!match.coverage?.summary) finals.push(match); return; }
       if (!reports) return;
       const pair = key(match.home, match.away);
       const b = boards.get(pair);
       const r = reports.get(pair);
       if (b && r && b.home === r.home && b.away === r.away) result.confirmed++;
       const change = clockChange(match, reports, boards, now);
-      if (!change) return;
+      if (!change) { await lineups(match,all); return; }
       try {
-        const { row, missed } = await publishUpdate(write,match,change,liveStory(match,group));
+        const { row, missed } = await publishUpdate(write,match,change,liveStory(match,all),r);
         if (missed) result.editorialConflicts++;
         if (!row) return;
         if (row.edited) result.headlines++;
+        if (row.linked) result.chronicles++;
         result.clocks++;
         if (change.status === "finished") finals.push({ ...match, ...change, ...row });
       } catch { result.failedCount++; }
@@ -203,7 +269,7 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
         if (row?.published) result.summaries++;
       } catch { result.failedCount++; }
     }));
-  }));
+  })]);
   // Photograph work is strictly downstream of score and summary writes.
   if (photos && fixtures.some(m => m.archive?.length)) {
     const updated = await photos(fixtures, read, now).catch(() => ({ failed: 1 }));

@@ -5,9 +5,11 @@ import { normalizeTeamIdentityKey } from "@/lib/team-identity-key";
 export type OpeningFixture = { id: string; lineups: boolean };
 
 function names(team?: PublicMatchStripTeam | null) {
-  return [team?.public_name, team?.short_name, team?.name, team?.slug, team?.code]
+  const keys = [team?.public_name, team?.short_name, team?.name, team?.slug, team?.code]
     .flatMap(value => value?.trim() ? [normalizeTeamIdentityKey(value)] : [])
     .filter(Boolean);
+  if (keys.includes("fc-porto")) keys.push("porto");
+  return keys;
 }
 
 // The desk confirms the teams in the article label. Never infer a fixture from
