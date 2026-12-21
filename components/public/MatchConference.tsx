@@ -19,11 +19,10 @@ export default function MatchConference({ links, home, away }: Props) {
   }, [open]);
   if (!choices.length) return null;
   const microphone = (
-    <svg aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="11.5" fill="currentColor" />
-      <rect x="9.7" y="4.65" width="4.6" height="9.6" rx="2.3" fill="white" />
-      <path d="M7.05 11.6a4.95 4.95 0 0 0 9.9 0M12 16.7v2.35m-2.65 0h5.3"
-        stroke="white" fill="none" strokeWidth="1.55" strokeLinecap="round" />
+    <svg aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24"
+      fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
+      <rect x="8.5" y="2.65" width="7" height="11.9" rx="3.5" />
+      <path d="M5.35 10.8v.4a6.65 6.65 0 0 0 13.3 0v-.4M12 17.85v3.35M8.6 21.2h6.8" />
     </svg>
   );
   if (choices.length === 1) {

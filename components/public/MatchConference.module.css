@@ -18,10 +18,10 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   text-decoration: none;
-  color: #174e8e;
+  color: #052b54;
 }
 .trigger > svg {
-  /* Anchor the painted circle to the row centre, independently of native
+  /* Anchor the microphone to the row centre, independently of native
      button layout and the rounding of a 19px icon inside a 28px hit area. */
   position: absolute;
   top: 50%;
