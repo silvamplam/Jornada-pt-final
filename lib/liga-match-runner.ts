@@ -274,8 +274,11 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
     return navigation.get(url)!;
   };
   const first=await processFixtures(fixtures,write,shared,now,photos,false);
-  const active=fixtures.filter(m=>m.status!=="finished" && m.status!=="halftime"
-    && (m.status==="scheduled" || m.is_clock_running) && Date.parse(m.kickoff_at)<=now.getTime());
+  const active=fixtures.filter(m=>{
+    const age=(now.getTime()-Date.parse(m.kickoff_at))/60000;
+    if (m.status==="halftime") return age>=55 && age<=90;
+    return m.status!=="finished" && (m.status==="scheduled" || m.is_clock_running) && age>=0;
+  });
   if (!next || !active.length || first.editorialConflicts || first.lineups
     || ("photos" in first && "changed" in first.photos && first.photos.changed)) return first;
   const again=await next(now);
@@ -347,14 +350,15 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
       let b = boards.get(pair);
       const r = reports.get(pair);
       let actualStart:number|undefined;
-      if (r?.phase==="live" && r.feed && (!b?.live || b.home!==r.home || b.away!==r.away)
+      if ((r?.phase==="live" || r?.phase==="halftime") && r.feed &&
+        (!b || (r.phase==="live" && !b.live) || b.home!==r.home || b.away!==r.away)
         && r.home>=(match.home_score??0) && r.away>=(match.away_score??0)
         && (!b || (r.home>=b.home && r.away>=b.away))) {
         const card=b;
         const goal=!!r.feed.goals?.length && (r.home!==match.home_score || r.away!==match.away_score);
         const proofs:Promise<{url:string;at?:number}>[]=[];
         const pageUrl=card?.live && card.url;
-        if (goal && pageUrl) proofs.push(leagueRead(pageUrl).then(html=>{
+        if (goal && pageUrl && r.phase==="live") proofs.push(leagueRead(pageUrl).then(html=>{
           if (!corroboratedGoal(html,match,r)) throw new Error("unconfirmed-goal");
           return {url:pageUrl};
         }));
@@ -367,7 +371,7 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
         const proof=await Promise.any(proofs).catch(()=>null);
         if (proof) {
           actualStart=proof.at;
-          b={live:true,url:card?.url??proof.url,home:r.home,away:r.away};
+          b={live:r.phase==="live",url:card?.url??proof.url,home:r.home,away:r.away};
           boards.set(pair,b);
         }
       }

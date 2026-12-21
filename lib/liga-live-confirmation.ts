@@ -9,10 +9,10 @@ const local=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Lisbon",year:"nume
 const pair=/^\/jogos-em-direto\/(\d+)\/([a-z0-9-]+)-vs-([a-z0-9-]+)$/;
 type Player={id:number;name:string};
 type Team={id:number;name:string;goals:number;startingEleven:Player[];bench:Player[]};
-type Incident={eventType:number;eventPeriod:number;minute:number;teamId:number|null;text?:string;
+type Incident={extraTimeMinute?:number|null;eventType:number;eventPeriod:number;minute:number;teamId:number|null;text?:string;
   playerId?:number;goal?:{playerId:number;playerName:string;goalType:number}};
 type Game={
-  matchId:number;date:string;period:number;currentPeriodStart:string;minutes:number;
+  extraTimeMinutes?:number|null;matchId:number;date:string;period:number;currentPeriodStart:string;minutes:number;
   tournament:{name:string};round:{name:string};season:{name:string};
   homeTeam:Team;awayTeam:Team;events:Incident[];
 };
@@ -50,7 +50,7 @@ async function matchSheet(m:Fixture,r:Report,read:(url:string)=>Promise<string>)
 function scoringEvent(g:Game,last:Goal,period:number) {
   const team=last.side==="away"?g.awayTeam:g.homeTeam;
   const refs=g.events.filter(e=>e.eventType===1 && e.eventPeriod===period && e.minute===last.minute
-    && e.teamId===team.id);
+    && (e.extraTimeMinute??0)===last.added && e.teamId===team.id);
   const goal=refs[0]?.goal;
   if (refs.length!==1 || !goal?.playerId || goal.goalType!==0 || goal.playerId!==refs[0].playerId) return null;
   // The event can expand a short name while the team sheet still uses
@@ -77,7 +77,7 @@ export async function bicycleGoals(m:Fixture,r:Report,indices:number[],read:(url
   if (!sheet) return results;
   for (const index of indices) {
     const goal=goals[index];
-    if (!goal || goal.added || goal.penalty) continue;
+    if (!goal || goal.penalty || goal.freeKick) continue;
     const event=scoringEvent(sheet.g,goal,goal.minute<=45?6:7);
     if (!event?.text || !event.goal) continue;
     const copy=" "+norm(event.text)+" ", name=norm(event.goal.playerName);
@@ -90,20 +90,32 @@ export async function bicycleGoals(m:Fixture,r:Report,indices:number[],read:(url
 
 export async function confirmedPeriod(m:Fixture,r:Report,now:Date,read:(url:string)=>Promise<string>) {
   const kickoff=Date.parse(m.kickoff_at);
-  if (!r.feed || r.feed.kickoff!==kickoff || r.phase!=="live" || r.added || r.minute<1
+  const interval=r.phase==="halftime";
+  if (!r.feed || r.feed.kickoff!==kickoff || (!interval && r.phase!=="live") || r.minute<1
+    || (interval && (r.minute!==45 || r.added)) || (r.added && r.minute!==45 && r.minute!==90)
     || now.getTime()<kickoff || now.getTime()-kickoff>5*3600000) return null;
   try {
     const sheet=await matchSheet(m,r,read);
     if (!sheet) return null;
     const {url,g}=sheet, period=r.minute<=45?6:7, first=period===6;
-    if (g.period!==period || !Number.isInteger(g.minutes) || Math.abs(g.minutes-r.minute)>1
+    const extra=g.extraTimeMinutes??0;
+    if (g.period!==(interval?31:period) || !Number.isInteger(extra) || extra<0 || extra>25
+      || (r.added && !extra) || (extra && ![45,90].includes(g.minutes)) || !Number.isInteger(g.minutes) || Math.abs(g.minutes-r.minute)>1
       || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(g.currentPeriodStart)) return null;
     const signals=g.events.filter(e=>e.eventPeriod===period && e.eventType===(first?0:18)
       && e.minute===(first?1:45) && norm(e.text??"").startsWith(first?"comeco da primeira parte":"comeco da segunda parte"));
     const at=kickoff+Date.parse(g.currentPeriodStart+"Z")-Date.parse(g.date+"Z");
     const elapsed=now.getTime()-at;
     if (signals.length!==1 || !Number.isFinite(elapsed) || elapsed<0 || at<kickoff-60000
-      || (!first && at<kickoff+54*60000) || Math.abs(Math.floor(elapsed/60000)+(first?1:46)-r.minute)>1) return null;
+      || (!first && at<kickoff+54*60000)) return null;
+    if (interval) {
+      // The period number alone can also mean a paused feed. Require the
+      // whistle for the same two teams and final score of the first half.
+      const end=g.events.filter(e=>e.eventPeriod===31 && e.eventType===5 && e.minute===45);
+      const line=/^Final (?:da )?primeira parte, (.+?) (\d+), (.+?) (\d+)\.?$/i.exec(end[0]?.text??"");
+      if (end.length!==1 || !line || g.minutes!==45 || at<kickoff+43*60000 || elapsed>30*60000 ||
+        key(line[1],line[3])!==key(m.home,m.away) || Number(line[2])!==r.home || Number(line[4])!==r.away) return null;
+    } else if (Math.abs(Math.floor(elapsed/60000)+(first?1:46)-r.minute-extra)>1) return null;
     // A changed score additionally needs a matching entry for the last
     // goal, its minute, scoring side and player. VAR corrections stay on
     // the regular two-source path.
@@ -111,7 +123,9 @@ export async function confirmedPeriod(m:Fixture,r:Report,now:Date,read:(url:stri
     if (delta[0] || delta[1]) {
       const goals=r.feed.goals, last=goals?.at(-1);
       const side=last?.side==="home"?0:1;
-      if (!last || !goals || goals.length!==r.home+r.away || last.added || delta[side]!==1 || delta[1-side]!==0) return null;
+      if (!last || !goals || goals.length!==r.home+r.away || last.minute>r.minute
+          || (last.added && (last.minute!==(first?45:90) || last.added>25 || (!interval && last.added>extra)))
+          || delta[side]!==1 || delta[1-side]!==0) return null;
       if (!scoringEvent(g,last,period)) return null;
     }
     return {url,at};

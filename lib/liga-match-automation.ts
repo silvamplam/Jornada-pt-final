@@ -124,7 +124,7 @@ export function vsportsBoard(html: string, fixtures:Fixture[] = []) {
 // agree with the other provider, including the scorer and the goal minute.
 export function corroboratedGoal(html:string,match:Fixture,r:Report) {
   const g=r.feed?.goals?.at(-1);
-  if (!g || r.feed?.kickoff!==Date.parse(match.kickoff_at) || r.phase!=="live" || g.added) return false;
+  if (!g || r.feed?.kickoff!==Date.parse(match.kickoff_at) || r.phase!=="live") return false;
   const $=load(html);
   const title=/^(.+?)\s+(\d{1,2})-(\d{1,2})\s+(.+)$/.exec($("title").first().text().trim());
   if (!title || key(title[1],title[4])!==key(match.home,match.away) || +title[2]!==r.home || +title[3]!==r.away) return false;
@@ -132,7 +132,8 @@ export function corroboratedGoal(html:string,match:Fixture,r:Report) {
   const line=/^Golo!+\s+(.+?) (\d+), (.+?) (\d+)\. (.+)/.exec(goal.text().trim());
   return !!line && key(line[1],line[3])===key(match.home,match.away) && +line[2]===r.home && +line[4]===r.away
     && (normalizeAgendaTvText(line[5])+" ").startsWith(normalizeAgendaTvText(g.player)+" ")
-    && goal.closest(".game-report__content").siblings(".game-report__time").text().trim()===g.minute+"'";
+    && goal.closest(".game-report__content").siblings(".game-report__time").text().trim().replace(/\s/g,"")===
+      g.minute+(g.added?"+"+g.added:"")+"'";
 }
 
 export function clockChange(match: Fixture, reports: ReturnType<typeof liveReports>,

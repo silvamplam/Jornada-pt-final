@@ -127,6 +127,7 @@ begin
       and r.live_copy->>'title'='Bola no poste' and r.live_copy->>'home_score'='0')
     or not exists(select from public.liga_desk_fixtures_v3() f where f.id=fixture
       and f.coverage->>'bodyHash'=encode(sha256(convert_to(para||E'\n\n','UTF8')),'hex')
+      and f.coverage->>'squad'=repeat('Equipa titular ',10)
       and f.coverage->>'bodyBlocked'='false') then raise exception 'missing body or heading'; end if;
   if exists(select from public.liga_write_body_v1(fixture,round_id,start_at,version_no,'live',0,0,story,direct,
       prev_version,'123456',12000,'["155"]',para,null,null,null))

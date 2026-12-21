@@ -82,3 +82,22 @@ test("a bicicleta exige o relato do golo certo e a confirmação do marcador na 
     source.replace('"goals":1','"goals":0'),source.replace('20:45','20:46'),source.replace("Porto","Benfica")])
     assert.equal((await proof(bad)).size,0);
 });
+
+test("confirma os descontos e o apito para o intervalo quando a lista de resultados se atrasa",async()=>{
+  const at=new Date("2026-12-21T21:35:40Z");
+  const incident={...game.events[1],minute:45,extraTimeMinute:2};
+  const source={...game,minutes:45,extraTimeMinutes:2,events:[game.events[0],incident]};
+  const added={...r,minute:45,added:true,feed:{...r.feed!,goals:[{...goal,minute:45,added:2}]}};
+  assert.ok(await confirmedPeriod(m,added,at,pages(sheet(source))));
+  assert.equal(await confirmedPeriod(m,added,at,pages(sheet({...source,extraTimeMinutes:0}))),null);
+  assert.equal(await confirmedPeriod(m,added,at,pages(sheet({...source,events:[game.events[0],{...incident,extraTimeMinute:1}]}))),null);
+  const half={...added,added:false,phase:"halftime" as const};
+  const end={eventType:5,eventPeriod:31,minute:45,text:"Final primeira parte, Famalicão 0, FC Porto 1."};
+  const pause={...source,extraTimeMinutes:null,period:31,currentPeriodStart:"2026-12-21T21:36:38",events:[...source.events,end]};
+  const later=new Date("2026-12-21T21:37:05Z");
+  assert.ok(await confirmedPeriod(m,half,later,pages(sheet(pause))));
+  assert.equal(await confirmedPeriod(m,half,at,pages(sheet(pause))),null);
+  for (const wrong of [source,{...pause,events:source.events},{...pause,period:7},{...pause,minutes:44},
+    {...pause,events:[...source.events,{...end,text:"Final primeira parte, Famalicão 1, FC Porto 1."}]}])
+    assert.equal(await confirmedPeriod(m,half,later,pages(sheet(wrong))),null);
+});
