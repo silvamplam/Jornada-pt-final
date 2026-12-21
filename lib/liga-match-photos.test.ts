@@ -168,7 +168,7 @@ test("o mesmo artigo passa da chegada ao aquecimento e ao jogo, com quatro prév
   assert.equal(new Set(previews).size,12);
 });
 
-test("o segundo jornal substitui o arquivo sem escolha prévia e só renova ação com um golo novo",async()=>{
+test("o segundo jornal substitui o arquivo sem escolha prévia e valida os festejos de cada golo",async()=>{
   const {recordPhoto}=await import("./liga-match-photos");
   const m:Fixture={...game,home:"Braga",away:"FC Porto",home_score:1,photoGoals:[
     {side:"home",player:"Luís Reis",minute:8,added:0,penalty:false}]};
@@ -190,4 +190,46 @@ test("o segundo jornal substitui o arquivo sem escolha prévia e só renova aç�
   const old={...row,stage:"play" as const,page,after:"2026-12-20T20:46Z"};
   assert.equal(recordPhoto(m,old,lead,now),null);
   assert.ok(recordPhoto(m,old,lead.replace("20-45-00","20-50-00"),now));
+});
+
+test("o 0-0 admite ação nova sem golo, nunca uma repetição nem uma fotografia de outro encontro",async()=>{
+  const {recordPhoto}=await import("./liga-match-photos");
+  const direct="/jogos-em-direto/231/santa-clara-vs-vitoria-sc";
+  const src="https://cdn.record.pt/images/2026-12/img_476x268uu2026-12-20-20-52-00-1234567.jpg";
+  const html='<article class="liveMatch"><figure class="image"><a href="'+direct+'"><img src="'+src+
+    '" alt="Jogadores disputam a bola em campo, com Betano em destaque"></a></figure>'+
+    '<div><div><span class="matchStatusR">22′</span> 0-0</div></div><h2><a href="'+direct+
+    '">Em jogo</a></h2>15.ª jornada da Liga Betclic</article>';
+  const last={...archive,stage:"play" as const,page,after:"2026-12-20T20:45Z"};
+  const m={...game,archive:[last]}, now=new Date("2026-12-20T20:53Z");
+  assert.ok(archiveFor(m));
+  assert.equal(archiveFor({...m,status:"finished"}),null);
+  const c=recordPhoto(m,last,html,now)!;
+  assert.ok(c?.record);
+  assert.equal(recordPhoto(m,{...last,seen:[mediaId(c.source.url)]},html,now),null);
+  for(const other of [html.replace("20-52","20-43"),html.replace("22′","Final"),html.replace("disputam","observam"),
+    html.replaceAll("santa-clara","braga"),html.replace("0-0","0-1")]) assert.equal(recordPhoto(m,last,other,now),null);
+});
+
+test("agência sem legenda exige evento, original, autoria e hora de captação posteriores à foto anterior",()=>{
+  function fields(time:string,by="Ana Silva") {
+    const tags=Buffer.concat([[55,"20261220"],[60,time],[80,"Ana Silva"],[116,by+" / KAPTA+"]].map(
+      ([k,v])=>Buffer.concat([Buffer.from([28,2,+k,0,String(v).length]),Buffer.from(String(v))])));
+    const prefix=Buffer.from([56,66,73,77,4,4,0,0,0,0,0,0]);
+    prefix.writeUInt32BE(tags.length,8);
+    return Buffer.concat([prefix,tags]);
+  }
+  const last={...archive,stage:"play" as const,page,after:"2026-12-20T20:45Z"};
+  const m={...game,archive:[last]};
+  const data={entity_type:"image",sensitive_content:false,created_at:"2026-12-20T20:54Z",urls:[{uploaded:[{original:url}]}]};
+  const snap={memo:{name:"liveblog"},data:{blog:[{type:"SPORT_EVENT",id:"one",mainMedia:[[[{provider:"smp",data:[data]}]]]}]}};
+  const source=preBlog.replace("20:09Z","20:55Z").replaceAll(alt,"Em jogo")+
+    "<div wire:snapshot='"+JSON.stringify(snap)+"'></div>";
+  const check=(s:string)=>livePhotoProof(m,{page,url,alt:""},s,new Date("2026-12-20T20:56Z"));
+  const evidence=check(source)!;
+  assert.match(photoCaption(m,evidence,fields("205100+0000"))!,/Ana Silva\/Kapta\+/);
+  for(const bytes of [fields("203200+0000"),fields("205900+0000"),fields("205100+0000","Outra"),fields("250000+0000")])
+    assert.equal(photoCaption(m,evidence,bytes),null);
+  assert.equal(photoCaption(m,check(source.replace('"one"','"other"'))!,fields("205100+0000")),null);
+  assert.equal(check(source.replace("Jornada 15","Jornada 14")),null);
 });

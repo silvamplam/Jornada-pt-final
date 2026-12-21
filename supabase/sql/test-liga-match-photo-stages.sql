@@ -45,7 +45,7 @@ begin
     values(home,'Rio Ave','RIO','rio-ave'),(away,'Benfica','BEN','benfica');
   insert into public.matches(id,season_id,competition_id,matchday_id,home_team_id,away_team_id,
     manual_override,status,kickoff_at) values(fixture,season,competition,round_id,home,away,true,'scheduled',start_at);
-  for n in 0..3 loop
+  for n in 0..4 loop
     digest := repeat(n::text,64);
     asset := 'editorial/sha256/'||digest||'.jpg';
     insert into public.editorial_image_assets(public_url,storage_path,sha256,byte_size,content_type)
@@ -76,8 +76,15 @@ begin
       jsonb_build_object('home',array(select generate_series(1,11)),'away',array(select generate_series(12,22)))) r;
   if not accepted or snapshot->0->>'label' is distinct from 'ONZES | Rio Ave-Benfica'
     or snapshot->0->>'caption' not like 'Fotografia de arquivo.%' then raise exception 'missing receipt %',snapshot; end if;
-  for n in 1..3 loop
-    phase := (array['arrival','warmup','play'])[n];
+  for n in 1..4 loop
+    phase := (array['arrival','warmup','play','play'])[n];
+    if n=4 then
+      -- A later cycle still sees the same 0-0 and an untouched photo.
+      update public.liga_match_photos set published_at=now()-interval '30 seconds' where match_id=fixture;
+      snapshot:=public.liga_photo_targets_v1(fixture,round_id);
+      if snapshot->0->>'stage' is distinct from 'play' or snapshot->0->>'after' is null
+        then raise exception 'missing repeat target'; end if;
+    end if;
     digest := repeat(n::text,64);
     media := gen_random_uuid()::text;
     asset := origin||'editorial/sha256/'||digest||'.jpg';
@@ -86,10 +93,12 @@ begin
     src := 'https://sportal365images.com/process/smp-images-production/abola.pt/'||
       to_char((case when n=3 then now()-interval '1 minute' else start_at end) at time zone 'Europe/Lisbon','DDMMYYYY')||'/'||media||'.jpg';
     insert into public.editorial_image_decisions(decision_key,source_url,state,image)
-      values('liga-photo:'||fixture||':'||media,src,'ready',jsonb_build_object('publicUrl',asset,'sha256',digest));
-    select published into accepted from public.liga_publish_photo_v2(fixture,round_id,story,article.label,article.updated_at,
-      article.image_url,article.image_caption,asset,src,new_caption,digest,start_at,'play',page);
-    if accepted then raise exception 'action before kick-off'; end if;
+      values('liga-photo:'||fixture||':'||media||case when n=4 then ':iptc2' else '' end,src,'ready',jsonb_build_object('publicUrl',asset,'sha256',digest));
+    if n<4 then
+      select published into accepted from public.liga_publish_photo_v2(fixture,round_id,story,article.label,article.updated_at,
+        article.image_url,article.image_caption,asset,src,new_caption,digest,start_at,'play',page);
+      if accepted then raise exception 'action before kick-off'; end if;
+    end if;
     if n=3 then
       start_at:=now()-interval '1 minute';
       update public.matches set status='live',kickoff_at=start_at,is_clock_running=true,home_score=0,away_score=0 where id=fixture;
@@ -118,9 +127,9 @@ begin
     snapshot := public.liga_photo_targets_v1(fixture,round_id);
     if n<3 and (snapshot->0->>'stage' is distinct from phase or not (snapshot->0->'seen' ? media))
       then raise exception 'missing intermediate state %',phase; end if;
-    if n=3 and snapshot is not null then raise exception 'play must finish'; end if;
+    if n>=3 and snapshot is not null then raise exception 'same transaction cannot republish'; end if;
   end loop;
-  if (select count(*) from public.editorial_image_replacement_promotions where article_id=story)<>3
+  if (select count(*) from public.editorial_image_replacement_promotions where article_id=story)<>4
     then raise exception 'audit'; end if;
 end $$;
 rollback;

@@ -12,7 +12,7 @@ import {
 import type { Fixture } from "./liga-match-automation";
 
 async function freezePhoto(match: Fixture, article: Archive, {source,proof,record}: PhotoCandidate, transport: ImageFreezeTransport) {
-  const decision = "liga-photo:" + match.id + ":" + mediaId(source.url);
+  const decision = "liga-photo:" + match.id + ":" + mediaId(source.url) + (record ? "" : ":iptc2");
   let photo: VerifiedPhoto | null = null;
   const image = await freezeEditorialImage(decision,source.url,{
     ...transport,
@@ -29,7 +29,7 @@ async function freezePhoto(match: Fixture, article: Archive, {source,proof,recor
           && createHash("sha256").update(file.bytes).digest("hex")!==record.sha256)) throw new Error("photo-mismatch");
         photo={stage:"play",caption:record.caption};
       } else photo = verifiedPhoto(match,proof,meta.iptc);
-      if (!photo || (!canAdvance(match,photo.stage,article.stage) && !(record && article.after))) throw new Error("photo-needs-review");
+      if (!photo || !canAdvance(match,photo.stage,article.stage)) throw new Error("photo-needs-review");
       return file;
     },
     async claim(key, url) {
@@ -57,7 +57,7 @@ export async function publishLivePhotos(matches: Fixture[], read: (url: string) 
       : backing.download(url)});
   if (!transport) throw new Error("photo-storage-unavailable");
   // A known match feed remains usable when its front-page link disappears.
-  const cover = targets.some(m=>archiveFor(m)?.stage!=="play")
+  const cover = targets.some(m=>archiveFor(m)?.stage!=="play" || !archiveFor(m)?.page?.startsWith("https://www.abola.pt/"))
     ? await read("https://www.abola.pt/").catch(() => { result.failed++; return ""; }) : "";
   const items = photoPages(cover,targets);
   await Promise.all(targets.map(async match => {
@@ -66,17 +66,17 @@ export async function publishLivePhotos(matches: Fixture[], read: (url: string) 
     if (!article) return;
     try {
       const approved=recordPhoto(match,article,"",now);
-      const primary=card && !approved && article.stage!=="play"
+      const primary=card && !approved
         ? photoCandidates(match,card,await read(card.page).catch(()=>""),now) : [];
       const candidates=primary.slice(0,2);
       // A stale graphic, missing blog or rejected first candidate must not
       // disable a second verified source. Both use the same immutable store.
-      for (let i=0;i<2;i++) {
-        if (i===candidates.length && match.photoGoals?.length && (match.status==="live" || match.status==="halftime")) {
+      const limit=candidates.length;
+      for (let i=0;i<limit+1;i++) {
+        if (i===limit && (match.status==="live" || match.status==="halftime")) {
           const second=recordPhoto({...match,coverage:{...match.coverage,approvedPhoto:undefined}},
             article,await read("https://www.record.pt/").catch(()=>""),now);
-          if (second) candidates.push(second.source.url===approved?.source.url ? approved : second);
-          if (approved && second?.source.url!==approved.source.url) candidates.push(approved);
+          if (approved || second) candidates.push(approved ?? second!);
         }
         const candidate=candidates[i];
         if (!candidate) break;
