@@ -146,3 +146,27 @@ test("quatro mais duas e duas mais quatro ficam três mais três, sem mudar not�
     assert.equal(projectLigaPreviews(layout,games).layout,layout);
   }
 });
+
+test("o direto mantém a manchete, a crónica fica à direita e o pós-jogo fica por baixo",()=>{
+  const report=item("cronica","Rio Ave 2-5 Benfica");
+  const coach=item("marco","REAÇÕES | Rio Ave 2-5 Benfica");
+  const other=item("seabra","REAÇÕES | Rio Ave 2-5 Benfica");
+  const review=item("casos","ARBITRAGEM | Rio Ave 2-5 Benfica");
+  const lead=item("porto","DIRETO | Famalicão-Porto");
+  const make=(rest:Item[])=>({...edition(),opening:{slots:slots([lead,...rest])}} as unknown as Layout);
+  for (const status of ["live","halftime"]) {
+    const current=games.map(g=>g.id==="rio"?{...g,status:"finished",home_score:2,away_score:5}:g.id==="fam"?{...g,status}:g);
+    const input=make([report,coach,item("sporting"),other]);
+    const saved=JSON.stringify(input);
+    const result=projectLigaPreviews(input,current).layout;
+    assert.deepEqual(order(result.opening.slots),["porto","marco","seabra","sporting","cronica"]);
+    assert.equal(JSON.stringify(input),saved);
+    assert.deepEqual(result.opening.slots.map(s=>s.item?.sortOrder),[1,2,3,4,5]);
+    const complete=projectLigaPreviews(make([report,coach,review,other]),current).layout;
+    assert.deepEqual(order(complete.opening.slots),["porto","marco","seabra","casos","cronica"]);
+    assert.deepEqual(order(projectLigaPreviews(complete,current).layout.opening.slots),order(complete.opening.slots));
+    const wrong=make([report,item("outra","REAÇÕES | Rio Ave 2-4 Benfica"),item("b"),item("c")]);
+    for (const sample of [wrong,make([report,item("outra","REAÇÕES | Benfica 5-2 Rio Ave"),item("b"),item("c")])])
+      assert.deepEqual(order(projectLigaPreviews(sample,current).layout.opening.slots),order(sample.opening.slots));
+  }
+});

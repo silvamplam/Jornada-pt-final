@@ -8,7 +8,8 @@ import {
 } from "./public-matchday-physical";
 import type { PublicSeasonMatch } from "./public-matchday";
 
-type Match = Pick<PublicSeasonMatch,"id"|"status"|"homeTeam"|"awayTeam">;
+type Match = Pick<PublicSeasonMatch,"id"|"status"|"homeTeam"|"awayTeam">
+  & Partial<Pick<PublicSeasonMatch,"home_score"|"away_score">>;
 type Story = {label?:string|null; title?:string|null; subtitle?:string|null};
 const plain = (s?:string|null) => (s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 
@@ -90,9 +91,40 @@ function balanceFives(zones:Zone[], fixed:(z:Zone)=>boolean) {
   }
 }
 
+// A live lead has priority over the previous game's follow-up. Match the
+// complete score and both clubs of a finished game before swapping articles.
+// This is a permutation of the five opening items, never a desk write.
+function arrangePostMatch(layout:Layout,matches:readonly Match[]):Layout {
+  const opening=layout.opening.slots;
+  const lead=opening[0]?.item;
+  const focus=openingMatchForLabel(lead?.label,matches);
+  if (!lead || !focus || opening.length!==5 || !matches.some(m=>m.id===focus.id &&
+    (m.status==="live" || m.status==="halftime" || (m.status==="scheduled" && focus.lineups)))) return layout;
+  const rest=items(opening.slice(1));
+  const results=rest.flatMap(story=>{
+    const row=/^(?:(cronica|reacoes|arbitragem)\s*\|\s*)?([^|]+?)\s+(\d{1,2})\s*[-–—]\s*(\d{1,2})\s+([^|]+)$/.exec(plain(story.label));
+    if (!row) return [];
+    const fixture=openingMatchForLabel("ONZES | "+row[2]+"-"+row[5],matches);
+    const game=fixture && matches.find(m=>m.id===fixture.id && m.status==="finished");
+    if (!game || game.home_score!==Number(row[3]) || game.away_score!==Number(row[4])) return [];
+    return [{story,game,kind:row[1]??"cronica"}];
+  });
+  const packages=results.filter(r=>r.kind==="cronica" && results.some(t=>t.game===r.game && t.kind!=="cronica"));
+  if (packages.length!==1) return layout;
+  const {story:report,game}=packages[0];
+  const follow=results.filter(t=>t.game===game && t.kind!=="cronica")
+    .sort((a,b)=>Number(a.kind==="arbitragem")-Number(b.kind==="arbitragem")).map(t=>t.story);
+  const others=rest.filter(i=>i!==report && !follow.includes(i));
+  const active=others.filter(i=>openingMatchForLabel(i.label,matches));
+  const central=[lead,...active,...follow,...others.filter(i=>!active.includes(i))];
+  const slots=[...distribute(opening.slice(0,4),central),...distribute(opening.slice(4),[report])];
+  return slots.every((s,i)=>s===opening[i])?layout:{...layout,opening:{slots}};
+}
+
 // Recompose only the public edition. The desk's placements, article URLs,
 // historical edition, live game, replays and other fixtures stay intact.
 export function projectLigaPreviews(layout:Layout,matches:readonly Match[]) {
+  layout=arrangePostMatch(layout,matches);
   const opening=layout.opening.slots;
   const all=[...items(opening),...items(layout.faixa.slots),...layout.zones.flatMap(z=>items(z.slots))];
   const confirmed=new Set(matches.filter(m=>["live","halftime","finished"].includes(m.status??"")).map(m=>m.id));
