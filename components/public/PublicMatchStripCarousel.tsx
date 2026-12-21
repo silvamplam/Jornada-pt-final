@@ -169,7 +169,7 @@ export default function PublicMatchStripCarousel({
     if (!viewport || !viewport.clientWidth) return;
 
     const live = viewport.querySelector<HTMLElement>("[data-live-focus='true']");
-    const card = live ?? viewport.querySelector<HTMLElement>("[data-upcoming-focus='true']");
+    const card = live ?? viewport.querySelector<HTMLElement>("[data-opening-focus='true']");
     if (!card) {
       lastFocus.current = null;
       return;
@@ -185,7 +185,10 @@ export default function PublicMatchStripCarousel({
     const rect = card.getBoundingClientRect();
     if (rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1) return;
     const left = viewport.scrollLeft + rect.left - bounds.left;
-    viewport.scrollLeft = Math.min(Math.max(0, Math.round(left)), viewport.scrollWidth - width);
+    viewport.scrollTo({
+      left: Math.min(Math.max(0, Math.round(left)), viewport.scrollWidth - width),
+      behavior: previous ? "auto" : "instant"
+    });
   }, []);
 
   useLayoutEffect(() => {

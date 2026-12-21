@@ -26,6 +26,59 @@ import {
 
 const NOW = new Date("2026-07-26T20:05:30.000Z");
 
+test("J15: de domingo em diante abre à direita, salvo um grande apenas à esquerda", () => {
+  const first = { scheduled_date: "2026-12-19", status: "finished", homeTeam: { name: "Alverca" } };
+  const next = { status: "scheduled", kickoff_at: "2026-12-21T18:45:00Z", awayTeam: { name: "Benfica" } };
+  const last = { status: "scheduled", kickoff_at: "2026-12-22T20:45:00Z", homeTeam: { slug: "sporting" } };
+  const now = new Date("2026-12-21T13:45:00Z");
+  const middle = [first, first, first, first, next, next, next];
+  const host = { ...first, awayTeam: { slug: "fc-porto" } };
+  const other = { ...last, homeTeam: { name: "Sporting Clube de Braga" } };
+  for (const [left, right, expected] of [
+    [first, last, last], [first, other, other], [host, last, last], [host, other, host]
+  ] as const) {
+    const matches = [left, ...middle, right];
+    assert.equal(getPublicMatchStripFocus(matches, now), expected);
+    assert.equal(matches[0], left);
+    assert.equal(matches[8], right);
+  }
+  const benfica = { ...first, homeTeam: { name: "SL Benfica" } };
+  assert.equal(getPublicMatchStripFocus([benfica, next, other], now), benfica);
+  const reserves = { ...first, homeTeam: { name: "FC Porto B" } };
+  assert.equal(getPublicMatchStripFocus([reserves, next, other], now), other);
+});
+
+test("muda à meia-noite de Lisboa e volta à agenda antes do domingo da nova jornada", () => {
+  const first = { status: "finished", kickoff_at: "2026-07-24T20:00:00Z" };
+  const next = { status: "scheduled", kickoff_at: "2026-07-26T15:00:00Z" };
+  const last = { status: "scheduled", kickoff_at: "2026-07-27T18:00:00Z" };
+  const matches = [first, next, last];
+  assert.equal(getPublicMatchStripFocus(matches, new Date("2026-07-25T22:59:59Z")), next);
+  assert.equal(getPublicMatchStripFocus(matches, new Date("2026-07-25T23:00:00Z")), last);
+  const friday = { status: "scheduled", scheduled_date: "2026-07-31", kickoff_at: "2026-07-31T20:00:00Z" };
+  const monday = { ...last, kickoff_at: "2026-08-03T19:00:00Z" };
+  assert.equal(getPublicMatchStripFocus([friday, monday], NOW), friday);
+  const midweek = { ...last, kickoff_at: "2026-07-29T19:00:00Z" };
+  assert.equal(getPublicMatchStripFocus([last, midweek], NOW), midweek);
+});
+
+test("o direto e o intervalo prevalecem sobre os extremos e a histórica não se desloca", () => {
+  const first = { status: "finished", scheduled_date: "2026-07-25" };
+  const active = { status: "live", kickoff_at: "2026-07-26T19:00:00Z" };
+  const last = { status: "scheduled", kickoff_at: "2026-07-27T20:00:00Z" };
+  const matches = [first, active, last];
+  assert.equal(getPublicMatchStripFocus(matches, NOW, true), active);
+  active.status = "halftime";
+  assert.equal(getPublicMatchStripFocus(matches, NOW, true), active);
+  active.status = "finished";
+  assert.equal(getPublicMatchStripFocus(matches, NOW, true), last);
+  last.status = "finished";
+  assert.equal(getPublicMatchStripFocus(matches, NOW, true), last);
+  assert.equal(getPublicMatchStripFocus(matches, NOW, false), null);
+  assert.equal(getPublicMatchStripFocus(matches, NOW), null);
+  assert.equal(getPublicMatchStripFocus([], NOW, true), null);
+});
+
 test("depois de oito finais a barra mostra o Benfica-Braga de segunda-feira", () => {
   const games = Array.from({ length: 8 }, () => ({ status: "finished", kickoff_at: null }));
   const next = { status: "scheduled", kickoff_at: "2026-12-14T20:15:00Z" };

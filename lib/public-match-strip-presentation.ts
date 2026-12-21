@@ -2,6 +2,8 @@ import {
   getPublicLiveMinute,
   type LiveMatchClockInput
 } from "@/lib/live-match-clock";
+import { normalizeTeamIdentityKey } from "@/lib/team-identity-key";
+import type { PublicMatchStripTeam } from "@/components/public/PublicMatchStrip";
 
 export function formatKickoffTime(value?: string | null) {
   if (!value) return null;
@@ -108,11 +110,53 @@ function isScheduledStatus(status?: string | null) {
   return !normalized || normalized === "scheduled";
 }
 
-// O estado confirmado prevalece sobre a hora prevista. Não alterar a ordem da barra.
-export function getPublicMatchStripFocus<T extends {
+type FocusMatch = {
   status?: string | null;
   kickoff_at?: string | null;
-}>(matches: readonly T[], now: Date): T | null {
+  scheduled_date?: string | null;
+  homeTeam?: PublicMatchStripTeam | null;
+  awayTeam?: PublicMatchStripTeam | null;
+};
+
+const majorClubs = new Set([
+  "benfica", "sl-benfica", "sport-lisboa-e-benfica", "slb",
+  "porto", "fc-porto", "futebol-clube-do-porto", "fcp",
+  "sporting", "sporting-cp", "sporting-clube-de-portugal", "scp"
+]);
+
+function hasMajorClub(match: FocusMatch) {
+  return [match.homeTeam, match.awayTeam].some(team => {
+    const identity = team?.slug?.trim() || team?.name?.trim() || team?.public_name?.trim()
+      || team?.short_name?.trim() || team?.code?.trim();
+    return identity && majorClubs.has(normalizeTeamIdentityKey(identity));
+  });
+}
+
+const lisbonDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Lisbon" });
+
+function fixtureDay(match: FocusMatch) {
+  if (match.scheduled_date) return match.scheduled_date;
+  const kickoff = Date.parse(match.kickoff_at ?? "");
+  return Number.isFinite(kickoff) ? lisbonDay.format(kickoff) : null;
+}
+
+function hasReachedMatchdaySunday(first: FocusMatch, last: FocusMatch, now: Date) {
+  const date = fixtureDay(first);
+  const end = fixtureDay(last);
+  if (!date || (end && end < date)) return false;
+  // Datas civis de Lisboa. O domingo mais próximo do primeiro jogo também
+  // cobre as jornadas de segunda a quarta, sem confundir a jornada seguinte.
+  const sunday = new Date(date + "T00:00:00Z");
+  if (!Number.isFinite(sunday.getTime())) return false;
+  const day = sunday.getUTCDay();
+  sunday.setUTCDate(sunday.getUTCDate() + (day > 3 ? 7 - day : -day));
+  return lisbonDay.format(now) >= sunday.toISOString().slice(0, 10);
+}
+
+// O estado confirmado prevalece sobre a hora prevista. Não alterar a ordem da barra.
+export function getPublicMatchStripFocus<T extends FocusMatch>(
+  matches: readonly T[], now: Date, currentMatchday?: boolean
+): T | null {
   let next: T | null = null;
   let nextTime = Infinity;
   for (const match of matches) {
@@ -125,7 +169,13 @@ export function getPublicMatchStripFocus<T extends {
       nextTime = time;
     }
   }
-  return next;
+  // Na leitura, sem o estado da Mesa, conservar a barra de jornadas concluídas.
+  const current = currentMatchday ?? (next !== null);
+  if (!current || matches.length < 2) return next;
+  const first = matches[0];
+  const last = matches[matches.length - 1];
+  if (!hasReachedMatchdaySunday(first, last, now)) return next;
+  return hasMajorClub(first) && !hasMajorClub(last) ? first : last;
 }
 
 export function formatPublicMatchStripScore(
