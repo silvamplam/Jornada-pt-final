@@ -62,6 +62,7 @@ import { readPublicMatchChronicleLinks } from "@/lib/public-match-chronicles";
 import PublicMatchStrip from "@/components/public/PublicMatchStrip";
 import PublicMatchStripProvider from "@/components/public/PublicMatchStripProvider";
 import PublicOpeningScore from "@/components/public/PublicOpeningScore";
+import { projectLigaPreviews } from "@/lib/public-liga-preview-relevance";
 import { openingMatchForLabel } from "@/lib/public-opening-score";
 import { readMatchSummariesForDays } from "@/lib/public-match-strip-summaries.server";
 import PublicSideAdvertisement from "@/components/public/PublicSideAdvertisement";
@@ -2625,10 +2626,13 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
   const usePublishedReferenceComposition =
     publicEditorialAuthority === "published_reference_composition";
 
+  const previews = publicEditorialAuthority === "editorial_snapshot" && editorialRead.kind === "physical"
+    && isManagedByEditorialDesk && competitionSlug === "liga-portugal"
+    ? projectLigaPreviews(editorialRead, context.matchesForMatchday) : null;
   const physicalSnapshot =
     publicEditorialAuthority === "editorial_snapshot"
     && editorialRead.kind === "physical"
-      ? editorialRead
+      ? previews?.layout ?? editorialRead
       : null;
 
   const thematicSnapshot =
@@ -3259,7 +3263,7 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
         imageUrl: cleanReferenceSnapshotText(item.image_url_snapshot),
         linkUrl: cleanReferenceSnapshotText(item.link_url_snapshot)
       }))
-    : context.latestNews.map((item) => ({
+    : context.latestNews.filter(item => !previews || previews.keepLatest(item)).map((item) => ({
         id: item.id,
         timeLabel: item.time_label || "",
         timeLabelColor: item.time_label_color?.trim() || null,

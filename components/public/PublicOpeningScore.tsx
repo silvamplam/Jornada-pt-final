@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { openingScore, type OpeningFixture } from "@/lib/public-opening-score";
 import { getPublicTeamName } from "@/lib/public-team-name";
 import type { PublicMatchStripTeam } from "./PublicMatchStrip";
@@ -34,6 +35,8 @@ function TeamRow({ team, goals }: { team: ReturnType<typeof club>; goals: number
 
 export default function PublicOpeningScore({ fixture }: { fixture: OpeningFixture }) {
   const snapshot = useMatchStripSnapshot();
+  const watchPhoto = snapshot?.watchPhoto;
+  useEffect(() => watchPhoto?.(fixture.id), [watchPhoto,fixture.id]);
   const match = snapshot?.currentMatches.find(item => item.id === fixture.id);
   if (!snapshot || !match?.homeTeam || !match.awayTeam) return null;
   const score = openingScore(fixture, match, new Date(snapshot.nowMs));

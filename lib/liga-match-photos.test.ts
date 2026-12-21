@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import sharp from "sharp";
+import { publishLivePhotos } from "./liga-match-photos.server";
+import type { ImageFreezeTransport } from "./editorial-image-freeze.server";
+import { photoPages, photoCandidates, mediaId, type Archive } from "./liga-match-photos";
 import { archiveFor, livePhotoSources, livePhotoProof, photoCaption, verifiedCaption, agencyFields } from "./liga-match-photos";
 import type { Fixture } from "./liga-match-automation";
 
@@ -60,4 +64,106 @@ test("os dados de agência têm de confirmar o dia, os dois clubes, a prova e o 
   assert.equal(verifiedCaption(game,new Map(tags).set(120,tags.get(120)!.replace("Primeira Liga","Taça"))),null);
   assert.equal(verifiedCaption({ ...game,away: "Marítimo" },tags),null);
   assert.equal(agencyFields(Buffer.from("8BIM")),null);
+});
+
+const before = new Date("2026-12-20T20:10Z");
+const onzes:Archive = {...archive,label:"ONZES | Santa Clara-Vitória SC"};
+const pre:Fixture = {...game,status:"scheduled",coverage:{article:"a",ready:true},archive:[onzes]};
+const preBlog = blog.replace("21:21Z","20:09Z").replace("20261220211958","20261220195500")
+  .replace('"@type":"LiveBlogPosting"','"@type":"LiveBlogPosting","@id":"https://www.abola.pt/#/schema/LiveBlogPosting/one"');
+const arrival="Chegada ao estádio - Foto: Santa Clara";
+const warmup="Aquecimento da equipa - Foto: Santa Clara";
+const oldCard=cover.replace("20122026","19122026").replace(".jpeg",".png");
+const second=url.replace("27f17428","b7f17428");
+const third=url.replace("27f17428","c7f17428");
+const post=(caption:string,src=second)=>'<div wire:key="post-abc"><picture><img src="'+src+'?operations=fit(737:)"></picture><span>'+caption+'</span></div>';
+const timeline=(posts:string,id="one")=>"<div wire:snapshot='"+JSON.stringify({memo:{name:"liveblog"},data:{blog:[{id}]}})+"'>"+posts+"</div>";
+
+test("onzes sem confirmação, outro artigo e uma imagem manual ficam fora da procura",async()=>{
+  const ignore:Fixture[]=[{...pre,coverage:{ready:false,article:"a"}},{...pre,coverage:{ready:true,article:"b"}},
+    {...pre,archive:[{...onzes,caption:"Escolha manual"}]},{...pre,archive:[{...onzes,stage:"warmup",page}]},
+    {...game,archive:[{...archive,stage:"play",page}]},{...game,coverage:{linked:true},archive:[archive]}];
+  for (const m of ignore) assert.equal(archiveFor(m),null);
+  const result=await publishLivePhotos(ignore,async()=>assert.fail("sem leituras"),before);
+  assert.equal(result.looking,0);
+});
+
+test("a fase vem da legenda ou da agência e uma fotografia prévia não se transforma em ação",()=>{
+  for(const [caption,expected] of [[arrival,/^Chegada ao estádio/],[warmup,/^Aquecimento antes/]] as const) {
+    const html=preBlog.replaceAll(alt,caption);
+    const evidence=livePhotoProof(pre,{page,url,alt:caption},html,before);
+    assert.match(photoCaption(pre,evidence!)!,expected);
+    assert.equal(livePhotoProof(game,{page,url,alt:caption},blog.replaceAll(alt,caption),new Date("2026-12-20T21:25Z")),null);
+  }
+  for(const caption of [alt,"Treino antes do jogo - Foto: Santa Clara","Chegada dos adeptos ao estádio - Foto: Santa Clara",
+    "Aquecimento - Foto: Benfica","Imagem de arquivo - Foto: Santa Clara"]) {
+    const evidence=livePhotoProof(pre,{page,url,alt:caption},preBlog.replaceAll(alt,caption),before);
+    assert.ok(!evidence || !photoCaption(pre,evidence));
+  }
+  const fields=new Map([[55,"20261220"],[110,"LUSA"],[80,"LUÍS LOPES"],
+    [120,"Jogadores do Santa Clara no aquecimento antes do jogo da Primeira Liga frente ao Vitória SC, 20 de dezembro de 2026."]]);
+  assert.match(verifiedCaption(pre,fields)!,/^Aquecimento.*Luís Lopes\/Lusa/);
+  assert.equal(verifiedCaption(game,fields),null);
+  assert.equal(verifiedCaption(pre,new Map(fields).set(120,fields.get(120)!.replace("Vitória SC","Braga"))),null);
+});
+
+test("um grafismo antigo não esconde o direto e só as fotos da ficha correta avançam",()=>{
+  const card=photoPages(oldCard,[pre]).get(game.id)!;
+  assert.equal(card.covers.size,0);
+  const body=preBlog.replaceAll(url,"old.png");
+  const candidates=(html:string)=>photoCandidates(pre,card,html,before);
+  const photos=timeline(post(arrival)+post(warmup,third));
+  assert.deepEqual(candidates(body+photos).map(c=>c.proof.stage),["warmup","arrival"]);
+  for(const html of [body+post(arrival),body+timeline(post(arrival),"other"),body.replace("Jornada 15","Jornada 14")+photos,
+    body+timeline(post(arrival,second.replace("20122026","19122026"))),body+timeline(post(warmup,third.replace("sportal365images.com","other.invalid"))),
+    body.replace("20:09Z","21:09Z")+photos,body+timeline(post("Aquecimento de arquivo - Foto: Santa Clara"))]){
+    assert.equal(candidates(html).length,0);
+  }
+  const after={...pre,archive:[{...onzes,stage:"arrival" as const,page,caption:arrival,seen:[mediaId(second)]}]};
+  assert.equal(photoCandidates(after,photoPages("",[after]).get(game.id)!,body+photos,before).length,1);
+  assert.equal(photoPages(oldCard+oldCard.replace("11216382","11216383"),[pre]).get(game.id),null);
+});
+
+test("o mesmo artigo passa da chegada ao aquecimento e ao jogo, com quatro prévias por original",async()=>{
+  const records:Record<string,string>[]=[];
+  const reads:string[]=[],downloads:string[]=[],previews:string[]=[];
+  const transport:ImageFreezeTransport={
+    origin:"https://local.invalid",
+    previews:{exists:async()=>false,readOriginal:async()=>assert.fail("releitura"),list:async()=>[],
+      async writePreview(path){previews.push(path);return "created";}},
+    async download(src){
+      downloads.push(src);
+      const bytes=await sharp({create:{width:1280,height:720,channels:3,background:{r:11,g:22,b:downloads.length*50}}}).jpeg().toBuffer();
+      return {contentType:"image/jpeg",finalUrl:src,bytes};
+    },
+    async claim(key,sourceUrl){return {owned:true,decision:{key,sourceUrl,state:"acquiring",image:null}};},
+    bind:async()=>{},finish:async()=>{},writeOriginal:async()=>"created",originalExists:async()=>false,
+  };
+  let article={...onzes};
+  for (const [phase,src,caption] of [["arrival",second,arrival],["warmup",third,warmup],["play",url,alt]] as const) {
+    const live=phase==="play";
+    if(live) article={...article,label:archive.label,version:"saída"};
+    const fixture={...pre,status:live?"live" as const:"scheduled" as const,archive:[article]};
+    const result=await publishLivePhotos([fixture],async link=>{
+      reads.push(link);
+      if(link===page) return live ? blog : preBlog.replaceAll(url,"old.png")+timeline(post(caption,src));
+      return live?cover:oldCard;
+    },live?new Date("2026-12-20T21:25Z"):before,transport,async<T>(path:string,init:RequestInit)=>{
+      assert.equal(path,"rpc/liga_publish_photo_v2");
+      records.push(JSON.parse(String(init.body)));
+      return [{published:true}] as T[];
+    });
+    assert.deepEqual(result,{looking:1,changed:1,review:0,failed:0});
+    const receipt=records.at(-1)!;
+    assert.equal(receipt.p_stage,phase);
+    assert.equal(receipt.p_article,onzes.id);
+    assert.equal(receipt.p_previous,article.image);
+    assert.equal(receipt.p_version,article.version);
+    assert.equal(receipt.p_page,page);
+    assert.equal(receipt.p_source,src);
+    article={...article,page,stage:phase,image:receipt.p_photo,caption:receipt.p_caption,version:phase};
+  }
+  assert.equal(reads.length,6);
+  assert.deepEqual(downloads,[second,third,url]);
+  assert.equal(new Set(previews).size,12);
 });

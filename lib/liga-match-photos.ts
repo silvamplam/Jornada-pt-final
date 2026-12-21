@@ -1,17 +1,23 @@
-import { load } from "cheerio";
+import { load, type CheerioAPI } from "cheerio";
 import { key, type Fixture } from "./liga-match-automation";
+import { livePair } from "./liga-match-copy";
 import { normalizeAgendaTvText as norm } from "./matchday-agenda-tv-sync";
 
-export type Archive = { id: string; label: string; image: string; caption: string; version: string };
+export type PhotoStage = "arrival" | "warmup" | "play";
+export type Archive = { id: string; label: string; image: string; caption: string; version: string;
+  stage?: PhotoStage; page?: string; seen?: string[] };
 
 export function archiveFor(match: Fixture) {
+  if (match.coverage?.linked) return null;
   const found = match.archive?.filter(row => {
-    if (!row.image || !row.version || !/\barquivo\b/i.test(row.caption)) return false;
-    const parts = row.label.split("|").map(p => p.trim());
-    const live = parts.findIndex(p => /^(?:onzes(?: oficiais)?|(?:em )?direto|ao vivo)$/i.test(p));
-    if (parts.length !== 2 || live < 0) return false;
-    const teams = parts[1 - live].split(/\s+\d{1,2}\s*[-–—]\s*\d{1,2}\s+|\s*[-–—]\s*|\s+x\s+/i);
-    return teams.length === 2 && key(teams[0], teams[1]) === key(match.home, match.away);
+    if (!row.image || !row.version || (match.coverage?.article && match.coverage.article !== row.id)) return false;
+    if (row.stage ? !["arrival","warmup"].includes(row.stage) || !row.page : !/\barquivo\b/i.test(row.caption)) return false;
+    const pair = livePair(row.label);
+    if (!pair || key(pair.home,pair.away) !== key(match.home,match.away)) return false;
+    if (match.status === "scheduled") {
+      return pair.lineups && match.coverage?.ready && match.coverage.article === row.id && row.stage !== "warmup";
+    }
+    return true;
   });
   return found?.length === 1 ? found[0] : null;
 }
@@ -21,30 +27,62 @@ function localDay(match: Fixture) {
     .format(new Date(match.kickoff_at)).split("-");
 }
 
-// A photograph must belong to this particular live-blog card. Never source
-// other stories on the same page or use the social graphic for the fixture.
+const publisher = "https://www.abola.pt";
 export type PhotoSource = { page: string; url: string; alt: string };
-export function livePhotoSources(html: string, matches: Fixture[]) {
+export function mediaId(url: string) {
+  return url.substring(url.lastIndexOf("/")+1).split(".")[0];
+}
+
+function original(raw: string, match: Fixture) {
+  const url = URL.parse(raw);
+  if (!url || url.origin !== "https://sportal365images.com" || url.username || url.password) return null;
+  const path = /^\/process\/smp-images-production\/abola\.pt\/(\d{8})\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.(?:jpe?g|webp)$/.exec(url.pathname);
+  return path && path[1] === localDay(match).reverse().join("") ? url.origin + url.pathname : null;
+}
+
+function pagePairs(raw: string) {
+  const link = URL.parse(raw,publisher);
+  if (!link || link.origin !== publisher || link.username || link.password || link.search || link.hash) return null;
+  const fixture = /^\/futebol\/jogo\/([a-z0-9-]+)-\d+\/liveblog$/.exec(link.pathname);
+  if (!fixture) return null;
+  const parts = fixture[1].split("-");
+  const pairs = parts.slice(1).map((_, i) => key(parts.slice(0,i+1).join(" "),parts.slice(i+1).join(" ")));
+  return { page:link.href, pairs };
+}
+
+// Discover the live page even while its card is still a graphic or a portrait.
+// A stored page is revalidated against the event on every visit.
+export type PhotoPage = { page: string; covers: Map<string, PhotoSource> };
+export function photoPages(html: string, matches: Fixture[]) {
   const $ = load(html);
-  const items = new Map<string, Map<string, PhotoSource>>();
-  $('a[href*="/futebol/jogo/"][href$="/liveblog"] img[src]').each((_, image) => {
-    const link = URL.parse($(image).closest("a").attr("href") || "", "https://www.abola.pt");
-    if (link?.origin !== "https://www.abola.pt") return;
-    const fixture = /^\/futebol\/jogo\/([a-z0-9-]+)-\d+\/liveblog$/.exec(link.pathname);
-    if (!fixture) return;
-    const parts = fixture[1].split("-");
-    const pairs = parts.slice(1).map((_, i) => key(parts.slice(0, i+1).join(" "), parts.slice(i+1).join(" ")));
-    const candidates = matches.filter(m => pairs.includes(key(m.home,m.away)));
-    const url = URL.parse($(image).attr("src") || "");
-    if (candidates.length !== 1 || !url || url.origin !== "https://sportal365images.com" || url.username || url.password) return;
-    const path = /^\/process\/smp-images-production\/abola\.pt\/(\d{8})\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.jpe?g$/.exec(url.pathname);
-    const match = candidates[0];
-    if (!path || path[1] !== localDay(match).reverse().join("")) return;
-    const urls = items.get(match.id) ?? new Map<string, PhotoSource>();
-    const original = url.origin + url.pathname;
-    urls.set(original, { page: link.href, url: original, alt: $(image).attr("alt")?.trim() ?? "" });
-    items.set(match.id, urls);
+  const items = new Map<string, PhotoPage | null>();
+  for (const match of matches) {
+    const saved = archiveFor(match)?.page;
+    const page = saved && pagePairs(saved);
+    if (page && page.pairs.includes(key(match.home,match.away))) items.set(match.id,{page:page.page,covers:new Map()});
+  }
+  $('a[href*="/futebol/jogo/"][href$="/liveblog"]').each((_, el) => {
+    const route = pagePairs($(el).attr("href") || "");
+    if (!route) return;
+    const matchesHere = matches.filter(m => route.pairs.includes(key(m.home,m.away)));
+    if (matchesHere.length !== 1) return;
+    const match = matchesHere[0];
+    const current = items.get(match.id);
+    if (current === null) return;
+    if (current && current.page !== route.page) { items.set(match.id,null); return; }
+    const page = current ?? {page:route.page,covers:new Map<string,PhotoSource>()};
+    $(el).find("img[src]").each((_,image) => {
+      const url = original($(image).attr("src") || "",match);
+      if (url) page.covers.set(url,{page:page.page,url,alt:$(image).attr("alt")?.trim() ?? ""});
+    });
+    items.set(match.id,page);
   });
+  return items;
+}
+
+export function livePhotoSources(html: string, matches: Fixture[]) {
+  const items = new Map<string, Map<string, PhotoSource>>();
+  for (const [id,card] of photoPages(html,matches)) if (card?.covers.size) items.set(id,card.covers);
   return items;
 }
 
@@ -85,34 +123,61 @@ const names: Record<string, string[]> = {
   porto: ["fc porto","futebol clube do porto"],
 };
 
-export function verifiedCaption(match: Fixture, fields: Map<number, string> | null) {
+type Evidence = { club: string | null; stage?: PhotoStage };
+export type VerifiedPhoto = { stage: PhotoStage; caption: string };
+const excluded = /\b(arquivo|treino|amigavel|taca|liga 2|ii liga|segunda liga|feminino|sub 23|montagem|ilustracao|antevisao|fotomontagem|grafismo|adeptos|claque)\b/;
+
+function scene(text: string): PhotoStage | null {
+  const arrival = /\b(chegada|chegam|chega|chegaram|chegou|desembarque|desembarcam|descem? do autocarro)\b/.test(text)
+    && /\b(estadio|recinto|autocarro|comitiva|equipa|jogadores|plantel|delegacao)\b/.test(text);
+  const warmup = /\b(aquecimento|aquecem|aquece|aquecer|exercicios de ativacao)\b/.test(text);
+  if (arrival && warmup) return null;
+  if (warmup) return "warmup";
+  if (arrival) return "arrival";
+  if (/\b(antes|pre jogo|chegada|entrada em campo|onzes|veste|balneario)\b/.test(text)) return null;
+  return /\b(disputam?|rematam?|defendem?|celebram?|festejam?|marcam?|lance|com a bola|acao|golo|duelo)\b/.test(text) ? "play" : null;
+}
+
+export function canAdvance(match: Fixture, stage: PhotoStage, previous?: PhotoStage) {
+  if (previous === "play") return false;
+  if (match.status !== "scheduled") return stage === "play";
+  return !!match.coverage?.ready && !!match.coverage.article &&
+    (stage === "warmup" ? previous !== "warmup" : stage === "arrival" && !previous);
+}
+
+function describe(m: Fixture, stage: PhotoStage, credit: string): VerifiedPhoto {
+  const pair = m.home + " e " + m.away;
+  const lead = stage === "arrival" ? "Chegada ao estádio para o jogo entre " + pair
+    : stage === "warmup" ? "Aquecimento antes do jogo entre " + pair : pair;
+  return {stage,caption:lead + " na " + m.round_no + ".ª jornada da Liga Portugal. Foto de " + credit + ", via A BOLA."};
+}
+
+function agencyPhoto(match: Fixture, fields: Map<number, string> | null) {
   if (!fields || norm(fields.get(110) ?? "") !== "lusa") return null;
   const author = fields.get(80) ?? "";
   if (!/^[\p{L}][\p{L} .'-]{2,79}$/u.test(author)) return null;
   const text = " " + norm(fields.get(120) ?? "") + " ";
-  const [year, month, day] = localDay(match);
-  if (fields.get(55) !== year+month+day
+  const [year,month,day] = localDay(match);
+  const stage = scene(text);
+  if (!stage || !canAdvance(match,stage) || fields.get(55) !== year+month+day
       || !text.includes(" " + Number(day) + " de " + monthNames[Number(month)-1] + " de " + year + " ")
       || !/\b(primeira liga|i liga|1 a liga|liga portugal|liga betclic)\b/.test(text)
-      || !/\b(jogo|partida|encontro)\b/.test(text)
-      || !/\b(disputa|remata|defende|celebra|festeja|marca|lance|bola|acao)\b/.test(text)
-      || /\b(arquivo|treino|amigavel|taca|liga 2|ii liga|segunda liga|feminino|sub 23|aquecimento|montagem)\b/.test(text)) return null;
+      || !/\b(jogo|partida|encontro)\b/.test(text) || excluded.test(text)) return null;
   const clubs = key(match.home,match.away).split("|");
   if (!clubs.every(club => (names[club] ?? [club]).some(n => text.includes(" " + n + " ")))) return null;
   const credit = author.toLocaleLowerCase("pt-PT").replace(/(^|[ -])\p{L}/gu, part => part.toLocaleUpperCase("pt-PT"));
-  return match.home + " e " + match.away + " na " + match.round_no + ".ª jornada da Liga Portugal. Foto de " + credit + "/Lusa, via A BOLA.";
+  return describe(match,stage,credit+"/Lusa");
+}
+
+export function verifiedCaption(match: Fixture, fields: Map<number,string> | null) {
+  return agencyPhoto(match,fields)?.caption ?? null;
 }
 
 type Item = { "@type": string; "@id": string; startDate?: string; name?: string; description?: string;
   mainEntityOfPage?: { "@id": string }; about?: { "@id": string }; image?: { "@id": string }[]; dateModified?: string };
 
-// A club image has no agency byline. Require the exact event, the original
-// named as its lead image, a new media record after kick-off, and the same
-// participating club credited on both the cover and the live page.
-export function livePhotoProof(match: Fixture, source: PhotoSource, html: string, now: Date) {
-  const $ = load(html);
-  if ($('link[rel="canonical"]').attr("href") !== source.page
-    || $('meta[property="og:image"]').attr("content")?.split("?")[0] !== source.url) return null;
+function eventPage(match: Fixture, page: string, $: CheerioAPI, now: Date) {
+  if ($('link[rel="canonical"]').attr("href") !== page) return null;
   const graph: Item[] = [];
   $('script[type="application/ld+json"]').each((_, el) => {
     try {
@@ -122,30 +187,116 @@ export function livePhotoProof(match: Fixture, source: PhotoSource, html: string
     } catch { /* Missing evidence does not authorise an image. */ }
   });
   const start = Date.parse(match.kickoff_at);
-  const event = graph.filter(x => x["@type"] === "SportsEvent" && x.mainEntityOfPage?.["@id"] === source.page
+  const event = graph.filter(x => x?.["@type"] === "SportsEvent" && x.mainEntityOfPage?.["@id"] === page
     && x.name === "Liga Portugal Betclic Jornada " + match.round_no && Date.parse(x.startDate ?? "") === start);
   const clubs = event[0]?.description?.split(/\s+vs\.?\s+/i);
   if (event.length !== 1 || !event[0]["@id"] || clubs?.length !== 2
     || key(clubs[0],clubs[1]) !== key(match.home,match.away)) return null;
-  const blogs = graph.filter(x => x["@type"] === "LiveBlogPosting" && x.mainEntityOfPage?.["@id"] === source.page
-    && x.about?.["@id"] === event[0]["@id"] && x.image?.[0]?.["@id"]?.split("?")[0] === source.url);
-  const stamp = Date.parse(blogs[0]?.dateModified ?? "");
-  if (blogs.length !== 1 || !Number.isFinite(stamp) || stamp < start || stamp > now.getTime()+60000) return null;
+  const blogs = graph.filter(x => x?.["@type"] === "LiveBlogPosting" && x.mainEntityOfPage?.["@id"] === page
+    && x.about?.["@id"] === event[0]["@id"]);
+  if (blogs.length !== 1) return null;
+  const blog = blogs[0], stamp = Date.parse(blog.dateModified ?? "");
+  if (!Number.isFinite(stamp) || stamp > now.getTime()+60000) return null;
+  return { clubs, start, stamp, blog, page };
+}
+
+type EventPage = NonNullable<ReturnType<typeof eventPage>>;
+function clubCredit(alt: string, clubs: string[]) {
+  const name = /(?:^|\s[-–—|]\s*)Foto:\s*([\p{L} .'-]+)$/iu.exec(alt)?.[1]?.trim();
+  return name && clubs.some(c => key(c,c) === key(name,name)) ? name : null;
+}
+
+function leadProof(match: Fixture, source: PhotoSource, event: EventPage, $: CheerioAPI, html: string) {
+  const {start,stamp,blog,clubs} = event;
+  if (original(source.url,match) !== source.url || blog.image?.[0]?.["@id"]?.split("?")[0] !== source.url
+    || $('meta[property="og:image"]').attr("content")?.split("?")[0] !== source.url
+    || stamp < start-(match.status==="scheduled"?4*3600000:0)) return null;
   const alt = $('meta[property="og:image:alt"]').attr("content")?.trim() ?? "";
-  if (/\b(arquivo|treino|amigavel|ilustracao|montagem|antevisao)\b/.test(norm(alt + " " + source.alt))) return null;
-  const club = /^Foto:\s*([\p{L} .'-]+)$/iu.exec(alt)?.[1];
-  if (!club || source.alt !== alt || !clubs.some(name => norm(name) === norm(club))) return { club: null };
+  const text = norm(alt + " " + source.alt);
+  if (excluded.test(text)) return null;
+  const stage = scene(text) ?? undefined;
+  if (stage && !canAdvance(match,stage)) return null;
+  const club = clubCredit(alt,clubs);
+  if (!club || source.alt !== alt) return { club: null, stage };
   const entry = html.replaceAll("&quot;", '"').replaceAll("\\/", "/");
-  const metadata = /"mainMedia":\[\[\[\{"provider":"smp",.{0,150}?"data":\[\{"id":"(\d{14})\d+","description":"([^"]+)"(.{0,2400}?)"entity_type":"image","sensitive_content":false/.exec(entry);
-  if (!metadata || metadata[2] !== alt || !metadata[3].includes('"original":"' + source.url + '"')) return { club: null };
+  const metadata = /"mainMedia":\[\[\[\{"provider":"smp",.{0,400}?"data":\[\{"id":"(\d{14})\d+","description":"([^"]+)"(.{0,2600}?)"entity_type":"image","sensitive_content":false/.exec(entry);
+  if (!metadata || !metadata[3].includes('"original":"' + source.url + '"')) return { club: null,stage };
+  try { if (JSON.parse('"'+metadata[2]+'"') !== alt) return {club:null,stage}; }
+  catch { return null; }
   const media = metadata[1];
   const time = Date.parse(media.slice(0,4)+"-"+media.slice(4,6)+"-"+media.slice(6,8)+"T"
     +media.slice(8,10)+":"+media.slice(10,12)+":"+media.slice(12,14)+"Z");
-  return { club: time >= start && time <= stamp+60000 ? club : null };
+  const pre = match.status==="scheduled";
+  const validTime = time <= stamp+60000 && (pre ? time >= start-4*3600000 && time < start : time >= start);
+  // A bare club byline on the event's lead has no evidence of an arrival
+  // or warm-up. Retain the existing post-kickoff registration check for play.
+  const verified = stage ?? (!pre && /^Foto:/i.test(alt) ? "play" : undefined);
+  return {club: validTime && verified ? club : null,stage:verified};
 }
 
-export function photoCaption(match: Fixture, proof: { club: string | null }, iptc?: Buffer) {
-  if (iptc?.length) return verifiedCaption(match, agencyFields(iptc));
-  if (!proof.club) return null;
-  return match.home + " e " + match.away + " na " + match.round_no + ".ª jornada da Liga Portugal. Foto de " + proof.club + ", via A BOLA.";
+export function livePhotoProof(match: Fixture, source: PhotoSource, html: string, now: Date) {
+  const $ = load(html);
+  const event = eventPage(match,source.page,$,now);
+  return event && leadProof(match,source,event,$,html);
+}
+
+export type PhotoCandidate = { source: PhotoSource; proof: Evidence };
+export function photoCandidates(match: Fixture, card: PhotoPage, html: string, now: Date) {
+  const $ = load(html);
+  const event = eventPage(match,card.page,$,now);
+  const article = archiveFor(match);
+  if (!event || !article) return [];
+  const found = new Map<string,PhotoCandidate>();
+  const add = (source: PhotoSource, proof: Evidence | null) => {
+    if (!proof || article.seen?.includes(mediaId(source.url))
+      || (proof.stage && !canAdvance(match,proof.stage,article.stage))) return;
+    const current = found.get(source.url);
+    if (!current || (proof.stage && !current.proof.stage)) found.set(source.url,{source,proof});
+  };
+  const lead = original($('meta[property="og:image"]').attr("content") ?? "",match);
+  if (lead) {
+    // When the card is a graphic, only original agency metadata can prove a
+    // different lead. Never infer a club credit from a headline.
+    const source = card.covers.get(lead) ?? {page:card.page,url:lead,alt:""};
+    add(source,leadProof(match,source,event,$,html));
+  }
+
+  // An individual photograph inside the verified feed can precede its
+  // promotion to the front page. No related links, adverts or galleries.
+  $('[wire\\:snapshot]').each((_,root) => {
+    try {
+      const data = JSON.parse($(root).attr("wire:snapshot") ?? "");
+      const id = data?.data?.blog?.[0]?.id;
+      if (data?.memo?.name !== "liveblog" || !id || !event.blog["@id"]?.endsWith("/"+id)) return;
+    } catch { return; }
+    $(root).find('[wire\\:key^="post-"]').each((_,entry) => {
+      const picture = $(entry).find("picture > img[src]");
+      if (picture.length !== 1 || picture.closest("a,aside,nav,footer").length) return;
+      const url = original(picture.attr("src") ?? "",match);
+      if (!url) return;
+      const caption = picture.parent().siblings("span").text().trim() || picture.attr("alt")?.trim() || "";
+      const text = norm(caption+" "+(picture.attr("alt") ?? ""));
+      if (excluded.test(text)) return;
+      const stage = scene(text) ?? undefined;
+      // Post text alone never establishes a scene. A caption explicitly
+      // credited to a participant, or the original's IPTC, is required.
+      const club = stage ? clubCredit(caption,event.clubs) : null;
+      add({page:card.page,url,alt:caption},{club,stage});
+    });
+  });
+  const priority = (c:PhotoCandidate) => c.proof.stage==="warmup" ? 3 : c.proof.stage ? 2 : 1;
+  return [...found.values()].sort((a,b)=>priority(b)-priority(a));
+}
+
+export function verifiedPhoto(match: Fixture, proof: Evidence, iptc?: Buffer) {
+  if (iptc?.length) {
+    const agency = agencyPhoto(match,agencyFields(iptc));
+    return agency && (!proof.stage || agency.stage===proof.stage) ? agency : null;
+  }
+  if (!proof.club || !proof.stage || !canAdvance(match,proof.stage)) return null;
+  return describe(match,proof.stage,proof.club);
+}
+
+export function photoCaption(match: Fixture, proof: Evidence, iptc?: Buffer) {
+  return verifiedPhoto(match,proof,iptc)?.caption ?? null;
 }

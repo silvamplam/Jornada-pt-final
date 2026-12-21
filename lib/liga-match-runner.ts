@@ -125,11 +125,17 @@ async function checkLineups(match: Fixture, group: Fixture[], read: Read, write:
   const sheet = officialSheet(await read(url),match,n);
   if (!sheet || (!sheet.teams && c.source)) return false;
   const teams = sheet.teams;
-  const [saved] = await write<{published:boolean}>("rpc/liga_lineups_v1", { method:"POST",
+  const [saved] = await write<{published:boolean; archive?:Fixture["archive"]}>("rpc/liga_lineups_v2", { method:"POST",
     body:JSON.stringify({p_match:match.id,p_round:match.matchday_id,p_kickoff:match.kickoff_at,
       p_version:match.live_revision,p_number:n,p_article:target.id,p_edited:target.version,p_old_label:target.label,
       p_copy:teams ? lineupCopy(match,teams) : null,
       p_players:teams ? {home:teams.home.map(p=>p.id),away:teams.away.map(p=>p.id)} : null }) });
+  if (saved?.published && teams) {
+    // Use the committed version and image immediately, not the stale preview
+    // from the start of this tick. No extra desk read or clock inference.
+    match.coverage = { ...c,ready:true,article:target.id };
+    match.archive = saved.archive;
+  }
   return !!saved?.published;
 }
 
@@ -178,7 +184,8 @@ async function publishUpdate(write: Write, match: Fixture, change: NonNullable<R
 
 export async function runLigaAutomation(write: Write, read: Read = readLigaPage, now = new Date(),
   photos?: typeof import("./liga-match-photos.server").publishLivePhotos) {
-  const fixtures = await write<Fixture>("rpc/liga_desk_fixtures_v3", { method: "POST", body: "{}" });
+  const batch = await write<Fixture>("rpc/liga_desk_fixtures_v3", { method: "POST", body: "{}" });
+  const fixtures = batch.map(m => ({ ...m }));
   const result = { consideredCount: fixtures.length, reports: 0, boards: 0, confirmed: 0,
     clocks: 0, headlines: 0, editorialConflicts: 0, summaries: 0, failedCount: 0, lineups:0, chronicles:0 };
   const groups = new Map<string, Fixture[]>();
@@ -243,7 +250,10 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
         if (row.edited) result.headlines++;
         if (row.linked) result.chronicles++;
         result.clocks++;
-        if (change.status === "finished") finals.push({ ...match, ...change, ...row });
+        // The downstream photo search must see a confirmed kick-off immediately.
+        Object.assign(match,change,row);
+        if (row.linked || missed) match.archive = null;
+        if (change.status === "finished") finals.push(match);
       } catch { result.failedCount++; }
     }));
     if (!finals.length) return;

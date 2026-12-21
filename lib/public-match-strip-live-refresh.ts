@@ -122,12 +122,17 @@ export function pendingSummaryIds(matches: readonly (StripMatch & { summary?: un
 // including a recently finished game whose video became available first.
 export function pendingPublicationIds(matches: readonly (StripMatch & {
   summary?: unknown; chronicleHref?: string; beforeEvent?: unknown; match_press_links?: unknown;
-})[], nowMs: number, confirmed?: ReadonlySet<string>) {
+})[], nowMs: number, phases?: ReadonlyMap<string,string>, visiblePhotos?: ReadonlyMap<string,number>) {
   const pending = matches.filter(m => {
     const age = nowMs - Date.parse(m.kickoff_at ?? "");
+    const watching = visiblePhotos?.has(m.id) === true;
+    const phase = phases?.get(m.id);
     if (m.status === "scheduled") {
       return m.match_press_links !== undefined && age >= -90 * 60000 && age < 0
-        && (!confirmed?.has(m.id) || age >= -3 * 60000 || new Date(nowMs).getUTCMinutes() % 5 === 0);
+        && (!phase || (watching && phase !== "warmup") || age >= -3 * 60000 || new Date(nowMs).getUTCMinutes() % 5 === 0);
+    }
+    if (m.status === "live" || m.status === "halftime") {
+      return watching && m.match_press_links !== undefined && age >= 0 && age < 5*3600000 && phase !== "play";
     }
     return m.status === "finished" && age >= 0 && age < 5*3600000
       && (!m.summary || (m.beforeEvent && !m.chronicleHref));

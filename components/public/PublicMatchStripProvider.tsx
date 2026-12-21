@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { CopyState } from "@/lib/liga-match-copy";
 import type { PublicMatchSummary } from "@/lib/public-match-summary-links";
@@ -43,6 +43,7 @@ export function mergeVisibleMatches(current: VisibleMatch[], updates: PublicMatc
 const MatchStripContext = createContext<{
   currentMatches: VisibleMatch[];
   nowMs: number;
+  watchPhoto: (id:string) => () => void;
 } | null>(null);
 
 export function useMatchStripSnapshot() {
@@ -158,9 +159,20 @@ export default function PublicMatchStripProvider({ matches, children }: {
   }, [matchIdsKey]);
 
   const opened = useRef(nowMs);
-  const confirmed = useRef(new Set<string>());
+  const photoPhases = useRef(new Map<string,string>());
+  // Only watch for action photos on surfaces actually showing this match.
+  const visiblePhotos = useRef(new Map<string,number>());
+  const watchPhoto = useCallback((id:string) => {
+    const counts = visiblePhotos.current;
+    counts.set(id,(counts.get(id) ?? 0)+1);
+    return () => {
+      const remaining = (counts.get(id) ?? 1)-1;
+      if (remaining) counts.set(id,remaining);
+      else counts.delete(id);
+    };
+  },[]);
   const [stamp, setStamp] = useState(0);
-  const missing = pendingPublicationIds(currentMatches, nowMs, confirmed.current);
+  const missing = pendingPublicationIds(currentMatches, nowMs, photoPhases.current, visiblePhotos.current);
   const summaryMinute = Math.floor((nowMs - 15000) / 60000);
   useEffect(() => {
     if (!missing || document.visibilityState !== "visible" || !navigator.onLine) return;
@@ -171,12 +183,15 @@ export default function PublicMatchStripProvider({ matches, children }: {
         const response = await fetch("/api/public/matches/summaries?ids=" + encodeURIComponent(missing),
           { credentials: "omit", signal: controller.signal });
         if (!response.ok) return;
-        const { summaries = {}, chronicles = {}, changes = {} } = await response.json() as {
+        const { summaries = {}, chronicles = {}, changes = {}, phases = {} } = await response.json() as {
           summaries?: Record<string, PublicMatchSummary>; chronicles?: Record<string,string>;
-          changes?: Record<string,string>;
+          changes?: Record<string,string>; phases?: Record<string,string>;
         };
         if (controller.signal.aborted) return;
-        for (const id of missing.split(",")) if (changes[id]) confirmed.current.add(id);
+        for (const id of missing.split(",")) {
+          if (phases[id]) photoPhases.current.set(id,phases[id]);
+          else if (changes[id]) photoPhases.current.set(id,"lineups");
+        }
         const published = Math.max(0, ...missing.split(",").map(id => Date.parse(changes[id]) || 0));
         if (published > opened.current) setStamp(old => Math.max(old,published));
         if (!Object.keys(summaries).length && !Object.keys(chronicles).length) return;
@@ -198,7 +213,7 @@ export default function PublicMatchStripProvider({ matches, children }: {
   }, [missing, summaryMinute]);
 
   return (
-    <MatchStripContext.Provider value={{ currentMatches, nowMs }}>
+    <MatchStripContext.Provider value={{ currentMatches, nowMs, watchPhoto }}>
       {stamp > 0 ? <RefreshEdition stamp={stamp} /> : null}
       {children}
     </MatchStripContext.Provider>
