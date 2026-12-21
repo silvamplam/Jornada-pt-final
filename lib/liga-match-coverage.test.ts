@@ -329,3 +329,57 @@ test("o relato e a crónica adotam o nome do onze para o mesmo clube, camisola e
   assert.equal(scorerName(m,{...facts.goals![0],side:"home"}),"Zaidu Sanusi");
   assert.equal(scorerName(m,{...facts.goals![0],player:"Outro Nome"}),"Outro Nome");
 });
+
+test("o pós-título provisório acompanha a reviravolta até ao 2-5 e não fica pelo 1-1",()=>{
+  const m={...game,home:"Rio Ave",away:"Benfica"};
+  const facts={phase:"finished" as const,home:2,away:5,minute:90,added:false,date:"2026-12-21",
+    goals:["Tamble","Bah","Pavlidis","Pavlidis","Echeverri","Sellouki","Sudakov"].map((player,i)=>({
+      side:i===0 || i===5?"home" as const:"away" as const,minute:[11,19,32,58,65,84,86][i],added:0,player,penalty:i===2 || i===3
+    }))};
+  const copy=provisionalReport(m,2,5,facts);
+  assert.match(copy.title!,/Pavlidis bisa na reviravolta do Benfica/);
+  assert.match(copy.subtitle,/Tamble.*Bah.*Pavlidis.*dois penáltis.*Sudakov.*2-5/);
+  assert.match(copy.body,/1-2.*32 minutos.*penálti.*\n\n.*1-3.*58 minutos.*Echeverri.*Sellouki.*Sudakov.*2-5/);
+  for (const r of [{...facts,phase:"live" as const},{...facts,home:3},{...facts,goals:[...facts.goals].reverse()},
+    {...facts,goals:facts.goals.map(g=>({...g,side:"home" as const}))}]){
+    assert.doesNotMatch(JSON.stringify(provisionalReport(m,2,5,r)),/Pavlidis|Tamble|Sudakov/);
+  }
+  const mirrored={...facts,home:5,away:2,goals:facts.goals.map(g=>({...g,side:g.side==="home"?"away" as const:"home" as const}))};
+  assert.match(provisionalReport({...m,home:"Benfica",away:"Rio Ave"},5,2,mirrored).subtitle,/dois penáltis.*3-1.*5-2/);
+});
+test("o empate nos descontos e a resposta decisiva conservam os clubes e o marcador",()=>{
+  const m={...game,home:"Braga",away:"Sporting"};
+  const facts={phase:"finished" as const,home:2,away:2,minute:90,added:false,date:"2026-12-21",
+    goals:["Rui","Gonçalo","Daniel","Francisco"].map((player,i)=>({
+      side:i%2===0?"home" as const:"away" as const,minute:[8,17,60,90][i],added:i===3?3:0,player,penalty:false
+    }))};
+  const copy=provisionalReport(m,2,2,facts);
+  assert.match(copy.title!,/Francisco garante o empate ao Sporting/);
+  assert.match(copy.subtitle,/Daniel.*2-1.*Francisco.*2-2.*90\+3/);
+  const win={...facts,away:3,goals:[...facts.goals,{...facts.goals[3],player:"Pedro",added:6,freeKick:true}]};
+  const extra=provisionalReport(m,2,3,win);
+  assert.match(extra.title!,/Pedro completa a reviravolta do Sporting/);
+  assert.match(extra.subtitle,/Francisco.*Pedro.*livre direto.*90\+6.*2-3/);
+});
+test("o primeiro aviso identifica o bis de livre sem repetir o golo no recomeço ou numa retificação",async()=>{
+  const {firstGoalCopy}=await import("./liga-match-report");
+  const m={...game,home_score:1,away_score:3};
+  const fixture={phase:"live" as const,home:2,away:3,minute:50,added:false,date:"2026-12-21",
+    feed:{event:"22222",home:"1",away:"2",kickoff:Date.parse(m.kickoff_at),
+      goals:["Samu Aghehowa","Óscar Aranda","Samu Aghehowa","Borja Sainz","Óscar Aranda"].map((player,i)=>({
+        side:i===1 || i===4?"home" as const:"away" as const,minute:[15,26,30,45,50][i],added:i===3?2:0,
+        player,penalty:false,freeKick:i===4
+      }))}};
+  assert.equal(firstGoalCopy(m,fixture)?.title,"Óscar Aranda bisa de livre direto e reduz para 2-3");
+  assert.match(firstGoalCopy(m,fixture)!.subtitle,/2-3.*Famalicão.*50 minutos.*livre direto/);
+  for (const change of [{home_score:2},{home_score:3},{home_score:0},{home_score:2,away_score:2},{kickoff_at:at(1).toISOString()}])
+    assert.equal(firstGoalCopy({...m,...change},fixture),null);
+  const final=provisionalReport(m,2,3,{...fixture,phase:"finished",goals:fixture.feed.goals});
+  assert.match(final.title!,/Samu bisa na vitória do Porto/);
+  assert.match(final.subtitle,/Samu.*Sainz.*1-3.*Aranda.*2-3 de livre direto/);
+  const tie=provisionalReport(m,3,3,{...fixture,phase:"finished",home:3,
+    goals:[...fixture.feed.goals,{...fixture.feed.goals[4],minute:60,freeKick:false}]});
+  assert.match(tie.title!,/Aranda marca três vezes e garante o empate ao Famalicão/);
+  assert.match(tie.subtitle,/Sainz.*1-3.*Aranda.*reduziu para 2-3 de livre direto e empatou aos 60 minutos .*3-3/);
+  assert.doesNotMatch(tie.subtitle,/em vantagem/);
+});

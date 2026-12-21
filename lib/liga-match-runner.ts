@@ -7,7 +7,7 @@ import { scorerName } from "./liga-match-names";
 import { liveCopy, livePair, publicClub, type DeskReference } from "./liga-match-copy";
 import { clockChange, corroboratedGoal, dailyReports, fullSummary, key, liveReports, vsportsBoard, type Fixture, type Report } from "./liga-match-automation";
 import { fixtureNumber, fixtureUrl, lineupCopy, officialSheet, previewFor } from "./liga-match-lineups";
-import { provisionalReport, savedBicycle } from "./liga-match-report";
+import { firstGoalCopy, provisionalReport, savedBicycle } from "./liga-match-report";
 import {
   currentLigaPortugalCompetitionUrl, ligaPortugalSeasonUrl, ligaPortugalMatchdayUrl,
   ligaVsportsCatalogueUrl, parseVsportsMatchdayDiscoveries
@@ -156,12 +156,11 @@ async function publishUpdate(write: Write, match: Fixture, change: NonNullable<R
   const story = match.coverage?.linked ? null : current ?? preview;
   const sourceLabel = preview ? "DIRETO | " + publicClub(match.home) + "-" + publicClub(match.away) : story?.label;
   const copy = sourceLabel && liveCopy(sourceLabel,retry ? {} : match,change);
-  const scorer=report?.feed?.goals?.at(-1);
-  if (copy && scorer && report?.phase==="live" && report.feed?.kickoff===Date.parse(match.kickoff_at)) {
-    const club=publicClub(scorer.side==="home"?match.home:match.away);
-    const minute=scorer.minute+(scorer.added?"+"+scorer.added:"");
-    copy.subtitle=scorerName(match,scorer)+" fez o "+change.home_score+"-"+change.away_score+" para o "+club+
-      (scorer.penalty?", de penálti,":scorer.freeKick?", de livre direto,":"")+(minute==="1"?" no primeiro minuto.":" aos "+minute+" minutos.");
+  const instant=copy && report && report.home===change.home_score && report.away===change.away_score
+    ? firstGoalCopy(match,report) : null;
+  if (copy && instant) {
+    copy.title=instant.title ?? copy.title;
+    copy.subtitle=instant.subtitle;
   }
   const restart=match.status==="halftime" && report?.phase==="live" && change.home_score===match.home_score
     && change.away_score===match.away_score;
@@ -182,7 +181,7 @@ async function publishUpdate(write: Write, match: Fixture, change: NonNullable<R
         body: JSON.stringify({ p_match:match.id, p_round:match.matchday_id, p_kickoff:match.kickoff_at,
           p_version:match.live_revision, p_status:match.status, p_change:change, p_article:story.id,
           p_old_label:story.label, p_edited:story.version, p_label:copy.label,
-          p_title:copy.title, p_subtitle:article?.subtitle ?? copy.subtitle,
+          p_title:article?.title ?? copy.title, p_subtitle:article?.subtitle ?? copy.subtitle,
           ...(final || preview ? { p_report:article?.body ?? null,p_preview:!!preview } : {}) }) });
       // If the story was edited, pass its new version to the existing photo
       // replacement guard. An intervening manual edit will still take priority.

@@ -306,3 +306,29 @@ test("o livre direto, um cabeceamento e outros subtipos de golo não bloqueiam a
     assert.equal(matchBody({...fixture,home_score:1},goal,json(goal,[{...play,play:{...play.play,type:{type:"goal---disallowed"}}}]),now),null);
   }
 });
+
+test("o detalhe imediato do golo tem de reproduzir o marcador desse lance e a identidade do autor",()=>{
+  const label="Luís Reis (Braga) Goal at 25'";
+  const short={...goalPlay,play:{...goalPlay.play,text:label}};
+  const m={...fixture,home_score:1};
+  const source=json(goal,[short]);
+  assert.match(matchBody(m,goal,source,now)!.text,/pé direito de fora da área/);
+  for (const bad of [source.replace("Braga 1","Braga 2"),source.replace("Porto 0","Porto 1"),
+    source.replace("Braga 1","Sporting 1"),source.replace("Luís Reis (Braga) right","Artur Nunes (Braga) right"),
+    source.replace("Braga) right","Porto) right"),source.replace(label,label.replace("25","15")),
+    source.replace("shot from","shot ruled out from"),source.replace("shot from","shot after a penalty from")]) {
+    assert.equal(matchBody(m,goal,bad,now),null);
+  }
+});
+test("o terceiro golo do mesmo jogador identifica os dois primeiros e distingue os adversários",()=>{
+  const goals=[4,8,15,20,22,25].map((minute,i)=>({...scorers[0],minute,side:i%2?"home" as const:"away" as const,
+    player:i%2?"Luís Reis":"Marco Silva"}));
+  const plays=goals.map((g,i)=>row(String(100+i),"goal","Goal! Braga "+Math.floor((i+1)/2)+", FC Porto "+(Math.floor(i/2)+1)+". "+
+    g.player+" ("+(i%2?"Braga":"FC Porto")+") right footed shot from the centre of the box.",g.minute,i%2?0:1,[g.player]));
+  plays[5].play.text="Luís Reis (Braga) Goal at 25'";
+  const r={...report,home:3,away:3,feed:{...feed,goals}};
+  const rich=matchBody({...fixture,home_score:3,away_score:3},r,json(r,plays),now)!;
+  assert.match(rich.title!,/Luís Reis marca pela terceira vez e empata para o Braga/);
+  assert.match(rich.subtitle!,/3-3.*8 e aos 20 minutos/);
+  assert.doesNotMatch(rich.subtitle!,/4 minutos|15 minutos|22 minutos/);
+});
