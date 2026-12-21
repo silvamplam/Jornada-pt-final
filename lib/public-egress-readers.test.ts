@@ -124,7 +124,7 @@ test("only PGRST202 permits the legacy read. No stale fallback after a timeout, 
 
 test("desk tuple columns exactly match the SQL projection, including null positions", () => {
   const source = readFileSync("lib/editorial-matchday-profile-desk.ts", "utf8");
-  const sql = readFileSync("supabase/migrations/20261221121025_jornada_public_egress.sql", "utf8");
+  const sql = readFileSync("supabase/migrations/20261221124011_jornada_public_egress.sql", "utf8");
   const keys = [...source.split("const trackingFields = [")[1].split("] as const")[0].matchAll(/"([a-z_]+)"/g)].map(m => m[1]);
   const projection = sql.split("create function public.read_desk_tracking_v1")[1].split("from public.read_matchday_live_desk_aggregate_tracking")[0];
   assert.equal(keys.length, 35);
