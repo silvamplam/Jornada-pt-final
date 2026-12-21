@@ -101,3 +101,29 @@ test("confirma os descontos e o apito para o intervalo quando a lista de resulta
     {...pause,events:[...source.events,{...end,text:"Final primeira parte, Famalicão 1, FC Porto 1."}]}])
     assert.equal(await confirmedPeriod(m,half,later,pages(sheet(wrong))),null);
 });
+
+test("o VSPORTS pode adiantar-se à lista diária com confirmação do lance completo e sem uma revisão em curso",async()=>{
+  const {confirmedAdvance}=await import("./liga-live-confirmation");
+  const {clockChange,key}=await import("./liga-match-automation");
+  const {firstGoalCopy}=await import("./liga-match-report");
+  const early={...r,away:0,feed:{...r.feed!,goals:[]}};
+  const b={home:0,away:1,live:true,url:null};
+  const source=sheet(game);
+  const ahead=await confirmedAdvance(m,early,b,now,pages(source));
+  assert.ok(ahead);
+  assert.equal(ahead.feed,undefined);
+  assert.match(firstGoalCopy(m,ahead)!.title!,/Samu põe o Porto em vantagem/);
+  const id=key(m.home,m.away);
+  const change=clockChange(m,new Map([[id,ahead]]),new Map([[id,b]]),now);
+  assert.equal(change?.away_score,1);
+  for (const bad of [source.replace('"minute":15','"minute":9'),source.replace('"period":6','"period":7'),
+    source.replace('"goals":1','"goals":0'),source.replace('"teamId":14','"teamId":12'),
+    sheet({...game,events:[...game.events,game.events[1]]}),
+    sheet({...game,events:[...game.events,{eventType:7,eventPeriod:6,minute:16,text:"VAR em análise"}]}),
+    sheet({...game,events:[game.events[0],{...game.events[1],text:"Golo anulado por fora de jogo"}]})]) {
+    assert.equal(await confirmedAdvance(m,early,b,now,pages(bad)),null);
+  }
+  for(const board of [{...b,live:false},{...b,away:0},{...b,away:2},{...b,home:1,away:0}])
+    assert.equal(await confirmedAdvance(m,early,board,now,pages(source)),null);
+  assert.equal(await confirmedAdvance({...m,is_clock_running:false},early,b,now,pages(source)),null);
+});

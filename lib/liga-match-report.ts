@@ -71,9 +71,10 @@ function sequence(m:Fixture,h:number,a:number,goals?:Goal[]) {
 // Use the validated scoreboard immediately. Detail from the play-by-play
 // can arrive later. A restart, a correction or a clock tick is not a goal.
 export function firstGoalCopy(m:Fixture,r:Report) {
-  if (r.phase!=="live" || r.feed?.kickoff!==Date.parse(m.kickoff_at)) return null;
+  const verified=r.feed??r.advance;
+  if (r.phase!=="live" || verified?.kickoff!==Date.parse(m.kickoff_at)) return null;
   const h=m.home_score??0, a=m.away_score??0;
-  const goals=sequence(m,r.home,r.away,r.feed.goals);
+  const goals=sequence(m,r.home,r.away,verified.goals);
   const last=goals.at(-1);
   if (!last || h+Number(last.side==="home")!==r.home || a+Number(last.side==="away")!==r.away) return null;
   const {name,club,score,margin,count,way}=last;
@@ -148,7 +149,7 @@ export function provisionalReport(m:Fixture,h:number,a:number,report?:Report|nul
   const goals=sequence(m,h,a,report?.phase==="finished" && report.home===h && report.away===a ? report.goals : undefined);
   const lead=(h===a ? "O "+home+" e o "+away+(h?" empataram "+result:" empataram sem golos")
     :"O "+win+(a>h?" venceu em casa do ":" recebeu e venceu o ")+lose+" por "+result)
-    +" na "+m.round_no+".ª jornada da Liga.";
+    +(h===a?" e repartiram os pontos":" e somou três pontos")+" na "+m.round_no+".ª jornada da Liga.";
   const summary=goals.length?turningPoint(goals,win,h===a):{title:undefined,subtitle:lead};
   const paragraphs:string[]=[];
   for (const half of [true,false]) {

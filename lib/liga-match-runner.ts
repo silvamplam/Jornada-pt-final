@@ -1,5 +1,5 @@
 import { intervalSummary } from "./liga-match-interval";
-import { bicycleGoals, confirmedPeriod } from "./liga-live-confirmation";
+import { bicycleGoals, confirmedAdvance, confirmedPeriod } from "./liga-live-confirmation";
 import { createHash } from "node:crypto";
 import { matchBody } from "./liga-match-body";
 import { checkFault } from "./liga-match-evidence";
@@ -347,7 +347,14 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
       if (!reports) return;
       const pair = key(match.home, match.away);
       let b = boards.get(pair);
-      const r = reports.get(pair);
+      let r = reports.get(pair);
+      if (r && b?.live && (b.home>r.home || b.away>r.away)) {
+        const ahead=await confirmedAdvance(match,r,b,now,leagueRead);
+        if (ahead) {
+          reports.set(pair,ahead);
+          r=ahead;
+        }
+      }
       let actualStart:number|undefined;
       if ((r?.phase==="live" || r?.phase==="halftime") && r.feed &&
         (!b || (r.phase==="live" && !b.live) || b.home!==r.home || b.away!==r.away)

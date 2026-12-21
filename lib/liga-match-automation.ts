@@ -33,7 +33,7 @@ const lisbonDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Lisbon" 
 
 type Score = { home: number; away: number };
 export type LigaFeed = { event: string; home: string; away: string; kickoff: number; goals?: Goal[] };
-export type Report = Score & { feed?: LigaFeed; phase: "live" | "halftime" | "finished"; minute: number; added: boolean; date: string; goals?: Goal[] };
+export type Report = Score & { feed?: LigaFeed; advance?: Pick<LigaFeed,"kickoff"|"goals">; phase: "live" | "halftime" | "finished"; minute: number; added: boolean; date: string; goals?: Goal[] };
 type Board = Score & { live: boolean; url: string | null };
 function score(text: string): Score | null {
   const pair = /^(\d{1,2})\s*[-–]\s*(\d{1,2})$/.exec(text.trim());
@@ -143,7 +143,7 @@ export function clockChange(match: Fixture, reports: ReturnType<typeof liveRepor
   const b = boards.get(pair);
   const age = (now.getTime() - Date.parse(match.kickoff_at)) / 60000;
   if (!r || !b || !Number.isFinite(age) || age < 0 || age > 300 || match.status === "finished"
-    || (b.url===null && (r.feed?.kickoff!==Date.parse(match.kickoff_at) || r.phase==="finished"))
+    || (b.url===null && ((r.feed??r.advance)?.kickoff!==Date.parse(match.kickoff_at) || r.phase==="finished"))
     || r.date !== lisbonDate.format(new Date(match.kickoff_at))
     || r.home !== b.home || r.away !== b.away
     || (match.status === "live" && !match.is_clock_running)) return null;

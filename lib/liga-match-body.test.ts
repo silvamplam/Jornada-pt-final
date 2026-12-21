@@ -332,3 +332,11 @@ test("o terceiro golo do mesmo jogador identifica os dois primeiros e distingue 
   assert.match(rich.subtitle!,/3-3.*8 e aos 20 minutos/);
   assert.doesNotMatch(rich.subtitle!,/4 minutos|15 minutos|22 minutos/);
 });
+test("um remate de longe ao ângulo distingue-se de um remate rasteiro ou desviado",()=>{
+  const text="Goal! Braga 1, FC Porto 0. Luís Reis (Braga) right footed shot from outside the box to the top right corner.";
+  const shot=(t:string)=>matchBody({...fixture,home_score:1},goal,json(goal,[row("444","goal",t)]),now)!;
+  assert.match(shot(text).title!,/acerta no ângulo e põe o Braga em vantagem/);
+  assert.match(shot(text).subtitle!,/1-0.*fora da área ao ângulo superior direito/);
+  assert.doesNotMatch(shot(text.replace("top","bottom")).title!,/ângulo/);
+  assert.doesNotMatch(shot(text.replace("outside","the centre of")).title!,/ângulo/);
+});

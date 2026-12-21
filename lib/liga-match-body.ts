@@ -282,6 +282,12 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
       let line=setup+named+" "+action+" para o "+club+" "+when+(detail?", "+detail:"")+"."+assist;
       const corner=/bottom right corner/i.test(text)?"junto ao poste direito":/bottom left corner/i.test(text)?"junto ao poste esquerdo":
         /top right corner/i.test(text)?"ao ângulo superior direito":/top left corner/i.test(text)?"ao ângulo superior esquerdo":"";
+      const longShot=footed && where===" de fora da área" && corner.startsWith("ao ângulo")
+        && !mistake && !incident && !rebound && !bicycle && !start;
+      if (longShot) {
+        line=timed+named+(credited?" recebeu de "+credited+" e":"")+" fez o "+home+"-"+away+
+          " com um remate de fora da área "+corner+".";
+      }
       if (directKick) {
         const foot=/right footed/i.test(text)?" de pé direito":/left footed/i.test(text)?" de pé esquerdo":"";
         line=timed+named+" fez o "+home+"-"+away+" de livre direto"+(foot || corner ? ", com um remate"+foot+(corner?" "+corner:""):"")+".";
@@ -304,9 +310,10 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
       if (past) line+=past;
       add(5,line);
       if (latest && !half) {
-        const verb=level?"empata para o "+club:lead===1?"põe o "+club+" em vantagem":
+        const verb=level?"empata para o "+club:lead===1?(idx>0 && !backInFront?"volta a pôr":"põe")+" o "+club+" em vantagem":
           lead>1?"amplia a vantagem do "+club:"reduz a desvantagem do "+club;
-        const title=directKick ? named+(count===2?" bisa":count===3?" faz o terceiro golo":" marca")+" de livre direto"+
+        const title=longShot ? named+" acerta no ângulo e "+(backInFront?"completa a reviravolta do "+club:verb):
+          directKick ? named+(count===2?" bisa":count===3?" faz o terceiro golo":" marca")+" de livre direto"+
           (level?" e empata o jogo":lead<0?" e reduz para "+home+"-"+away:lead===1?" e adianta o "+club:""):
           bicycle ? named+(count===2?" bisa":count===3?" faz o terceiro golo":" marca")+" de bicicleta":
           count===3 ? named+" marca pela terceira vez e "+verb :
@@ -315,7 +322,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
         const sub=bicycle && cross ? timed+"após cruzamento de "+cross+", "+named+" fez o "+home+"-"+away+
           " com um pontapé de bicicleta"+where+"." : timed+named+" fez o "+home+"-"+away+
           (detail?", "+detail:"")+"."+assist;
-        heading={title,subtitle:directKick?line:follow || (incident?incident.offender+" fez falta sobre "+incident.victim+" na área. "+
+        heading={title,subtitle:(directKick || longShot)?line:follow || (incident?incident.offender+" fez falta sobre "+incident.victim+" na área. "+
           named+" converteu o penálti "+when+" e fez o "+home+"-"+away+".":sub)+past};
       }
     } else if (kind==="shot-hit-woodwork" && /hits (?:the )?(?:(?:left|right) post|bar|crossbar)/i.test(text)) {
