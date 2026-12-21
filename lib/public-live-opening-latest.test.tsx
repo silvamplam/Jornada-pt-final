@@ -151,3 +151,19 @@ test("só a abertura integra a hora no separador acima do antetítulo e permite 
   assert.match(styles, /\.public-news-meta \.public-news-context\s*\{[^}]*flex-wrap: wrap;/);
   assert.doesNotMatch(styles, /time \+ \.public-news-context::before/);
 });
+
+test("na abertura cabem cinco Últimas completas depois de excluir a manchete e a lateral",()=>{
+  const list=Array.from({length:9},(_,i)=>({id:String(i),title:"Um título longo da redação "+i,
+    linkUrl:"/noticias/"+i,timeLabel:"18:05 · REAÇÕES | Clube A 2-1 Clube B"}));
+  const draw=(items:typeof list)=>load(renderToStaticMarkup(<PublicEditorialLayout
+    scope="matchday" latestNewsTitle="Últimas" latestNews={items}
+    headline={{...list[0],fallbackTitle:"",fallbackSubtitle:""}}
+    sideBlock={{...list[1],isPublished:true}}
+    belowHeadline={{highlights:[],highlightHeading:"",showRoundupVideo:false,roundupItems:[],complementary:{isPublished:false}}}
+  />));
+  const $=draw(list);
+  assert.deepEqual($(".public-news-title").map((_,n)=>$(n).attr("href")).get(),list.slice(2,7).map(i=>i.linkUrl));
+  assert.equal($(".public-news-meta time").length,5);
+  assert.equal(draw(list.slice(0,5))(".public-news-title").length,3);
+  assert.equal(load(renderToStaticMarkup(<PublicLatestNewsBlock title="Últimas" items={list}/>))(".public-news-title").length,9);
+});

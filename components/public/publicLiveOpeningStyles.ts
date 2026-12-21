@@ -205,15 +205,23 @@ export const publicLiveOpeningStyles = `
       flex: none;
     }
 
-    /* fitOpeningList measures row heights, including padding. Reserve the lift
-       inside the first row so the same stories fit and later rows stay put. */
-    ${latestOpening} > .public-matchday-news > .public-opening-latest-title + .public-news-list {
-      --first-news-lift: calc(19px / 1.25);
-      margin-top: calc(-1 * var(--first-news-lift));
+    /* Let five complete rows set a minimum only when the titles wrap.
+       Use the existing editorial height for the normal case. */
+    ${latestOpening} > .public-matchday-news:has(> .public-opening-latest-title) {
+      contain: none;
+      min-height: min-content;
+      grid-template-rows: auto minmax(min-content, 1fr);
     }
 
-    ${latestOpening} > .public-matchday-news > .public-opening-latest-title + .public-news-list > .public-news-item:first-child {
-      padding-bottom: var(--first-news-lift);
+    ${latestOpening} > .public-matchday-news > .public-opening-latest-title + .public-news-list {
+      margin-top: calc(-19px / 1.25);
+      row-gap: 8px;
+      min-height: min-content;
+      overflow: visible;
+    }
+
+    ${latestOpening} > .public-matchday-news > .public-opening-latest-title + .public-news-list .public-news-copy {
+      gap: 2px;
     }
 
     ${latestOpening} .public-news-copy {

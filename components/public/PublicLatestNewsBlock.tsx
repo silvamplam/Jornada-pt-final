@@ -184,12 +184,15 @@ export default function PublicLatestNewsBlock({
   const configuredTitle = title?.trim() ?? "";
   const openingLatest = fitLiveOpening && /^últimas(?: notícias| 12 horas)?$/iu.test(configuredTitle);
   const visibleTitle = openingLatest ? "Últimas" : configuredTitle;
+  // The host has already removed the opening stories. Keep the first five
+  // eligible rows together, including during hydration and font changes.
+  const visibleItems = openingLatest ? items.slice(0, 5) : items;
 
   useEffect(() => {
     const root = rootRef.current;
 
     if (
-      !root ||
+      !root || openingLatest ||
       (!constrainToMainColumn && !constrainToFourNewsGrid && !constrainToCompanionZone)
     ) {
       return;
@@ -345,6 +348,7 @@ export default function PublicLatestNewsBlock({
     };
   }, [
     fitLiveOpening,
+    openingLatest,
     constrainToMainColumn,
     constrainToFourNewsGrid,
     constrainToCompanionZone,
@@ -372,7 +376,7 @@ export default function PublicLatestNewsBlock({
       ) : null}
 
       <ul className="public-news-list">
-        {items.map((item) => (
+        {visibleItems.map((item) => (
           <li
             className="public-news-item"
             key={item.id}
