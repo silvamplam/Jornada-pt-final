@@ -43,12 +43,50 @@ function distribute<T extends Slot>(slots:readonly T[],order:Item[]) {
     return s.item===(item??null) ? s : {...s,item:item?{...item,sortOrder:s.position}:null};
   });
 }
-function smaller(zone:Zone,order:Item[]):Zone {
-  const layoutId=order.length===5?"five_news_balanced":"four_news";
+const fiveLayouts = ["five_news_balanced","five_news_secondary"] as const;
+const maxPerDesign = 3;
+function countDesign(zones:readonly Zone[],id:Zone["layoutId"]) {
+  return zones.filter(z=>!z.columnGroup && z.layoutId===id).length;
+}
+
+function changeLayout(zone:Zone, layoutId:Zone["layoutId"], order:Item[]):Zone {
   const slots=materializeEditorialVisualFamilySlots(layoutId,order.map((item,i)=>({
     position:i+1,item:{...item,sortOrder:i+1},
   })));
   return slots.ok ? {...zone,layoutId,slots:slots.slots} : zone;
+}
+
+// The two five-story designs have independent limits. A column in
+// "Do que se fala" uses neither. Only change a layout when all its places
+// can be filled and there is room for that exact design in the edition.
+function compact(zone:Zone, list:Item[], expired:Set<Item>, zones:readonly Zone[]):Zone {
+  const fresh=list.filter(i=>!expired.has(i));
+  const order=[...fresh,...list.filter(i=>expired.has(i))];
+  for (const layoutId of ["four_news",...fiveLayouts] as const) {
+    const count=layoutId==="four_news"?4:5;
+    if (count>=zone.slots.length || count<fresh.length || count>list.length) continue;
+    if (countDesign(zones,layoutId)>=maxPerDesign) continue;
+    return changeLayout(zone,layoutId,order.slice(0,count));
+  }
+  return {...zone,slots:distribute(zone.slots,order)};
+}
+
+// Older editions may already use one design four times. Rebalance only
+// excess instances, in place, without changing titles or moving a story.
+function balanceFives(zones:Zone[], fixed:(z:Zone)=>boolean) {
+  for (const layoutId of fiveLayouts) {
+    const alternative=layoutId==="five_news_balanced"?"five_news_secondary":"five_news_balanced";
+    let remaining=Math.min(countDesign(zones,layoutId)-maxPerDesign,
+      maxPerDesign-countDesign(zones,alternative));
+    for (let i=zones.length-1;i>=0 && remaining>0;i--) {
+      const z=zones[i];
+      if (z.layoutId!==layoutId || fixed(z)) continue;
+      const list=items(z.slots);
+      if (list.length!==5) continue;
+      zones[i]=changeLayout(z,alternative,list);
+      remaining--;
+    }
+  }
 }
 
 // Recompose only the public edition. The desk's placements, article URLs,
@@ -71,43 +109,54 @@ export function projectLigaPreviews(layout:Layout,matches:readonly Match[]) {
     const link=publicEditorialLinkKey(row.link_url);
     return !(link && links.has(link)) && !expired({...row,label:row.time_label});
   };
-  if (!out.size) return {layout,keepLatest};
   const demote=(list:Item[])=>[...list.filter(i=>!out.has(i)),...list.filter(i=>out.has(i))];
   const fixed=(zone:Zone)=>!!zone.columnGroup || zone.layoutId==="five_news_column"
     || (layout.latest.destination.kind==="zone" && layout.latest.destination.zoneId===zone.zoneId);
-  let zones=layout.zones.map(z=>{
-    const list=items(z.slots);
-    if (!list.some(i=>out.has(i))) return z;
-    const fresh=list.filter(i=>!out.has(i));
-    if (!fixed(z) && fresh.length>=4 && fresh.length<z.slots.length) return smaller(z,fresh);
-    return {...z,slots:distribute(z.slots,demote(list))};
-  });
+  const zones=[...layout.zones];
+  if (!out.size) {
+    balanceFives(zones,fixed);
+    const changed=zones.some((z,i)=>z!==layout.zones[i]);
+    return {layout:changed?{...layout,zones}:layout,keepLatest};
+  }
   const central=items(opening.slice(0,4)), side=opening[4]?.item;
   const rest=central.filter(i=>!out.has(i));
   const displaced=central.filter(i=>out.has(i));
   let context=side;
-  // Only draw from Atualidade when a complete smaller layout can be formed.
-  // No duplicate cards, arbitrary cross-club swaps or empty columns.
   const current=zones.filter(z=>plain(z.publicTitle)==="atualidade" && !fixed(z));
-  if (current.length===1 && (displaced.length || (side && out.has(side)))) {
-    const zone=current[0], list=items(zone.slots);
-    const take=()=>{
-      if (list.length<=4) return null;
-      const i=list.findIndex(a=>!out.has(a) && !openingMatchForLabel(a.label,matches)
-        && !/\b(?:antevisao|conferencia de imprensa|pre[- ]jogo)\b/.test(plain(a.label))
-        && !/\d+\s*[-–]\s*\d+/.test(a.label??""));
-      return i<0?null:list.splice(i,1)[0];
-    };
-    if (side && out.has(side)) context=take()??side;
-    while(displaced.length) {
-      const replacement=take();
-      if (!replacement) break;
-      rest.push(replacement);
-      displaced.shift();
+  // Process existing fives first. A five becoming four frees exactly one
+  // instance of its design for a six becoming five, even farther up the page.
+  const indexes=zones.map((_,i)=>i).sort((a,b)=>zones[a].slots.length-zones[b].slots.length);
+  for (const index of indexes) {
+    const zone=zones[index], list=items(zone.slots);
+    if (fixed(zone)) {
+      if (list.some(i=>out.has(i))) zones[index]={...zone,slots:distribute(zone.slots,demote(list))};
+      continue;
     }
-    if (list.length!==items(zone.slots).length) zones=zones.map(z=>z===zone?smaller(zone,list):z);
+    if (current.length===1 && zone===current[0] && list.length===zone.slots.length) {
+      // Exchange within the opening and Atualidade only. If every smaller
+      // design is full, the displaced story can still move to the end.
+      const exchange=(old:Item)=>{
+        if (list.filter(a=>!out.has(a)).length<=4) return null;
+        const i=list.findIndex(a=>!out.has(a) && !openingMatchForLabel(a.label,matches)
+          && !/\b(?:antevisao|conferencia de imprensa|pre[- ]jogo)\b/.test(plain(a.label))
+          && !/\d+\s*[-–]\s*\d+/.test(a.label??""));
+        if (i<0) return null;
+        const [replacement]=list.splice(i,1);
+        list.push(old);
+        return replacement;
+      };
+      if (side && out.has(side)) context=exchange(side)??side;
+      while (displaced.length) {
+        const replacement=exchange(displaced[0]);
+        if (!replacement) break;
+        rest.push(replacement);
+        displaced.shift();
+      }
+    }
+    if (list.some(i=>out.has(i))) zones[index]=compact(zone,list,out,zones);
   }
-  const slots=displaced.length || central.some(i=>out.has(i))
+  balanceFives(zones,fixed);
+  const slots=central.some(i=>out.has(i))
     ? distribute(opening.slice(0,4),[...rest,...displaced]) : opening.slice(0,4);
   if (opening[4]) slots.push(context===side ? opening[4] : {...opening[4],item:context?{...context,sortOrder:5}:null});
   const strip=items(layout.faixa.slots);

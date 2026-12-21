@@ -74,3 +74,74 @@ test("numa grelha de quatro ou num conjunto de colunas o pré-jogo recua e a est
   assert.equal(layout.zones[1].layoutId,"five_news_column");
   assert.deepEqual(order(layout.zones[1].slots),["5","6","7","8","old"]);
 });
+
+function fullPage(balanced:number,secondary:number) {
+  const page=edition();
+  const group=(layoutId:"five_news_balanced"|"five_news_secondary",n:number)=>
+    Array.from({length:n},(_,i)=>{
+      const zoneId=layoutId+i;
+      return {...page.zones[1],zoneId,layoutId,publicTitle:zoneId,
+        slots:slots(Array.from({length:5},(_,j)=>item(zoneId+"-"+j)))};
+    });
+  const col={...page.zones[1],layoutId:"five_news_column" as const};
+  return {...page,zones:[page.zones[0],...group("five_news_balanced",balanced),
+    ...group("five_news_secondary",secondary),col]};
+}
+
+test("J15 admite três zonas de cada desenho de cinco. A quarta do mesmo desenho usa o outro",()=>{
+  for (const [balanced,secondary,expected] of [
+    [3,0,"five_news_secondary"],[3,2,"five_news_secondary"],[2,3,"five_news_balanced"],
+  ] as const) {
+    const input=fullPage(balanced,secondary);
+    const {layout}=projectLigaPreviews(input,games);
+    const news=layout.zones[0];
+    assert.equal(news.layoutId,expected);
+    assert.equal(news.slots.length,5);
+    assert.equal(news.slots[0].key,expected==="five_news_secondary"?"dominant":"secondary_3");
+    assert.equal(layout.zones.filter(z=>z.layoutId==="five_news_balanced").length,3);
+    assert.equal(layout.zones.filter(z=>z.layoutId==="five_news_secondary").length,secondary+(balanced===3?1:0));
+    assert.deepEqual(order(news.slots),["ricardo","var","braga","gambor","verdade"]);
+    assert.equal(layout.zones.at(-1),input.zones.at(-1));
+    assert.equal(order(layout.opening.slots)[3],"incidentes");
+  }
+});
+
+test("com três mais três, a chamada recua sem criar a sétima zona de cinco ou repetir artigos",()=>{
+  const {layout,keepLatest}=projectLigaPreviews(fullPage(3,3),games);
+  const news=layout.zones[0];
+  assert.equal(news.layoutId,"six_news");
+  assert.equal(order(news.slots).at(-1),"vasco");
+  assert.equal(keepLatest({link_url:vasco.linkUrl}),false);
+  assert.equal(order(layout.opening.slots)[3],"incidentes");
+  const list=[...order(layout.opening.slots),...layout.zones.flatMap(z=>order(z.slots))];
+  assert.equal(new Set(list).size,list.length);
+  assert(!list.includes(undefined));
+});
+
+test("uma zona abaixo que passa a quatro liberta o respetivo formato de cinco para Atualidade",()=>{
+  const page=fullPage(3,3);
+  const zone=page.zones[4];
+  const zones=page.zones.map(z=>z===zone?{...z,slots:slots([
+    item("other","ONZE PROVÁVEL | Rio Ave-Benfica"),item("b"),item("c"),item("d"),item("e")])}:z);
+  const {layout}=projectLigaPreviews({...page,zones},games);
+  assert.equal(layout.zones[0].layoutId,"five_news_secondary");
+  assert.equal(layout.zones[4].layoutId,"four_news");
+  assert.equal(layout.zones.filter(z=>z.layoutId==="five_news_secondary").length,3);
+  assert.equal(layout.zones.filter(z=>z.layoutId==="five_news_balanced").length,3);
+});
+
+test("quatro mais duas e duas mais quatro ficam três mais três, sem mudar notícia, ordem ou título",()=>{
+  for (const [balanced,secondary] of [[4,2],[2,4],[5,1],[0,6],[3,3]]) {
+    const page=fullPage(balanced,secondary);
+    const input={...page,opening:{slots:slots([item("top"),vasco,item("a"),item("b"),item("c")])}};
+    const {layout}=projectLigaPreviews(input,games);
+    for (const id of ["five_news_balanced","five_news_secondary"]) {
+      assert.equal(layout.zones.filter(z=>z.layoutId===id).length,3);
+    }
+    const contents=(p:Layout)=>p.zones.map(z=>[z.zoneId,z.publicTitle,order(z.slots)]);
+    assert.deepEqual(contents(layout),contents(input));
+    assert.equal(layout.zones.at(-1),input.zones.at(-1));
+    assert.equal(layout===input,balanced===3);
+    assert.equal(projectLigaPreviews(layout,games).layout,layout);
+  }
+});
