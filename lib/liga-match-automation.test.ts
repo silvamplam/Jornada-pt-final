@@ -136,3 +136,29 @@ test("confirma a fase da Liga por data, época, equipas e estado da ficha diári
   assert.equal(clockChange({ ...live, status: "halftime" }, read("STATUS_SECOND_HALF", "46'"), b, at(63))?.minute, 46);
   assert.equal(clockChange(live, read("STATUS_FULL_TIME", "90'+4'"), vsportsBoard(board("0-0", false)), at(111))?.status, "finished");
 });
+
+test("duas verificações no mesmo lote, sem duplicar a leitura da mesa, a foto ou o vídeo",async()=>{
+  const calls:string[]=[];
+  let next=0,photos=0,rounds=0;
+  const output=await runLigaAutomation(async<T>(path:string,init:RequestInit)=>{
+    calls.push(path);
+    if (path.includes("fixtures"))return [{...live,archive:[{id:"s"}]}] as T[];
+    assert.equal(JSON.parse(String(init.body)).away_score,1);
+    return [{live_revision:2}] as T[];
+  },async (url,nav)=>{
+    if (nav && url==="https://vsports.pt/") return '<a href="/vsports/competicao/i-liga/31/">Liga</a>';
+    if (nav && url.endsWith("/31/")) return '<select><option value="/liga/competicao/i-liga/31/jornadas">2026/27</option></select>';
+    if (nav && url.endsWith("/jornadas")) return '<a href="/liga/competicao/i-liga/31/jornadas/4118">15</a>';
+    if (url.endsWith("/4118")){rounds++;return board(next?"0-1":"0-0");}
+    if (url.includes("zerozero"))return report("30'",next?"0-1":"0-0");
+    return "";
+  },now,async()=>{photos++;return {looking:1,changed:0,failed:0,review:0};},
+  async start=>{next++;return new Date(start.getTime()+15000);});
+  assert.equal(photos,1);
+  assert.equal(rounds,2);
+  assert.equal(next,1);
+  assert.equal(calls.length,2);
+  assert.equal(calls[0],"rpc/liga_desk_fixtures_v3");
+  assert.match(calls[1],/live_revision=eq/);
+  assert.equal(output.clocks,1);
+});

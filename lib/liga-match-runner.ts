@@ -1,4 +1,5 @@
 import { intervalSummary } from "./liga-match-interval";
+import { confirmedPeriod } from "./liga-live-confirmation";
 import { createHash } from "node:crypto";
 import { matchBody } from "./liga-match-body";
 import { checkFault } from "./liga-match-evidence";
@@ -229,7 +230,8 @@ async function updateArticle(match:Fixture,group:Fixture[],r:Report,now:Date,rea
     if (fault) body=matchBody(match,r,raw,now,fault)??body;
   }
   if (body.fault) match.coverage={...c,bodyFault:body.fault};
-  if (createHash("sha256").update(body.text+"\n\n").digest("hex")===c.bodyHash) return;
+  const hash=createHash("sha256").update(body.text+"\n\n").digest("hex");
+  if (hash===c.bodyHash) return;
   const [saved]=await write<{edited:string;heading:boolean}>("rpc/liga_write_body_v1", {method:"POST",
     body:JSON.stringify({p_match:match.id,p_round:match.matchday_id,p_kickoff:match.kickoff_at,
       p_version:match.live_revision,p_status:match.status,p_home:r.home,p_away:r.away,p_article:story.id,
@@ -238,14 +240,50 @@ async function updateArticle(match:Fixture,group:Fixture[],r:Report,now:Date,rea
   if (!saved?.edited) return;
   counters.changed++;
   if (saved.heading) counters.headings++;
+  match.coverage={...match.coverage,bodyHash:hash,bodyCursor:body.cursor,bodySource:r.feed.event,
+    hadShotBalance:body.sources.includes("shots"),bodyFault:body.fault};
+  match.stories=match.stories?.map(a=>a.id===story.id && a.version===story.version
+    ? {...a,version:saved.edited} : a);
   if (match.archive) match.archive=match.archive.map(a=>a.id===story.id && a.version===story.version
     ? {...a,version:saved.edited} : a);
 }
 
+// Use the gap inside the existing 30 s job. Never queue another desk read,
+// video scan, photo acquisition or lineup pass for the intermediate check.
+async function halfStep(start:Date) {
+  const remaining=start.getTime()+15000-Date.now();
+  if (remaining>15000 || remaining< -3000) return null;
+  if (remaining>0) await new Promise(resolve=>setTimeout(resolve,remaining));
+  return Date.now()-start.getTime()<=18000 ? new Date() : null;
+}
+
 export async function runLigaAutomation(write: Write, read: Read = readLigaPage, now = new Date(),
-  photos?: typeof import("./liga-match-photos.server").publishLivePhotos) {
+  photos?: typeof import("./liga-match-photos.server").publishLivePhotos,
+  next:((start:Date)=>Promise<Date|null>)|undefined=read===readLigaPage?halfStep:undefined) {
   const batch = await write<Fixture>("rpc/liga_desk_fixtures_v3", { method: "POST", body: "{}" });
   const fixtures = batch.map(m => ({ ...m }));
+  const navigation=new Map<string,Promise<string>>();
+  const shared:Read=(url,stable)=>{
+    if (!stable) return read(url);
+    if (!navigation.has(url)) navigation.set(url,read(url,true));
+    return navigation.get(url)!;
+  };
+  const first=await processFixtures(fixtures,write,shared,now,photos,false);
+  const active=fixtures.filter(m=>m.status!=="finished" && m.status!=="halftime"
+    && (m.status==="scheduled" || m.is_clock_running) && Date.parse(m.kickoff_at)<=now.getTime());
+  if (!next || !active.length || first.editorialConflicts || first.lineups
+    || ("photos" in first && "changed" in first.photos && first.photos.changed)) return first;
+  const again=await next(now);
+  if (!again) return first;
+  const second=await processFixtures(active,write,shared,again,undefined,true);
+  for (const k of ["reports","boards","confirmed","clocks","headlines","editorialConflicts","chronicles","failedCount"] as const)
+    first[k]+=second[k];
+  for (const k of ["checked","changed","headings","failed"] as const) first.bodies[k]+=second.bodies[k];
+  return {...first,checks:2};
+}
+
+async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Date,
+  photos:typeof import("./liga-match-photos.server").publishLivePhotos|undefined,intermediate:boolean) {
   const result = { consideredCount: fixtures.length, bodies:{checked:0,changed:0,headings:0,failed:0}, reports: 0, boards: 0, confirmed: 0,
     clocks: 0, headlines: 0, editorialConflicts: 0, summaries: 0, failedCount: 0, lineups:0, chronicles:0 };
   const groups = new Map<string, Fixture[]>();
@@ -256,12 +294,14 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
   }
 
   const details: (()=>Promise<void>)[]=[];
+  const videos: (()=>Promise<void>)[]=[];
   const reads = new Map<string,Promise<string>>();
   const leagueRead:Read = url => {
     if (!reads.has(url)) reads.set(url,read(url));
     return reads.get(url)!;
   };
   const lineups = async (m:Fixture,group:Fixture[]) => {
+    if (intermediate) return;
     try { if (await checkLineups(m,group,leagueRead,write,now)) result.lineups++; }
     catch { result.failedCount++; }
   };
@@ -288,8 +328,8 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
       catalogue(group[0], read).catch(() => null),
       active ? liveRound(group, read).catch(() => null) : null,
     ]);
-    if (!page) { result.failedCount += group.length; return; }
-    const boards = vsportsBoard(page.html);
+    if (!page) result.failedCount++;
+    const boards = vsportsBoard(page?.html ?? "");
     if (active && !reports?.size) result.failedCount++;
     result.reports += reports?.size ?? 0;
     result.boards += boards.size;
@@ -301,12 +341,29 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
       const pair = key(match.home, match.away);
       let b = boards.get(pair);
       const r = reports.get(pair);
-      if (b?.live && r?.phase==="live" && r.feed?.goals?.length && (b.home!==r.home || b.away!==r.away)
-        && r.home>=b.home && r.away>=b.away && r.home>=(match.home_score??0) && r.away>=(match.away_score??0)
-        && (r.home!==match.home_score || r.away!==match.away_score)
-        && corroboratedGoal(await leagueRead(b.url).catch(()=>""),match,r)) {
-        b={...b,home:r.home,away:r.away};
-        boards.set(pair,b);
+      let actualStart:number|undefined;
+      if (r?.phase==="live" && r.feed && (!b?.live || b.home!==r.home || b.away!==r.away)
+        && r.home>=(match.home_score??0) && r.away>=(match.away_score??0)
+        && (!b || (r.home>=b.home && r.away>=b.away))) {
+        const card=b;
+        const goal=!!r.feed.goals?.length && (r.home!==match.home_score || r.away!==match.away_score);
+        const proofs:Promise<{url:string;at?:number}>[]=[];
+        if (goal && card?.live) proofs.push(leagueRead(card.url).then(html=>{
+          if (!corroboratedGoal(html,match,r)) throw new Error("unconfirmed-goal");
+          return {url:card.url};
+        }));
+        // A live match sheet can be ahead of the round list. Accept the first
+        // independent confirmation, never two representations of one feed.
+        proofs.push(confirmedPeriod(match,r,now,leagueRead).then(proof=>{
+          if (!proof) throw new Error("unconfirmed-period");
+          return proof;
+        }));
+        const proof=await Promise.any(proofs).catch(()=>null);
+        if (proof) {
+          actualStart=proof.at;
+          b={live:true,url:card?.url??proof.url,home:r.home,away:r.away};
+          boards.set(pair,b);
+        }
       }
       if (b && r && b.home === r.home && b.away === r.away) result.confirmed++;
       const queueArticle=()=>{
@@ -315,6 +372,12 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
       };
       const change = clockChange(match, reports, boards, now);
       if (!change) { await lineups(match,all); queueArticle(); return; }
+      if (actualStart && r?.phase==="live" && change.live_started_at && match.status!=="live") {
+        const base=r.minute<=45?1:46;
+        const minuteStart=actualStart+(r.minute-base)*60000;
+        if (minuteStart<=now.getTime() && now.getTime()-minuteStart<60000)
+          change.live_started_at=new Date(minuteStart).toISOString();
+      }
       try {
         const { row, missed } = await publishUpdate(write,match,change,liveStory(match,all),r);
         if (missed) result.editorialConflicts++;
@@ -329,37 +392,42 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
         if (change.status === "finished") finals.push(match);
       } catch { result.failedCount++; }
     }));
-    if (!finals.length) return;
-    let items = parseVsportsMatchdayDiscoveries(page.html);
-    const missing = (m: Fixture) => !fullSummary(m, items, now);
-    if (page.alternate && finals.some(missing)) {
-      const secondary = await read(page.alternate).catch(() => "");
-      items = items.concat(parseVsportsMatchdayDiscoveries(secondary));
-    }
-    await Promise.all(finals.map(async match => {
-      try {
-        const card = boards.get(key(match.home, match.away));
-        if (card && (card.live || card.home !== match.home_score || card.away !== match.away_score)) return;
-        let video = fullSummary(match, items, now);
-        if (!video && card) {
-          video = fullSummary(match, items.concat(parseVsportsMatchdayDiscoveries(await read(card.url))), now);
-        }
-        if (!video) return;
-        const html = await read(video.p_player);
-        if (!confirmedSummaryPlayer(html, video.p_video)) { result.failedCount++; return; }
-        const [row] = await write<{ published: boolean }>("rpc/liga_publish_vsports_v1",
-          { method: "POST", body: JSON.stringify(video) });
-        if (row?.published) result.summaries++;
-      } catch { result.failedCount++; }
-    }));
+    if (intermediate || !page || !finals.length) return;
+    videos.push(async()=>{
+      let items = parseVsportsMatchdayDiscoveries(page.html);
+      const missing = (m: Fixture) => !fullSummary(m, items, now);
+      if (page.alternate && finals.some(missing)) {
+        const secondary = await read(page.alternate).catch(() => "");
+        items = items.concat(parseVsportsMatchdayDiscoveries(secondary));
+      }
+      await Promise.all(finals.map(async match => {
+        try {
+          const card = boards.get(key(match.home, match.away));
+          if (card && (card.live || card.home !== match.home_score || card.away !== match.away_score)) return;
+          let video = fullSummary(match, items, now);
+          if (!video && card) {
+            video = fullSummary(match, items.concat(parseVsportsMatchdayDiscoveries(await read(card.url))), now);
+          }
+          if (!video) return;
+          const html = await read(video.p_player);
+          if (!confirmedSummaryPlayer(html, video.p_video)) { result.failedCount++; return; }
+          const [row] = await write<{ published: boolean }>("rpc/liga_publish_vsports_v1",
+            { method: "POST", body: JSON.stringify(video) });
+          if (row?.published) result.summaries++;
+        } catch { result.failedCount++; }
+      }));
+    });
   })]);
   // Check significant events even with an unchanged score. Finish all score
   // writes first. A failed account must never suppress a photo or the clock.
+  const summaries=Promise.all(videos.map(task=>task().catch(()=>{result.failedCount++;})));
   await Promise.all(details.map(task=>task().catch(()=>{result.bodies.failed++;})));
   // Share the same live blog and the committed article revision with photos.
   if (photos && fixtures.some(m => m.archive?.length)) {
     const updated = await photos(fixtures, leagueRead, now).catch(() => ({ failed: 1 }));
+    await summaries;
     return { ...result, photos: updated };
   }
+  await summaries;
   return result;
 }

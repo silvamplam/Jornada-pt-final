@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {confirmedPeriod} from "./liga-live-confirmation";
+import {runLigaAutomation} from "./liga-match-runner";
+import type {Fixture,Report} from "./liga-match-automation";
+
+const m:Fixture={home:"FC Famalicão",away:"FC Porto",kickoff_at:"2026-12-21T20:45:00Z",
+  season:"2026/27",round_no:15,status:"live",home_score:0,away_score:0,id:"fixture",matchday_id:"m",
+  minute:17,live_started_at:"2026-12-21T20:50:24Z",live_base_minute:2,live_revision:1,is_clock_running:true};
+const link="/jogos-em-direto/128/famalicao-vs-fc-porto";
+const card='<article class="liveMatch"><h2><a href="'+link+'">Jogo</a></h2></article>';
+const now=new Date("2026-12-21T21:05:10Z");
+const goal={minute:15,added:0,player:"Samu Aghehowa",side:"away" as const,penalty:false};
+const r:Report={home:0,away:1,phase:"live",date:"2026-12-21",minute:17,added:false,
+  feed:{kickoff:Date.parse(m.kickoff_at),event:"100022",home:"44",away:"88",goals:[goal]}};
+const game={matchId:128,date:"2026-12-21T20:45:00",tournament:{name:"Liga Portugal Betclic"},
+  round:{name:"15"},season:{name:"2026/2027"},period:6,minutes:16,currentPeriodStart:"2026-12-21T20:48:42",
+  homeTeam:{name:"Famalicão",id:12,goals:0},awayTeam:{name:"Porto",id:14,goals:1,startingEleven:[{id:47,name:"Samu"}],bench:[]},
+  events:[{eventType:0,eventPeriod:6,minute:1,text:"Começo da primeira parte."},
+    {eventType:1,eventPeriod:6,minute:15,teamId:14,playerId:47,goal:{playerId:47,playerName:"Samu",goalType:0}}]};
+const sheet=(x:unknown)=>'<link rel="canonical" href="https://www.record.pt'+link+'/direto"><script>matchJson: '+
+  JSON.stringify(x)+",\nmenu: 'direto'</script>";
+const pages=(data:string,home=card)=>async(url:string)=>url.endsWith("/direto")?data:home;
+
+test("um nome curto exige a ficha inequívoca, o ID do jogador, a equipa, o minuto e o resultado",async()=>{
+  const s=sheet(game);
+  assert.equal((await confirmedPeriod(m,r,now,pages(s)))?.at,Date.parse("2026-12-21T20:48:42Z"));
+  for (const bad of [s+s,s.replace('"matchId":128','"matchId":127'),s.replace('20:45','20:46'),
+    s.replace('2026/2027','2025/2026'),s.replace('Betclic','Taça'),s.replace('"name":"15"','"name":"16"'),
+    s.replace('"playerId":47','"playerId":48'),s.replace('"teamId":14','"teamId":12'),s.replace('"goals":1','"goals":0'),
+    s.replace('"bench":[]','"bench":[{"id":99,"name":"Samu"}]'),s.replace('"minute":15','"minute":14'),
+    s.replace('Começo','Fim'),s.replace('20:48:42','20:55:42'),s.replace('Porto','Braga')])
+    assert.equal(await confirmedPeriod(m,r,now,pages(bad)),null);
+  assert.equal(await confirmedPeriod(m,r,now,pages(s,card+card.replace("/128/","/999/"))),null);
+  assert.equal(await confirmedPeriod(m,{...r,away:0},now,pages(s)),null);
+});
+
+test("o início confirmado no relvado e um golo podem avançar com o catálogo ainda atrasado",async()=>{
+  for (const kickoff of [true,false]) {
+    const current=kickoff?{...m,status:"scheduled",home_score:null,away_score:null,is_clock_running:false}:m;
+    const source=kickoff?{...game,minutes:1,awayTeam:{...game.awayTeam,goals:0},events:game.events.slice(0,1)}:game;
+    const date=kickoff?new Date("2026-12-21T20:49:01Z"):now;
+    const board=JSON.stringify({leagues:[{slug:"por.1"}],events:[{id:"100022",date:m.kickoff_at,season:{year:2026},
+      status:{type:{name:"STATUS_FIRST_HALF"},period:1,displayClock:kickoff?"1'":"17'"},
+      competitions:[{id:"100022",competitors:[{homeAway:"home",score:"0",team:{id:"44",displayName:m.home}},
+        {homeAway:"away",score:kickoff?"0":"1",team:{id:"88",displayName:m.away}}],
+      details:kickoff?[]:[{scoringPlay:true,scoreValue:1,team:{id:"88"},clock:{displayValue:"15'"},
+        athletesInvolved:[{displayName:"Samu Aghehowa"}]}]}]}]});
+    let change:Record<string,string>|null=null;
+    const result=await runLigaAutomation(async<T>(path:string,init:RequestInit)=>{
+      if(path.includes("fixtures")) return [current] as T[];
+      change=JSON.parse(String(init.body));
+      return [{live_revision:2}] as T[];
+    },async url=>{
+      if(url.includes("scoreboard"))return board;
+      if(url.includes("record.pt"))return pages(sheet(source))(url);
+      if(!kickoff && url==="https://vsports.pt/")return '<a href="/vsports/competicao/i-liga/31/">Liga</a>';
+      if(url.endsWith("/31/"))return '<select><option value="/liga/competicao/i-liga/31/jornadas">2026/27</option></select>';
+      if(url.endsWith("/jornadas"))return '<a href="/liga/competicao/i-liga/31/jornadas/4118">15</a>';
+      if(url.endsWith("/4118"))return '<div class="gameDay"><a href="/liga/jogo/i-liga/famalicao-porto/21000"><div class="gameMatch"><div class="homeTeam"><p>Famalicão</p></div><div class="awayTeam"><p>Porto</p></div><div class="gameTime"><h4>0-0</h4></div><div class="gameInfo">LIVE</div></div></a></div>';
+      return "";
+    },date);
+    assert.equal(result.clocks,1);
+    assert.ok(change);
+    assert.equal(Reflect.get(change,"away_score"),kickoff?0:1);
+    if(kickoff)assert.equal(Reflect.get(change,"live_started_at"),"2026-12-21T20:48:42.000Z");
+  }
+});

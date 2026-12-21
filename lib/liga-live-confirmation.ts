@@ -1,0 +1,79 @@
+import { load } from "cheerio";
+import { key, type Fixture, type Report } from "./liga-match-automation";
+import { normalizeAgendaTvText as norm } from "./matchday-agenda-tv-sync";
+
+const site="https://www.record.pt";
+const local=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Lisbon",year:"numeric",month:"2-digit",
+  day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+const pair=/^\/jogos-em-direto\/(\d+)\/([a-z0-9-]+)-vs-([a-z0-9-]+)$/;
+type Player={id:number;name:string};
+type Team={id:number;name:string;goals:number;startingEleven:Player[];bench:Player[]};
+type Incident={eventType:number;eventPeriod:number;minute:number;teamId:number|null;text?:string;
+  playerId?:number;goal?:{playerId:number;playerName:string;goalType:number}};
+type Game={
+  matchId:number;date:string;period:number;currentPeriodStart:string;minutes:number;
+  tournament:{name:string};round:{name:string};season:{name:string};
+  homeTeam:Team;awayTeam:Team;events:Incident[];
+};
+
+// A card locates the match. The card's running clock on its own is never
+// sufficient to start a match or report a goal.
+function matchPage(html:string,m:Fixture) {
+  const $=load(html), links=new Set<string>();
+  $("article.liveMatch h2 a[href]").each((_,a)=>{
+    const href=$(a).attr("href")!, match=pair.exec(href);
+    if (match && key(match[2].replaceAll("-"," "),match[3].replaceAll("-"," "))===key(m.home,m.away))
+      links.add(site+href+"/direto");
+  });
+  return links.size===1?[...links][0]:null;
+}
+
+export async function confirmedPeriod(m:Fixture,r:Report,now:Date,read:(url:string)=>Promise<string>) {
+  const kickoff=Date.parse(m.kickoff_at);
+  if (!r.feed || r.feed.kickoff!==kickoff || r.phase!=="live" || r.added || r.minute<1
+    || now.getTime()<kickoff || now.getTime()-kickoff>5*3600000) return null;
+  try {
+    const url=matchPage(await read(site+"/"),m);
+    if (!url) return null;
+    const html=await read(url);
+    const entries=[...html.matchAll(/\bmatchJson:\s*(\{[^\r\n]+\}),\s*menu:\s*'direto'/g)];
+    if (entries.length!==1 || load(html)('link[rel="canonical"]').attr("href")!==url) return null;
+    const g=JSON.parse(entries[0][1]) as Game;
+    const period=r.minute<=45?6:7, first=period===6;
+    if (String(g.matchId)!==url.split("/")[4] || g.tournament.name!=="Liga Portugal Betclic"
+      || g.season.name!==m.season.replace(/\/(\d\d)$/,"/20$1") || g.round.name!==String(m.round_no)
+      || g.date!==local.format(new Date(kickoff)).replace(" ","T") || g.period!==period
+      || !Number.isInteger(g.minutes) || Math.abs(g.minutes-r.minute)>1
+      || !g.homeTeam.id || !g.awayTeam.id || g.homeTeam.id===g.awayTeam.id
+      || key(g.homeTeam.name,g.awayTeam.name)!==key(m.home,m.away)
+      || g.homeTeam.goals!==r.home || g.awayTeam.goals!==r.away
+      || !Array.isArray(g.events) || g.events.length>1500
+      || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(g.currentPeriodStart)) return null;
+    const signals=g.events.filter(e=>e.eventPeriod===period && e.eventType===(first?0:18)
+      && e.minute===(first?1:45) && norm(e.text??"").startsWith(first?"comeco da primeira parte":"comeco da segunda parte"));
+    const at=kickoff+Date.parse(g.currentPeriodStart+"Z")-Date.parse(g.date+"Z");
+    const elapsed=now.getTime()-at;
+    if (signals.length!==1 || !Number.isFinite(elapsed) || elapsed<0 || at<kickoff-60000
+      || (!first && at<kickoff+54*60000) || Math.abs(Math.floor(elapsed/60000)+(first?1:46)-r.minute)>1) return null;
+    // A changed score additionally needs a matching entry for the last
+    // goal, its minute, scoring side and player. VAR corrections stay on
+    // the regular two-source path.
+    const delta=[r.home-(m.home_score??0),r.away-(m.away_score??0)];
+    if (delta[0] || delta[1]) {
+      const goals=r.feed.goals, last=goals?.at(-1);
+      const side=last?.side==="home"?0:1;
+      if (!last || !goals || goals.length!==r.home+r.away || last.added || delta[side]!==1 || delta[1-side]!==0) return null;
+      const team=side?g.awayTeam:g.homeTeam;
+      const refs=g.events.filter(e=>e.eventType===1 && e.eventPeriod===period && e.minute===last.minute
+        && e.teamId===team.id);
+      const goal=refs[0]?.goal;
+      if (refs.length!==1 || !goal?.playerId || goal.goalType!==0 || goal.playerId!==refs[0].playerId) return null;
+      const name=norm(last.player), short=norm(goal.playerName);
+      const squad=[...team.startingEleven,...team.bench];
+      const possible=squad.filter(p=>norm(p.name)===short);
+      if (possible.length!==1 || possible[0].id!==goal.playerId || !short
+        || (short!==name && !(short.length>=4 && (" "+name+" ").includes(" "+short+" ")))) return null;
+    }
+    return {url,at};
+  } catch { return null; }
+}

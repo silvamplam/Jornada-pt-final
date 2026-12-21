@@ -206,6 +206,10 @@ test("o 0-0 admite ação nova sem golo, nunca uma repetição nem uma fotografi
   assert.equal(archiveFor({...m,status:"finished"}),null);
   const c=recordPhoto(m,last,html,now)!;
   assert.ok(c?.record);
+  const pair=html.replace("Jogadores disputam a bola em campo, com Betano em destaque",
+    "Jogadores do Santa Clara e Vitória SC disputam a bola em campo");
+  assert.ok(recordPhoto(m,last,pair,now));
+  assert.equal(recordPhoto(m,last,pair.replace("e Vitória SC","e Benfica"),now),null);
   assert.equal(recordPhoto(m,{...last,seen:[mediaId(c.source.url)]},html,now),null);
   for(const other of [html.replace("20-52","20-43"),html.replace("22′","Final"),html.replace("disputam","observam"),
     html.replaceAll("santa-clara","braga"),html.replace("0-0","0-1")]) assert.equal(recordPhoto(m,last,other,now),null);

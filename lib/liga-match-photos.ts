@@ -407,8 +407,10 @@ export function recordPhoto(m:Fixture,a:Archive,html:string,now:Date):PhotoCandi
       const expected=g.side==="home"?key(m.home,m.away):key(m.away,m.home);
       return key(celebration[1],celebration[2])===expected;
     });
-    const duel=/^(?:dois )?jogadores disputam a bola(?: em campo| no relvado)?(?: com \w+ em destaque)?$/.test(alt.trim())
-      && /\b\d{1,2}\s*['’′]/.test(score);
+    const both=/^jogadores d[oa] (.+?) e (?:d[oa] )?(.+?) disputam a bola(?: em campo| no relvado)?$/.exec(alt.trim());
+    const duel=/\b\d{1,2}\s*['’′]/.test(score) && (both
+      ? [key(m.home,m.away),key(m.away,m.home)].includes(key(both[1],both[2]))
+      : /^(?:dois )?jogadores disputam a bola(?: em campo| no relvado)?(?: com \w+ em destaque)?$/.test(alt.trim()));
     if (!scorer && !error && !teamGoal && !duel) return;
     const caption=teamGoal?"Os jogadores do "+(key(celebration![1],m.away)===key(m.home,m.away)?m.home:m.away)
       +" festejam um golo no "+m.home+"-"+m.away+" da "+m.round_no+".ª jornada da Liga. Fotografia via Record."

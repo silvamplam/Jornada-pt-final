@@ -181,7 +181,7 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
   const edition = currentMatches.filter(m=>missing.split(",").includes(m.id)
     && (m.status==="live" || m.status==="halftime"))
     .map(m=>m.id+"-"+m.status+"-"+m.home_score+"-"+m.away_score).sort().join(",");
-  const summaryMinute = Math.floor((nowMs - 10000) / (edition ? 30000 : 60000));
+  const summaryMinute = Math.floor((nowMs - 10000) / (edition ? PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS : 60000));
   useEffect(() => {
     if (!missing || document.visibilityState !== "visible" || !navigator.onLine) return;
     const controller = new AbortController();
