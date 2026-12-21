@@ -203,9 +203,14 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
         || /disallowed|overturned|cancelled/i.test(text)) continue;
       const home=f.goals.slice(0,idx+1).filter(g=>g.side==="home").length, away=idx+1-home;
       goals.add(idx);
-      const bicycle=volley && (bicycles?.has(idx) || savedBicycle(m,f.goals[idx],idx));
+      // The provider sometimes downgrades a volley to a generic footed goal.
+      // A cross is a reason to check the match sheet, never proof of technique.
+      const footed=kind==="goal" && /footed shot/i.test(text) && !/header/i.test(text);
+      const candidate=volley || (footed && /with a cross\b/i.test(text));
+      const bicycle=!!((candidate && bicycles?.has(idx)) ||
+        ((volley || footed) && savedBicycle(m,f.goals[idx],idx)));
       if (bicycle) techniques.push(bicycleKey(m,f.goals[idx],idx));
-      else if (volley) volleys.push(idx);
+      else if (candidate && (volley || reviewHalf || minute-time.minute<=5)) volleys.push(idx);
       const count=f.goals.slice(0,idx+1).filter(g=>g.side===f.goals![idx].side && nameKey(g.player)===nameKey(named)).length;
       const latest=idx===f.goals.length-1, level=home===away;
       const fromPenalty=kind==="penalty---scored";
@@ -383,6 +388,21 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
     if (half && lines.length) lines.unshift(r.home===r.away
       ? (r.home===0?"O intervalo chegou sem golos.":clubs[0]+" e "+clubs[1]+" chegaram ao intervalo empatados "+r.home+"-"+r.away+".")
       : "O "+clubs[r.home>r.away?0:1]+" chegou ao intervalo a vencer por "+Math.max(r.home,r.away)+"-"+Math.min(r.home,r.away)+".");
+  }
+  // An equal score is not a quiet game. After a goal, refresh the lead for
+  // a new decisive incident. Keep the score, phase and the confirmed account.
+  if (!half && (r.home || r.away)) {
+    const goal=f.goals?.at(-1);
+    const after=goal ? (goal.minute>45?20000:10000)+100*goal.minute+goal.added : 0;
+    const play=selected.find(x=>x.title && x.sort>after && x.weight>=2 && x.weight<5 &&
+      (!carryingFirstHalf || x.sort>=20000) && (x.weight>=3 || (x.sort-after>=500 && x.text.includes("defendeu"))));
+    if (play && (play.weight>=3 || carryingFirstHalf)) {
+      const current=r.home===r.away ? "O "+clubs[0]+" e o "+clubs[1]+" estão empatados "+r.home+"-"+r.away+"."
+        : "O "+clubs[r.home>r.away?0:1]+" vence por "+Math.max(r.home,r.away)+"-"+Math.min(r.home,r.away)+".";
+      heading={title:play.title,subtitle:play.text+" "+current};
+    } else if (play && heading.subtitle && !heading.subtitle.includes(play.text) && heading.subtitle.length+play.text.length<220) {
+      heading={...heading,subtitle:heading.subtitle+" "+play.text};
+    }
   }
   if ((heading.title?.length??0)>145 || (heading.subtitle?.length??0)>320) heading={};
   return lines.length ? {text:matchNames(lines.join("\n\n")),cursor,sources:[...new Set([...techniques,...sources])].slice(0,16),

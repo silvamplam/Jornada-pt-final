@@ -18,7 +18,7 @@ export function bicycleKey(m:Fixture,g:Goal,index:number) {
   ])).digest("hex");
 }
 export function savedBicycle(m:Fixture,g:Goal,index:number) {
-  return g.volley && m.coverage?.techniques?.includes(bicycleKey(m,g,index));
+  return !g.penalty && g.volley!==false && m.coverage?.techniques?.includes(bicycleKey(m,g,index));
 }
 
 // The result has already been checked against VSPORTS. Include names only

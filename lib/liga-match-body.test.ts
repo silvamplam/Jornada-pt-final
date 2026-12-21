@@ -221,6 +221,15 @@ test("um vólei confirmado mantém o relato, distingue o bis e só atribui a bic
   assert.doesNotMatch(plain.text,/bicicleta/);
   assert.doesNotMatch(matchBody(m,r,raw,now,undefined,new Set([0]))!.text,/bicicleta/);
   const rich=matchBody(m,r,raw,now,undefined,new Set([2]))!;
+  const generic=raw.replaceAll("goal---volley","goal");
+  const pending=matchBody(m,r,generic,now)!;
+  assert.deepEqual(pending.volleys,[2]);
+  assert.doesNotMatch(pending.text,/bicicleta/);
+  const proven=matchBody(m,r,generic,now,undefined,new Set([2]))!;
+  assert.match(proven.title!,/bisa de bicicleta/);
+  const logged={...m,coverage:{...m.coverage,techniques:proven.sources.filter(k=>k.startsWith("bike:"))}};
+  assert.match(matchBody(logged,r,generic,now)!.text,/bicicleta/);
+  assert.doesNotMatch(matchBody(logged,r,generic.replaceAll("right footed shot","header"),now)!.text,/bicicleta/);
   assert.match(rich.title!,/bisa de bicicleta/);
   assert.match(rich.subtitle!,/22 minutos.*cruzamento de Artur Nunes.*2-1.*pontapé de bicicleta/);
   assert.match(rich.text,/Artur Nunes cruzou e Luís Reis marcou de bicicleta/);
@@ -274,4 +283,12 @@ test("a recarga exige duas ações consecutivas próximas, no mesmo lance",()=>{
   assert.equal(value(13).text.split("Diogo Franco").length,2);
   assert.doesNotMatch(value(20).text,/recarga/);
   assert.doesNotMatch(value(13,true).text,/recarga/);
+});
+
+test("depois de um golo uma bola na barra também pode abrir, sem perder o resultado",()=>{
+  const later=row("433","shot-hit-woodwork","Luís Reis (Braga) hits the bar with a header from the centre of the box.",27);
+  const result=matchBody({...fixture,home_score:1},goal,json(goal,[goalPlay,later]),now)!;
+  assert.match(result.title!,/barra/);
+  assert.match(result.subtitle!,/27 minutos.*Braga vence por 1-0/);
+  assert.match(result.text,/abriu o marcador/);
 });
