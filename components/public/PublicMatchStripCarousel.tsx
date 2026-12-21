@@ -17,6 +17,7 @@ import {
   CARD_STEP,
   CARD_TEAM_COLUMN_WIDTH,
   CARD_WIDTH,
+  getMatchCarouselScrollLeft,
   getMatchCarouselShellWidth,
   getMatchCarouselViewportWidth,
   selectMatchCarouselVisibleCardCount,
@@ -70,7 +71,7 @@ export default function PublicMatchStripCarousel({
   const availableWidthRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
-  const lastFocus = useRef<{ card: HTMLElement; live: boolean; width: number } | null>(null);
+  const lastFocus = useRef<{ card: HTMLElement; live: boolean; width: number; trackWidth: number } | null>(null);
   const [visibleCardCount, setVisibleCardCount] = useState<VisibleCardCount>(1);
   const [canMoveBack, setCanMoveBack] = useState(false);
   const [canMoveForward, setCanMoveForward] = useState(false);
@@ -178,15 +179,18 @@ export default function PublicMatchStripCarousel({
     // Uma atualização do relógio não deve desfazer a navegação manual do leitor.
     const previous = lastFocus.current;
     const width = viewport.clientWidth;
-    if (previous?.card === card && previous.live === Boolean(live) && previous.width === width) return;
-    lastFocus.current = { card, live: Boolean(live), width };
+    const trackWidth = viewport.scrollWidth;
+    if (previous?.card === card && previous.live === Boolean(live)
+      && previous.width === width && previous.trackWidth === trackWidth) return;
+    lastFocus.current = { card, live: Boolean(live), width, trackWidth };
 
     const bounds = viewport.getBoundingClientRect();
     const rect = card.getBoundingClientRect();
-    if (rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1) return;
-    const left = viewport.scrollLeft + rect.left - bounds.left;
+    const cardLeft = viewport.scrollLeft + rect.left - bounds.left;
+    const left = getMatchCarouselScrollLeft(viewport, cardLeft, rect.width, Boolean(live));
+    if (Math.abs(viewport.scrollLeft - left) < 0.5) return;
     viewport.scrollTo({
-      left: Math.min(Math.max(0, Math.round(left)), viewport.scrollWidth - width),
+      left,
       behavior: previous ? "auto" : "instant"
     });
   }, []);

@@ -26,3 +26,20 @@ export function selectMatchCarouselVisibleCardCount(availableWidth: number): Vis
     (count) => getMatchCarouselShellWidth(count) <= availableWidth
   ) ?? 1;
 }
+
+// cardLeft is relative to the whole track, even after a manual scroll.
+export function getMatchCarouselScrollLeft(
+  { scrollLeft, scrollWidth, clientWidth }: Pick<HTMLElement, "scrollLeft" | "scrollWidth" | "clientWidth">,
+  cardLeft: number,
+  cardWidth: number,
+  live: boolean
+) {
+  const end = Math.max(0, scrollWidth - clientWidth);
+  // The focus is the first live or half-time card. If it fits at the right
+  // edge, every other live card and the last fixture fit there as well.
+  if (live && cardLeft >= end) return end;
+  if (cardLeft >= scrollLeft - 0.5 && cardLeft + cardWidth <= scrollLeft + clientWidth + 0.5) {
+    return scrollLeft;
+  }
+  return Math.min(Math.max(0, Math.round(cardLeft)), end);
+}

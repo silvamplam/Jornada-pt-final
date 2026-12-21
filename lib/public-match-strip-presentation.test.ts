@@ -19,12 +19,42 @@ import {
   CARD_TEAM_COLUMN_WIDTH,
   CARD_WIDTH,
   VISIBLE_CARD_COUNTS,
+  getMatchCarouselScrollLeft,
   getMatchCarouselShellWidth,
   getMatchCarouselViewportWidth,
   selectMatchCarouselVisibleCardCount
 } from "@/lib/public-match-strip-carousel-geometry";
 
 const NOW = new Date("2026-07-26T20:05:30.000Z");
+
+test("J15 mostra o Sporting à direita quando o direto ou intervalo continua inteiro", () => {
+  const scrollWidth = 9 * CARD_WIDTH;
+  const matches = Array.from({ length: 9 }, () => ({ status: "scheduled" }));
+  for (const phase of ["live", "halftime"]) {
+    matches[5].status = phase;
+    matches[6].status = "live";
+    const first = getPublicMatchStripFocus(matches, NOW, true);
+    assert.equal(first, matches[5]);
+    const start = matches.indexOf(first!) * CARD_WIDTH;
+    for (const clientWidth of [8 * CARD_WIDTH, 4 * CARD_WIDTH, 4 * CARD_WIDTH - 1, 390, 320]) {
+      const end = scrollWidth - clientWidth;
+      for (const scrollLeft of [0, CARD_WIDTH, end]) {
+        const left = getMatchCarouselScrollLeft({ scrollLeft, scrollWidth, clientWidth }, start, CARD_WIDTH, true);
+        assert.ok(left <= start && start + CARD_WIDTH <= left + clientWidth);
+        assert.equal(left === end, clientWidth >= 4 * CARD_WIDTH);
+      }
+    }
+  }
+});
+
+test("a barra conserva a agenda sem direto e não desloca uma fila que já cabe", () => {
+  const desktop = { scrollLeft: 0, scrollWidth: 9 * CARD_WIDTH, clientWidth: 8 * CARD_WIDTH };
+  assert.equal(getMatchCarouselScrollLeft(desktop, 0, CARD_WIDTH, false), 0);
+  assert.equal(getMatchCarouselScrollLeft(desktop, 5 * CARD_WIDTH, CARD_WIDTH, false), 0);
+  assert.equal(getMatchCarouselScrollLeft(desktop, 8 * CARD_WIDTH, CARD_WIDTH, false), CARD_WIDTH);
+  assert.equal(getMatchCarouselScrollLeft(desktop, 0, CARD_WIDTH, true), 0);
+  assert.equal(getMatchCarouselScrollLeft({ ...desktop, clientWidth: 1400 }, 5 * CARD_WIDTH, CARD_WIDTH, true), 0);
+});
 
 test("J15: de domingo em diante abre à direita, salvo um grande apenas à esquerda", () => {
   const first = { scheduled_date: "2026-12-19", status: "finished", homeTeam: { name: "Alverca" } };
