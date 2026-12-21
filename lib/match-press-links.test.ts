@@ -77,3 +77,12 @@ test("o centro do CI acompanha o eixo do canal na edição, incluindo a faixa ab
   assert.match(trigger, /translate: 0 -50%/);
   assert.match(trigger, /align-items: center/);
 });
+
+test("só a presença do microfone desloca o logótipo de TV na barra", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const [ci, strip] = await Promise.all(["MatchConference", "PublicMatchStrip"].map(name =>
+    readFile(new URL(`../components/public/${name}.module.css`, import.meta.url), "utf8")));
+  assert.match(ci, /\.trigger\s*\{[^}]*left: calc\(var\(--match-card-inline-padding, 6px\) \+ 8\.6px\)/);
+  assert.match(strip, /right: var\(--match-broadcast-inset, 15\.2px\)/);
+  assert.match(strip, /\.broadcast:has\(\+ \[data-public-conference\]\)\s*\{\s*--match-broadcast-inset: 10\.4px/);
+});

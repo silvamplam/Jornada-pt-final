@@ -1,7 +1,8 @@
 .trigger {
   position: absolute;
   z-index: 3;
-  left: calc(var(--match-card-inline-padding, 6px) - 5px);
+  /* At 125% the microphone centre is 41px from the card's left edge. */
+  left: calc(var(--match-card-inline-padding, 6px) + 8.6px);
   /* The edition moves the TV row below the card, independently of the rule. */
   inset-block-start: var(--edition-strip-detail-axis, calc(100% - 10px));
   translate: 0 -50%;
