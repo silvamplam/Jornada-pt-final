@@ -19,6 +19,8 @@ declare
   fixture uuid := gen_random_uuid();
   story uuid := gen_random_uuid();
   bank uuid;
+  reaction uuid := gen_random_uuid();
+  second_bank uuid;
   start_at timestamptz := now()+interval '30 minutes';
   origin text := 'https://local.invalid/storage/v1/object/public/editorial-images/';
   page text := 'https://www.abola.pt/futebol/jogo/rio-ave-benfica-11216383/liveblog';
@@ -68,6 +70,15 @@ begin
   end if;
   insert into public.matchday_live_layout_placements(matchday_id,placement_type,bank_item_id,slot_position)
     values(round_id,'opening',bank,1);
+  insert into public.editorial_articles(id,slug,title,body,label,image_url,image_caption,status,scope,competition_id,
+    season_id,matchday_id,published_at)
+    values(reaction,'teste-reacao','Reação de um treinador','Texto da redação','REAÇÕES | Outro jogo',
+    origin||'editorial/sha256/'||repeat('0',64)||'.jpg','Treinador','published','matchday',competition,season,round_id,now());
+  select id into second_bank from public.matchday_editorial_bank_items where matchday_id=round_id and source_id=reaction::text;
+  if second_bank is null then
+    insert into public.matchday_editorial_bank_items(matchday_id,source_type,source_id,title)
+      values(round_id,'editorial_article',reaction::text,'Reação de um treinador') returning id into second_bank;
+  end if;
   set local role service_role;
   select * into strict article from public.editorial_articles where id=story;
   if exists(select from public.liga_desk_fixtures_v3() f where f.id=fixture and f.archive is not null)
@@ -89,6 +100,24 @@ begin
     from public.liga_score_copy_v1(fixture,round_id,start_at,version_no,'scheduled',
       '{"status":"live","home_score":0,"away_score":0,"is_clock_running":true}',story,
       article.label,article.updated_at,direct,'Jogo em curso','Início do jogo') r;
+  -- Replacing a secondary slot must not cancel the projection. A deliberate
+  -- change to the headline, or moving the live article, still overrides it.
+  reset role;
+  update public.matchday_live_layout_placements set slot_position=3 where bank_item_id=bank;
+  update public.liga_match_coverage set nominated_at=clock_timestamp() where match_id=fixture;
+  insert into public.matchday_live_layout_placements(matchday_id,placement_type,bank_item_id,slot_position,updated_at)
+    values(round_id,'opening',second_bank,2,clock_timestamp()+interval '1 second');
+  select * into strict article from public.editorial_articles where id=story;
+  if public.liga_opening_time(article) is distinct from start_at then raise exception 'other slot evicted live lead'; end if;
+  update public.matches set status='halftime' where id=fixture;
+  if public.liga_opening_time(article) is distinct from start_at then raise exception 'interval evicted live lead'; end if;
+  update public.matchday_live_layout_placements set slot_position=1,updated_at=clock_timestamp()+interval '2 seconds' where bank_item_id=second_bank;
+  if public.liga_opening_time(article) is not null then raise exception 'overrode a new lead'; end if;
+  delete from public.matchday_live_layout_placements where bank_item_id=second_bank;
+  update public.matchday_live_layout_placements set slot_position=2,updated_at=clock_timestamp()+interval '3 seconds' where bank_item_id=bank;
+  if public.liga_opening_time(article) is not null then raise exception 'overrode deliberate move'; end if;
+  update public.matches set status='live' where id=fixture returning live_revision into version_no;
+  set local role service_role;
   select r.edited,r.heading into strict prev_version,accepted
     from public.liga_write_body_v1(fixture,round_id,start_at,version_no,'live',0,0,story,direct,
       prev_version,'123456',11500,'["155"]',para,'Bola no poste','O remate saiu ao poste.',null) r;
@@ -126,11 +155,18 @@ begin
     '["240"]','O avançado fez o 1-0 aos 24 minutos.','Remate certeiro','A bola entrou.',
     '{"id":"240","name":"Defesa"}') r;
   if not accepted then raise exception 'goal'; end if;
+  if exists(select from public.liga_write_body_v1(fixture,round_id,start_at,version_no,'live',1,0,story,direct,
+      prev_version,'123456',12400,'["240","bike:invalid"]','Uma tentativa sem prova.',null,null,null))
+    then raise exception 'bad technique'; end if;
+  perform public.liga_write_body_v1(fixture,round_id,start_at,version_no,'live',1,0,story,direct,
+    prev_version,'123456',12400,'["240","bike:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]','O avançado fez o 1-0 aos 24 minutos.',null,null,null);
+  if not exists(select from public.liga_desk_fixtures_v3() f where f.id=fixture
+    and f.coverage->'techniques' ? 'bike:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa') then raise exception 'technique not retained'; end if;
   select r.live_revision,r.edited into strict version_no,prev_version
     from public.liga_score_copy_v1(fixture,round_id,start_at,version_no,'live',
       '{"home_score":0}',story,direct,prev_version,direct,'Sem golos','Voltou o empate.') r;
   if not exists(select from public.editorial_articles where id=story and body=base)
-    or exists(select from public.liga_match_coverage where match_id=fixture and (live_body is not null or live_fault is not null))
+    or exists(select from public.liga_match_coverage where match_id=fixture and (live_body is not null or live_fault is not null or live_keys is not null))
     then raise exception 'goal not withdrawn'; end if;
   select r.edited into strict prev_version from public.liga_write_body_v1(fixture,round_id,start_at,
     version_no,'live',0,0,story,direct,prev_version,'123456',12500,'["155"]',para,null,null,null) r;

@@ -1,3 +1,4 @@
+import { bicycleKey, savedBicycle } from "./liga-match-report";
 import { intervalSummary, type BreakGoal } from "./liga-match-interval";
 import type { Fault, GoalEvidence } from "./liga-match-evidence";
 import { key, type Fixture, type Report } from "./liga-match-automation";
@@ -139,7 +140,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
   const facts:Fact[]=[], seen=new Set<string>(), goals=new Set<number>();
   const intro=m.coverage?.bodyIntroUntil??0;
   let fault:Fault|undefined, check:GoalEvidence|undefined;
-  const volleys:number[]=[];
+  const volleys:number[]=[], techniques:string[]=[];
   const attempts:Chance[]=[], combined=new Map<string,string[]>();
   const penaltyFouls=new Map<string,{sort:number;side:number;offender:string;victim?:string}>();
   let heading:Pick<LiveBody,"title"|"subtitle">={};
@@ -201,8 +202,9 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
         || /disallowed|overturned|cancelled/i.test(text)) continue;
       const home=f.goals.slice(0,idx+1).filter(g=>g.side==="home").length, away=idx+1-home;
       goals.add(idx);
-      if (volley) volleys.push(idx);
-      const bicycle=volley && bicycles?.has(idx);
+      const bicycle=volley && (bicycles?.has(idx) || savedBicycle(m,f.goals[idx],idx));
+      if (bicycle) techniques.push(bicycleKey(m,f.goals[idx],idx));
+      else if (volley) volleys.push(idx);
       const count=f.goals.slice(0,idx+1).filter(g=>g.side===f.goals![idx].side && nameKey(g.player)===nameKey(named)).length;
       const latest=idx===f.goals.length-1, level=home===away;
       const fromPenalty=kind==="penalty---scored";
@@ -383,6 +385,6 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
       : "O "+clubs[r.home>r.away?0:1]+" chegou ao intervalo a vencer por "+Math.max(r.home,r.away)+"-"+Math.min(r.home,r.away)+".");
   }
   if ((heading.title?.length??0)>145 || (heading.subtitle?.length??0)>320) heading={};
-  return lines.length ? {text:lines.join("\n\n"),cursor,sources:[...new Set(sources)].slice(0,16),...heading,
+  return lines.length ? {text:lines.join("\n\n"),cursor,sources:[...new Set([...techniques,...sources])].slice(0,16),...heading,
     ...(volleys.length?{volleys}:{}),...(fault?{fault}:{}),...(check?{check}:{})} : null;
 }

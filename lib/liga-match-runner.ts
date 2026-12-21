@@ -6,7 +6,7 @@ import { checkFault } from "./liga-match-evidence";
 import { liveCopy, livePair, publicClub, type DeskReference } from "./liga-match-copy";
 import { clockChange, corroboratedGoal, dailyReports, fullSummary, key, liveReports, vsportsBoard, type Fixture, type Report } from "./liga-match-automation";
 import { fixtureNumber, fixtureUrl, lineupCopy, officialSheet, previewFor } from "./liga-match-lineups";
-import { provisionalReport } from "./liga-match-report";
+import { provisionalReport, savedBicycle } from "./liga-match-report";
 import {
   currentLigaPortugalCompetitionUrl, ligaPortugalSeasonUrl, ligaPortugalMatchdayUrl,
   ligaVsportsCatalogueUrl, parseVsportsMatchdayDiscoveries
@@ -167,7 +167,7 @@ async function publishUpdate(write: Write, match: Fixture, change: NonNullable<R
   if (copy && report && (report.phase==="halftime" || restart) && report.feed?.kickoff===Date.parse(match.kickoff_at)
       && report.feed.goals?.length) {
     const summary=intervalSummary([publicClub(match.home),publicClub(match.away)],[report.home,report.away],
-      report.feed.goals.map(g=>({...g,way:g.penalty?"de penálti":""})),
+      report.feed.goals.map((g,i)=>({...g,way:g.penalty?"de penálti":savedBicycle(match,g,i)?"de bicicleta":""})),
       [{shots:null,on:null},{shots:null,on:null}],[]);
     if (summary) { if (!restart) copy.title=summary.title; copy.subtitle=summary.subtitle; }
   }
@@ -194,7 +194,7 @@ async function publishUpdate(write: Write, match: Fixture, change: NonNullable<R
         match.stories=[...(match.stories??[]).filter(s=>s.id!==story.id),updated];
         if (preview) match.coverage={...match.coverage,article:story.id};
         if (change.home_score<(match.home_score??0) || change.away_score<(match.away_score??0)) {
-          match.coverage={...match.coverage,bodyHash:undefined,bodyFault:undefined,bodyCursor:undefined};
+          match.coverage={...match.coverage,bodyHash:undefined,bodyFault:undefined,bodyCursor:undefined,techniques:undefined};
         }
       }
       if (row) return { row, missed: !row.edited };
@@ -234,7 +234,8 @@ async function updateArticle(match:Fixture,group:Fixture[],r:Report,now:Date,rea
   }
   if (body.fault) match.coverage={...c,bodyFault:body.fault};
   const hash=createHash("sha256").update(body.text+"\n\n").digest("hex");
-  if (hash===c.bodyHash) return;
+  const techniques=body.sources.filter(k=>k.startsWith("bike:"));
+  if (hash===c.bodyHash && techniques.every(k=>c.techniques?.includes(k))) return;
   const [saved]=await write<{edited:string;heading:boolean}>("rpc/liga_write_body_v1", {method:"POST",
     body:JSON.stringify({p_match:match.id,p_round:match.matchday_id,p_kickoff:match.kickoff_at,
       p_version:match.live_revision,p_status:match.status,p_home:r.home,p_away:r.away,p_article:story.id,
@@ -243,7 +244,7 @@ async function updateArticle(match:Fixture,group:Fixture[],r:Report,now:Date,rea
   if (!saved?.edited) return;
   counters.changed++;
   if (saved.heading) counters.headings++;
-  match.coverage={...match.coverage,bodyHash:hash,bodyCursor:body.cursor,bodySource:r.feed.event,
+  match.coverage={...match.coverage,bodyHash:hash,techniques,bodyCursor:body.cursor,bodySource:r.feed.event,
     hadShotBalance:body.sources.includes("shots"),bodyFault:body.fault};
   match.stories=match.stories?.map(a=>a.id===story.id && a.version===story.version
     ? {...a,version:saved.edited} : a);

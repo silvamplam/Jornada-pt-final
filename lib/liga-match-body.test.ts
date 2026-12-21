@@ -226,3 +226,25 @@ test("um vólei confirmado mantém o relato, distingue o bis e só atribui a bic
   assert.match(rich.text,/Artur Nunes cruzou e Luís Reis marcou de bicicleta/);
   assert.equal(matchBody(m,r,raw.replace("goal---volley","goal---cancelled"),now),null);
 });
+
+test("a confirmação resiste à indisponibilidade da segunda fonte e não passa a outro jogador ou jogo", async()=>{
+  const {provisionalReport}=await import("./liga-match-report");
+  const volley=row("418","goal---volley","Goal! Braga 1, FC Porto 0. Luís Reis (Braga) right footed shot from the centre of the box.");
+  const goals=[{...scorers[0],volley:true}];
+  const r={...goal,feed:{...feed,goals}}, m={...fixture,home_score:1};
+  const source=json(r,[volley]);
+  const first=matchBody(m,r,source,now,undefined,new Set([0]))!;
+  const techniques=first.sources.filter(k=>k.startsWith("bike:"));
+  assert.equal(techniques.length,1);
+  const known={...m,coverage:{...m.coverage,techniques}};
+  const next=matchBody(known,r,source,now)!;
+  assert.equal(next.volleys,undefined);
+  assert.match(next.text,/bicicleta/);
+  assert.equal(next.text,first.text);
+  assert.doesNotMatch(matchBody({...known,id:"other"},r,source,now)!.text,/bicicleta/);
+  const final={...r,goals,phase:"finished" as const};
+  assert.match(provisionalReport(known,1,0,final).body,/bicicleta/);
+  for (const change of [{player:"Artur Nunes"},{minute:26},{volley:false}])
+    assert.doesNotMatch(provisionalReport(known,1,0,{...final,goals:[{...goals[0],...change}]}).body,/bicicleta/);
+  assert.doesNotMatch(provisionalReport(known,0,0,final).body,/bicicleta/);
+});

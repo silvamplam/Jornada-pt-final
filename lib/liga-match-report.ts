@@ -1,12 +1,25 @@
+import { createHash } from "node:crypto";
 import type { Fixture, Report } from "./liga-match-automation";
 import { publicClub } from "./liga-match-copy";
 
 export type ScoringPlay = {
+  type?: {id?:string;text?:string};
   scoringPlay?: boolean; scoreValue?: number; shootout?: boolean; ownGoal?: boolean;
   penaltyKick?: boolean; clock?: { displayValue?: string }; team?: { id?: string };
   athletesInvolved?: { displayName?: string }[];
 };
-export type Goal = { side:"home"|"away"; player:string; minute:number; added:number; penalty:boolean };
+export type Goal = { side:"home"|"away"; player:string; minute:number; added:number; penalty:boolean; volley?:boolean };
+
+// The same player can score twice. A correction to the match, player,
+// time or score sequence must not inherit evidence from a different goal.
+export function bicycleKey(m:Fixture,g:Goal,index:number) {
+  return "bike:"+createHash("sha256").update(JSON.stringify([
+    m.id,m.kickoff_at,index,g.side,g.player,g.minute,g.added,g.penalty
+  ])).digest("hex");
+}
+export function savedBicycle(m:Fixture,g:Goal,index:number) {
+  return g.volley && m.coverage?.techniques?.includes(bicycleKey(m,g,index));
+}
 
 // The result has already been checked against VSPORTS. Include names only
 // when the complete chronological sequence reproduces both goal totals.
@@ -28,7 +41,8 @@ export function confirmedGoals(events: ScoringPlay[] | undefined, homeId: string
     if (minute > 90 || (added && minute !== 45 && minute !== 90) || order <= previous) return undefined;
     previous = order;
     if (side === "home") hosts++;
-    goals.push({ side,minute,added,player:player.trim(),penalty:e.penaltyKick === true });
+    goals.push({ side,minute,added,player:player.trim(),penalty:e.penaltyKick === true,
+      ...(e.type?.id==="173" && e.type.text==="Goal - Volley" && !e.penaltyKick ? {volley:true} : {}) });
   }
   return hosts === home && goals.length - hosts === away ? goals : undefined;
 }
@@ -51,7 +65,8 @@ export function provisionalReport(m: Fixture, h: number, a: number, report?: Rep
     const mark = g.minute + (g.added ? "+" + g.added : "");
     const verb = x+y === 1 ? "abriu o marcador" : x === y ? "empatou" : "fez o " + x + "-" + y;
     const time = mark === "1" ? "no primeiro minuto" : "aos " + mark + " minutos";
-    detail.push(g.player + " " + verb + " para o " + club + " " + time + (g.penalty ? ", de penálti" : "") + ".");
+    const way=g.penalty?", de penálti":savedBicycle(m,g,x+y-1)?", de bicicleta":"";
+    detail.push(g.player + " " + verb + " para o " + club + " " + time + way + ".");
   }
   const points = h === a ? "Cada equipa somou um ponto."
     : "O " + win + " somou três pontos" + (a > h ? " fora de casa." : " em casa.");
