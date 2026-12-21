@@ -202,3 +202,27 @@ test("com um golo confirmado o relato continua com cortes, substituições e rem
   assert.match(b.text,/abriu o marcador/);
   assert.match(b.title!,/vantagem/);
 });
+
+test("um vólei confirmado mantém o relato, distingue o bis e só atribui a bicicleta ao golo verificado",()=>{
+  const first=row("301","goal","Goal! Braga 1, FC Porto 0. Luís Reis (Braga) right footed shot.",5);
+  const tie=row("302","goal","Goal! Braga 1, FC Porto 1. Marco Silva (FC Porto) header.",12,1,["Marco Silva"]);
+  const second=row("303","goal---volley","Goal! Braga 2, FC Porto 1. Luís Reis (Braga) right footed shot from the centre of the box. Assisted by Artur Nunes with a cross.",22,0,["Luís Reis","Artur Nunes"]);
+  const later=row("304","shot-on-target","Attempt saved. Luís Reis (Braga) left footed shot from outside the box is saved by Diogo Franco (FC Porto).",26);
+  const r:Report={...report,home:2,away:1,feed:{...feed,goals:[{...scorers[0],minute:5},
+    {...scorers[0],player:"Marco Silva",minute:12,side:"away"},{...scorers[0],minute:22}]}};
+  const source=JSON.parse(json(r,[first,tie,second,later]));
+  source.rosters[0].roster[1].stats=[{name:"goalAssists",value:1}];
+  const m={...fixture,home_score:2,away_score:1};
+  const raw=JSON.stringify(source);
+  const plain=matchBody(m,r,raw,now)!;
+  assert.deepEqual(plain.volleys,[2]);
+  assert.match(plain.title!,/bisa/);
+  assert.match(plain.text,/Diogo Franco defendeu/);
+  assert.doesNotMatch(plain.text,/bicicleta/);
+  assert.doesNotMatch(matchBody(m,r,raw,now,undefined,new Set([0]))!.text,/bicicleta/);
+  const rich=matchBody(m,r,raw,now,undefined,new Set([2]))!;
+  assert.match(rich.title!,/bisa de bicicleta/);
+  assert.match(rich.subtitle!,/22 minutos.*cruzamento de Artur Nunes.*2-1.*pontapé de bicicleta/);
+  assert.match(rich.text,/Artur Nunes cruzou e Luís Reis marcou de bicicleta/);
+  assert.equal(matchBody(m,r,raw.replace("goal---volley","goal---cancelled"),now),null);
+});

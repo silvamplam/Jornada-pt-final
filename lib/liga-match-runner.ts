@@ -1,5 +1,5 @@
 import { intervalSummary } from "./liga-match-interval";
-import { confirmedPeriod } from "./liga-live-confirmation";
+import { bicycleGoals, confirmedPeriod } from "./liga-live-confirmation";
 import { createHash } from "node:crypto";
 import { matchBody } from "./liga-match-body";
 import { checkFault } from "./liga-match-evidence";
@@ -225,9 +225,12 @@ async function updateArticle(match:Fixture,group:Fixture[],r:Report,now:Date,rea
   const raw=await read(espn+"apis/site/v2/sports/soccer/por.1/summary?event="+r.feed.event);
   let body=matchBody(match,r,raw,now);
   if (!body) return;
-  if (body.check) {
-    const fault=await checkFault(match,body.check,read,now).catch(()=>null);
-    if (fault) body=matchBody(match,r,raw,now,fault)??body;
+  if (body.check || body.volleys) {
+    const [fault,techniques]=await Promise.all([
+      body.check ? checkFault(match,body.check,read,now).catch(()=>null) : null,
+      body.volleys ? bicycleGoals(match,r,body.volleys,read).catch(()=>undefined) : undefined
+    ]);
+    if (fault || techniques?.size) body=matchBody(match,r,raw,now,fault??c.bodyFault,techniques)??body;
   }
   if (body.fault) match.coverage={...c,bodyFault:body.fault};
   const hash=createHash("sha256").update(body.text+"\n\n").digest("hex");

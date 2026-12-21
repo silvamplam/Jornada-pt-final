@@ -23,7 +23,7 @@ type Feed = {
 type Fact = { id:string; sort:number; weight:number; text:string; title?:string };
 type Chance = {id:string;side:number;sort:number;player:string;kind:string;detail:string};
 export type LiveBody = { text:string; cursor:number; sources:string[]; title?:string; subtitle?:string;
-  fault?: Fault; check?:GoalEvidence };
+  fault?: Fault; check?:GoalEvidence; volleys?:number[] };
 const numeric = (id?:string) => typeof id==="string" && /^\d{1,15}$/.test(id);
 const validName = (s?:string):s is string => !!s && /^[\p{L}][\p{L}\p{M} .’'ʼ-]{0,64}$/u.test(s);
 function clock(value?:string) {
@@ -86,12 +86,12 @@ function selection(facts:Fact[]) {
   return [...main,...chances].sort((a,b)=>b.sort-a.sort || b.weight-a.weight);
 }
 
-export function matchBody(m:Fixture,r:Report,raw:string,now:Date,fault=m.coverage?.bodyFault):LiveBody|null {
-  try { return compose(m,r,JSON.parse(raw) as Feed,now,fault); }
+export function matchBody(m:Fixture,r:Report,raw:string,now:Date,fault=m.coverage?.bodyFault,bicycles?:ReadonlySet<number>):LiveBody|null {
+  try { return compose(m,r,JSON.parse(raw) as Feed,now,fault,bicycles); }
   catch { return null; }
 }
 
-function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBody|null {
+function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles?:ReadonlySet<number>):LiveBody|null {
   const f=r.feed, header=data.header, c=header?.competitions?.[0];
   const start=Date.parse(m.kickoff_at), age=(now.getTime()-start)/60000;
   if (!f || !numeric(f.event) || !Number.isFinite(age) || age<0 || age>300 || f.kickoff!==start
@@ -139,6 +139,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
   const facts:Fact[]=[], seen=new Set<string>(), goals=new Set<number>();
   const intro=m.coverage?.bodyIntroUntil??0;
   let fault:Fault|undefined, check:GoalEvidence|undefined;
+  const volleys:number[]=[];
   const attempts:Chance[]=[], combined=new Map<string,string[]>();
   const penaltyFouls=new Map<string,{sort:number;side:number;offender:string;victim?:string}>();
   let heading:Pick<LiveBody,"title"|"subtitle">={};
@@ -189,7 +190,8 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
         if (offence) penaltyFouls.set(id,{sort,side:i,offender:player,victim});
       }
     }
-    if (kind==="goal" || kind==="penalty---scored") {
+    const volley=kind==="goal---volley";
+    if (kind==="goal" || volley || kind==="penalty---scored") {
       // A ball in the net or a VAR check is insufficient. Reconstruct the
       // confirmed score from the daily feed, then match this specific goal.
       const idx=f.goals?.findIndex(g=>g.side===(i?"away":"home") && g.minute===time.minute
@@ -199,6 +201,9 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
         || /disallowed|overturned|cancelled/i.test(text)) continue;
       const home=f.goals.slice(0,idx+1).filter(g=>g.side==="home").length, away=idx+1-home;
       goals.add(idx);
+      if (volley) volleys.push(idx);
+      const bicycle=volley && bicycles?.has(idx);
+      const count=f.goals.slice(0,idx+1).filter(g=>g.side===f.goals![idx].side && nameKey(g.player)===nameKey(named)).length;
       const latest=idx===f.goals.length-1, level=home===away;
       const fromPenalty=kind==="penalty---scored";
       const fouls=fromPenalty?[...penaltyFouls].filter(([,v])=>v.side===1-i && v.victim &&
@@ -217,18 +222,21 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
         :/following a fast break/i.test(text)?"num contra-ataque"
         :/from a free kick/i.test(text)?"de livre direto"
         :/following a set piece/i.test(text)?"na sequência de uma bola parada":"";
-      const finish=kind==="penalty---scored"?"de penálti":/header|footed shot/i.test(text)?"com um "+how+where:"";
+      const finish=fromPenalty?"de penálti":bicycle?"com um pontapé de bicicleta"+where:
+        volley?"com um remate de primeira"+where:/header|footed shot/i.test(text)?"com um "+how+where:"";
       const detail=[finish,start].filter(Boolean).join(", ");
       const assistant=member(i,who(p.participants?.[1]));
       // Provisional assists change. Require the play, the individual statistic
       // and a settling period. Re-evaluate the attribution on later editions.
-      const assist=assistant && assistant!==named && (minute-time.minute>=4 || half)
+      const credited=assistant && assistant!==named && (minute-time.minute>=4 || half)
         && sheets[i].find(x=>who(x)===assistant)?.stats?.some(s=>s.name==="goalAssists" && s.value>0)
         && (nameKey(text)+" ").includes("assisted by "+nameKey(assistant)+" ")
-        ? " "+assistant+" fez a assistência." : "";
+        ? assistant.replace(/ (Da|De|Do|Dos|Das) /g,s=>s.toLowerCase()) : null;
+      const cross=credited && /with a cross\b/i.test(text) ? credited : null;
+      const assist=cross?" "+cross+" fez o cruzamento.":credited?" "+credited+" fez a assistência.":"";
       const mistake=confirmed?.id===id && member(1-i,confirmed.name);
       if (reviewHalf) {
-        const way=fromPenalty?"de penálti":mistake?"após erro de "+mistake.split(" ").at(-1):
+        const way=bicycle?"de bicicleta":volley?"de primeira":fromPenalty?"de penálti":mistake?"após erro de "+mistake.split(" ").at(-1):
           start?start.replace("na sequência de um canto","após um canto"):how==="cabeceamento"?"de cabeça":
           where?where.trim():how.includes("pé")?how.slice(7):"";
         recap.set(idx,{...f.goals[idx],way});
@@ -243,6 +251,9 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
         /very close range/.test(lower) && previous.length<=4;
       const setup=mistake?"Após um erro de "+mistake+", ":"";
       let line=setup+named+" "+action+" para o "+club+" "+when+(detail?", "+detail:"")+"."+assist;
+      if (bicycle && cross && !mistake) {
+        line=timed+cross+" cruzou e "+named+" marcou de bicicleta"+where+". Foi o "+home+"-"+away+" para o "+club+".";
+      }
       if (incident) {
         const outcome=backInFront?"completou a reviravolta do "+club:action+" para o "+club;
         line=named+" "+outcome+" "+when+". "+incident.offender+" fez falta sobre "+incident.victim+
@@ -261,8 +272,11 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
       if (latest && !half) {
         const verb=level?"empata para o "+club:lead===1?"põe o "+club+" em vantagem":
           lead>1?"amplia a vantagem do "+club:"reduz a desvantagem do "+club;
-        const title=backInFront ? named+" completa a reviravolta do "+club : named+(mistake?" aproveita erro de "+mistake+" e ":" ")+verb;
-        const sub=when.charAt(0).toUpperCase()+when.slice(1)+", "+named+" fez o "+home+"-"+away+
+        const title=bicycle ? named+(count===2?" bisa":count===3?" faz o terceiro golo":" marca")+" de bicicleta":
+          count===2 && lead===1 && !backInFront && !mistake ? named+" bisa e volta a pôr o "+club+" em vantagem":
+          backInFront ? named+" completa a reviravolta do "+club : named+(mistake?" aproveita erro de "+mistake+" e ":" ")+verb;
+        const sub=bicycle && cross ? timed+"após cruzamento de "+cross+", "+named+" fez o "+home+"-"+away+
+          " com um pontapé de bicicleta"+where+"." : timed+named+" fez o "+home+"-"+away+
           (detail?", "+detail:"")+"."+assist+(rebound?" Pouco antes, "+save.player+" tinha obrigado o guarda-redes a defender.":"");
         heading={title,subtitle:incident?incident.offender+" fez falta sobre "+incident.victim+" na área. "+
           named+" converteu o penálti "+when+" e fez o "+home+"-"+away+".":sub};
@@ -370,5 +384,5 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
   }
   if ((heading.title?.length??0)>145 || (heading.subtitle?.length??0)>320) heading={};
   return lines.length ? {text:lines.join("\n\n"),cursor,sources:[...new Set(sources)].slice(0,16),...heading,
-    ...(fault?{fault}:{}),...(check?{check}:{})} : null;
+    ...(volleys.length?{volleys}:{}),...(fault?{fault}:{}),...(check?{check}:{})} : null;
 }

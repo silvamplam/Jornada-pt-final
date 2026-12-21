@@ -66,3 +66,15 @@ test("o início confirmado no relvado e um golo podem avançar com o catálogo a
     if(kickoff)assert.equal(Reflect.get(change,"live_started_at"),"2026-12-21T20:48:42.000Z");
   }
 });
+
+test("a bicicleta exige o relato do golo certo e a confirmação do marcador na ficha",async()=>{
+  const {bicycleGoals}=await import("./liga-live-confirmation");
+  const source=sheet({...game,events:[game.events[0],{...game.events[1],text:"Samu marca de bicicleta!"}]});
+  const proof=(html:string)=>bicycleGoals(m,r,[0],pages(html));
+  assert.deepEqual([...(await proof(source))],[0]);
+  for (const bad of [source.replace("marca","não marca"),source.replace("Samu marca","Outro marca"),
+    source.replace("de bicicleta","de primeira"),source.replace('"minute":15','"minute":14'),
+    source.replace('"playerId":47','"playerId":99'),source.replace('"teamId":14','"teamId":12'),
+    source.replace('"goals":1','"goals":0'),source.replace('20:45','20:46'),source.replace("Porto","Benfica")])
+    assert.equal((await proof(bad)).size,0);
+});

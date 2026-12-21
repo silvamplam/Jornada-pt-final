@@ -1,3 +1,4 @@
+import type { Goal } from "./liga-match-report";
 import { load } from "cheerio";
 import { key, type Fixture, type Report } from "./liga-match-automation";
 import { normalizeAgendaTvText as norm } from "./matchday-agenda-tv-sync";
@@ -28,26 +29,69 @@ function matchPage(html:string,m:Fixture) {
   return links.size===1?[...links][0]:null;
 }
 
+async function matchSheet(m:Fixture,r:Report,read:(url:string)=>Promise<string>) {
+  const kickoff=Date.parse(m.kickoff_at);
+  const url=matchPage(await read(site+"/"),m);
+  if (!url) return null;
+  const html=await read(url);
+  const entries=[...html.matchAll(/\bmatchJson:\s*(\{[^\r\n]+\}),\s*menu:\s*'direto'/g)];
+  if (entries.length!==1 || load(html)('link[rel="canonical"]').attr("href")!==url) return null;
+  const g=JSON.parse(entries[0][1]) as Game;
+  if (String(g.matchId)!==url.split("/")[4] || g.tournament.name!=="Liga Portugal Betclic"
+    || g.season.name!==m.season.replace(/\/(\d\d)$/,"/20$1") || g.round.name!==String(m.round_no)
+    || g.date!==local.format(new Date(kickoff)).replace(" ","T")
+    || !g.homeTeam.id || !g.awayTeam.id || g.homeTeam.id===g.awayTeam.id
+    || key(g.homeTeam.name,g.awayTeam.name)!==key(m.home,m.away)
+    || g.homeTeam.goals!==r.home || g.awayTeam.goals!==r.away
+    || !Array.isArray(g.events) || g.events.length>1500) return null;
+  return {url,g};
+}
+
+function scoringEvent(g:Game,last:Goal,period:number) {
+  const team=last.side==="away"?g.awayTeam:g.homeTeam;
+  const refs=g.events.filter(e=>e.eventType===1 && e.eventPeriod===period && e.minute===last.minute
+    && e.teamId===team.id);
+  const goal=refs[0]?.goal;
+  if (refs.length!==1 || !goal?.playerId || goal.goalType!==0 || goal.playerId!==refs[0].playerId) return null;
+  const name=norm(last.player), short=norm(goal.playerName);
+  const squad=[...team.startingEleven,...team.bench];
+  const possible=squad.filter(p=>norm(p.name)===short);
+  if (possible.length!==1 || possible[0].id!==goal.playerId || !short
+    || (short!==name && !(short.length>=4 && (" "+name+" ").includes(" "+short+" ")))) return null;
+  return refs[0];
+}
+
+// Only an explicit account of the verified scoring action distinguishes
+// a bicycle kick from an ordinary volley. Never scan unrelated headlines.
+export async function bicycleGoals(m:Fixture,r:Report,indices:number[],read:(url:string)=>Promise<string>) {
+  const results=new Set<number>();
+  const goals=r.feed?.goals;
+  if (!goals || !indices.length || goals.length!==r.home+r.away ||
+      r.feed?.kickoff!==Date.parse(m.kickoff_at)) return results;
+  const sheet=await matchSheet(m,r,read);
+  if (!sheet) return results;
+  for (const index of indices) {
+    const goal=goals[index];
+    if (!goal || goal.added || goal.penalty) continue;
+    const event=scoringEvent(sheet.g,goal,goal.minute<=45?6:7);
+    if (!event?.text || !event.goal) continue;
+    const copy=" "+norm(event.text)+" ", name=norm(event.goal.playerName);
+    if (copy.includes(" "+name+" ") && /\b(?:de bicicleta|pontape de bicicleta)\b/.test(copy)
+      && !/\b(?:nao|quase|tentou|falhou|anulado|invalidado|sem|antes|anterior|parecia|eventual)\b/.test(copy))
+      results.add(index);
+  }
+  return results;
+}
+
 export async function confirmedPeriod(m:Fixture,r:Report,now:Date,read:(url:string)=>Promise<string>) {
   const kickoff=Date.parse(m.kickoff_at);
   if (!r.feed || r.feed.kickoff!==kickoff || r.phase!=="live" || r.added || r.minute<1
     || now.getTime()<kickoff || now.getTime()-kickoff>5*3600000) return null;
   try {
-    const url=matchPage(await read(site+"/"),m);
-    if (!url) return null;
-    const html=await read(url);
-    const entries=[...html.matchAll(/\bmatchJson:\s*(\{[^\r\n]+\}),\s*menu:\s*'direto'/g)];
-    if (entries.length!==1 || load(html)('link[rel="canonical"]').attr("href")!==url) return null;
-    const g=JSON.parse(entries[0][1]) as Game;
-    const period=r.minute<=45?6:7, first=period===6;
-    if (String(g.matchId)!==url.split("/")[4] || g.tournament.name!=="Liga Portugal Betclic"
-      || g.season.name!==m.season.replace(/\/(\d\d)$/,"/20$1") || g.round.name!==String(m.round_no)
-      || g.date!==local.format(new Date(kickoff)).replace(" ","T") || g.period!==period
-      || !Number.isInteger(g.minutes) || Math.abs(g.minutes-r.minute)>1
-      || !g.homeTeam.id || !g.awayTeam.id || g.homeTeam.id===g.awayTeam.id
-      || key(g.homeTeam.name,g.awayTeam.name)!==key(m.home,m.away)
-      || g.homeTeam.goals!==r.home || g.awayTeam.goals!==r.away
-      || !Array.isArray(g.events) || g.events.length>1500
+    const sheet=await matchSheet(m,r,read);
+    if (!sheet) return null;
+    const {url,g}=sheet, period=r.minute<=45?6:7, first=period===6;
+    if (g.period!==period || !Number.isInteger(g.minutes) || Math.abs(g.minutes-r.minute)>1
       || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(g.currentPeriodStart)) return null;
     const signals=g.events.filter(e=>e.eventPeriod===period && e.eventType===(first?0:18)
       && e.minute===(first?1:45) && norm(e.text??"").startsWith(first?"comeco da primeira parte":"comeco da segunda parte"));
@@ -63,16 +107,7 @@ export async function confirmedPeriod(m:Fixture,r:Report,now:Date,read:(url:stri
       const goals=r.feed.goals, last=goals?.at(-1);
       const side=last?.side==="home"?0:1;
       if (!last || !goals || goals.length!==r.home+r.away || last.added || delta[side]!==1 || delta[1-side]!==0) return null;
-      const team=side?g.awayTeam:g.homeTeam;
-      const refs=g.events.filter(e=>e.eventType===1 && e.eventPeriod===period && e.minute===last.minute
-        && e.teamId===team.id);
-      const goal=refs[0]?.goal;
-      if (refs.length!==1 || !goal?.playerId || goal.goalType!==0 || goal.playerId!==refs[0].playerId) return null;
-      const name=norm(last.player), short=norm(goal.playerName);
-      const squad=[...team.startingEleven,...team.bench];
-      const possible=squad.filter(p=>norm(p.name)===short);
-      if (possible.length!==1 || possible[0].id!==goal.playerId || !short
-        || (short!==name && !(short.length>=4 && (" "+name+" ").includes(" "+short+" ")))) return null;
+      if (!scoringEvent(g,last,period)) return null;
     }
     return {url,at};
   } catch { return null; }
