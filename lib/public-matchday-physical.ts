@@ -1,4 +1,5 @@
 import { columnGroupMember, type EditorialColumnGroupMember } from "@/lib/editorial-column-groups";
+import { headlineTitleColorForClassification } from "@/lib/editorial-classifications";
 import {
   materializeEditorialVisualFamilySlots,
   type EditorialVisualFamily,
@@ -43,6 +44,7 @@ export type PublicMatchdayPhysicalArticleRow = Readonly<{
 }>;
 
 export type PublicMatchdayPhysicalItem = Readonly<{
+  leadTitleColor?: string;
   id: string;
   sourceId: string;
   sortOrder: number;
@@ -285,6 +287,7 @@ function resolvePublicItems(
     }
 
     itemByPlacementId.set(placement.id, {
+      leadTitleColor: headlineTitleColorForClassification(bankItem.classification?.key ?? null),
       id: placement.id,
       sourceId: bankItem.sourceId,
       sortOrder: placement.slotPosition,
@@ -316,6 +319,19 @@ export function withMatchLead(slots: PublicMatchdayPhysicalSpecialSlot[], rows: 
     const item = order[i];
     return {...s,item:item ? {...item,sortOrder:s.position} : null};
   });
+}
+
+// A public reordering can change the lead without going through the desk.
+// Preserve the saved colour unless the story at the top actually changes.
+export function projectedHeadlineSettings(
+  settings: PublicMatchdayPhysicalSnapshot["settings"],
+  before: readonly PublicMatchdayPhysicalSpecialSlot[],
+  after: readonly PublicMatchdayPhysicalSpecialSlot[],
+) {
+  const lead = after[0]?.item;
+  return !lead || lead.id === before[0]?.item?.id
+    ? settings
+    : { headlineTitleColor: lead.leadTitleColor ?? headlineTitleColorForClassification(null) };
 }
 
 export function buildPublicMatchdayPhysicalSnapshot(
@@ -382,22 +398,18 @@ export function buildPublicMatchdayPhysicalSnapshot(
     } satisfies PublicMatchdayPhysicalZone;
   });
 
+  const opening = materializeSpecialSlots(
+    5,
+    (position) => position === 1 ? "headline" : position === 5 ? "context" : "highlight",
+    openingPlacements,
+    itemByPlacementId,
+  );
+  const slots = withMatchLead(opening, articleRows);
   return {
     kind: "physical",
     authority: "physical",
     stateToken: workspace.stateToken,
-    opening: {
-      slots: withMatchLead(materializeSpecialSlots(
-        5,
-        (position) => position === 1
-          ? "headline"
-          : position === 5
-            ? "context"
-            : "highlight",
-        openingPlacements,
-        itemByPlacementId,
-      ), articleRows),
-    },
+    opening: { slots },
     faixa: {
       publicTitle: settings.faixaPublicTitle,
       slots: materializeSpecialSlots(
@@ -439,9 +451,7 @@ export function buildPublicMatchdayPhysicalSnapshot(
           ?? physicalError("placement-article-missing")
         : null,
     },
-    settings: {
-      headlineTitleColor: settings.headlineTitleColor,
-    },
+    settings: projectedHeadlineSettings({ headlineTitleColor: settings.headlineTitleColor }, opening, slots),
   };
 }
 

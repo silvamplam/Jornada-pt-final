@@ -1,9 +1,10 @@
 import { materializeEditorialVisualFamilySlots } from "./editorial-visual-families";
 import { publicEditorialLinkKey } from "./public-four-news-latest-dedup";
 import { openingMatchForLabel } from "./public-opening-score";
-import type {
-  PublicMatchdayPhysicalItem as Item, PublicMatchdayPhysicalSnapshot as Layout,
-  PublicMatchdayPhysicalZone as Zone,
+import {
+  projectedHeadlineSettings,
+  type PublicMatchdayPhysicalItem as Item, type PublicMatchdayPhysicalSnapshot as Layout,
+  type PublicMatchdayPhysicalZone as Zone,
 } from "./public-matchday-physical";
 import type { PublicSeasonMatch } from "./public-matchday";
 
@@ -161,5 +162,6 @@ export function projectLigaPreviews(layout:Layout,matches:readonly Match[]) {
   if (opening[4]) slots.push(context===side ? opening[4] : {...opening[4],item:context?{...context,sortOrder:5}:null});
   const strip=items(layout.faixa.slots);
   const faixa=strip.some(i=>out.has(i)) ? {...layout.faixa,slots:distribute(layout.faixa.slots,demote(strip))} : layout.faixa;
-  return {layout:{...layout,opening:{slots},faixa,zones},keepLatest};
+  const settings = projectedHeadlineSettings(layout.settings, opening, slots);
+  return {layout:{...layout,opening:{slots},settings,faixa,zones},keepLatest};
 }

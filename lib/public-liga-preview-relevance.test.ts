@@ -3,9 +3,10 @@ import test from "node:test";
 import { previewMatch,projectLigaPreviews } from "./public-liga-preview-relevance";
 import type { PublicMatchdayPhysicalItem as Item,PublicMatchdayPhysicalSnapshot as Layout } from "./public-matchday-physical";
 
+const team=(name:string)=>({id:name,name,short_name:name,slug:name,country:null,logo_url:null,primary_color:null});
 const games=[
   ["rio","Rio Ave","Benfica"],["fam","Famalicão","FC Porto"],["bra","Braga","Académico de Viseu"],["scp","Sporting","Estoril Praia"],
-].map(([id,h,a])=>({id,status:"scheduled",homeTeam:{name:h},awayTeam:{name:a,public_name:id==="scp"?"Estoril":a}})) as Parameters<typeof projectLigaPreviews>[1];
+].map(([id,h,a])=>({id,status:"scheduled",homeTeam:team(h),awayTeam:{...team(a),public_name:id==="scp"?"Estoril":a}}));
 const item=(id:string,label:string|null=null,title=id,subtitle="Outro assunto"):Item=>({
   id,sourceId:id,sortOrder:1,label,title,subtitle,imageUrl:"/photo/"+id,linkUrl:"/noticias/"+id,author:null,publishedAt:null,
 });
@@ -133,7 +134,7 @@ test("uma zona abaixo que passa a quatro liberta o respetivo formato de cinco pa
 test("quatro mais duas e duas mais quatro ficam três mais três, sem mudar notícia, ordem ou título",()=>{
   for (const [balanced,secondary] of [[4,2],[2,4],[5,1],[0,6],[3,3]]) {
     const page=fullPage(balanced,secondary);
-    const input={...page,opening:{slots:slots([item("top"),vasco,item("a"),item("b"),item("c")])}};
+    const input={...page,opening:edition(item("top")).opening};
     const {layout}=projectLigaPreviews(input,games);
     for (const id of ["five_news_balanced","five_news_secondary"]) {
       assert.equal(layout.zones.filter(z=>z.layoutId===id).length,3);

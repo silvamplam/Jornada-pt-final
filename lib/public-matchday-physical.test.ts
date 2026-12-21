@@ -4,6 +4,8 @@ import test from "node:test";
 
 import { buildLiveLayoutWorkspaceStateV22 } from "@/lib/editorial-matchday-live-layout-workspace-v22";
 import { readPublicMatchdayEditorialSnapshot } from "@/lib/public-matchday-editorial";
+import { projectLigaPreviews } from "./public-liga-preview-relevance";
+import { ARTICLE_CLASSIFICATION_KEYS, headlineTitleColorForClassification } from "./editorial-classifications";
 import { withArticleContextTransport } from "./__fixtures__/public-article-matchday-context/transport";
 import {
   buildPublicMatchdayPhysicalSnapshot,
@@ -201,6 +203,66 @@ function fetcherFor(
     throw new Error(`unexpected-read:${path}`);
   };
 }
+
+test("a cor acompanha a manchete temporária e regressa com a abertura da Mesa", () => {
+  const { raw, articles } = fixture({
+    placements: [1, 3, 4, 5].map(position => ({ type: "opening", position })),
+  });
+  raw.workspace_settings!.headline_title_color = "#B4232C";
+  const bank_items = raw.bank_items.map((row, i) => ({
+    ...row,
+    classification_key: ["benfica", "fc_porto", "sporting", null][i],
+    classification_source: i < 3 ? "editorial" : null,
+    classified_at: i < 3 ? NOW : null,
+  }));
+  const workspace = buildLiveLayoutWorkspaceStateV22(MATCHDAY_ID, { ...raw, bank_items });
+  const show = (...active: number[]) => buildPublicMatchdayPhysicalSnapshot(workspace,
+    articles.map((row, i) => ({ ...row, liga_opening_time: active.includes(i) ? NOW : null })));
+  const porto = show(1);
+  assert.equal(porto.opening.slots[0].item?.sourceId, articles[1].id);
+  assert.equal(porto.settings.headlineTitleColor, "#1E4F91");
+  assert.equal(porto.opening.slots[4].item?.sourceId, articles[3].id);
+  assert.equal(show(2).settings.headlineTitleColor, "#146B3A");
+  assert.equal(show(0, 1).settings.headlineTitleColor, "#B4232C");
+  assert.equal(show().settings.headlineTitleColor, "#B4232C");
+  assert.equal(workspace.workspaceSettings?.headlineTitleColor, "#B4232C");
+  assert.doesNotMatch(JSON.stringify(porto), /classification|fc_porto/);
+
+  const expired = buildPublicMatchdayPhysicalSnapshot(workspace, [
+    { ...articles[0], label: "ANTEVISÃO | Rio Ave-Benfica" }, ...articles.slice(1),
+  ]);
+  const team = (name: string) => ({ id: name, name, short_name: name, slug: name, country: null, logo_url: null, primary_color: null });
+  const match = { id: "rio", status: "finished", homeTeam: team("Rio Ave"), awayTeam: team("Benfica") };
+  const { layout } = projectLigaPreviews(expired, [match]);
+  assert.equal(layout.opening.slots[0].item?.sourceId, articles[1].id);
+  assert.equal(layout.settings.headlineTitleColor, "#1E4F91");
+});
+
+test("cada troca entre classificações usa só a cor do novo artigo, nos dois sentidos", () => {
+  const keys = [...ARTICLE_CLASSIFICATION_KEYS, null];
+  const { raw, articles } = fixture({ placements: [{ type: "opening", position: 1 }, { type: "opening", position: 2 }] });
+  for (const from of keys) for (const to of keys) {
+    const bank_items = [from, to].map((key, index) => ({
+      ...raw.bank_items[index], classification_key: key,
+      classification_source: key ? "editorial" : null, classified_at: key ? NOW : null,
+    }));
+    const saved = headlineTitleColorForClassification(from);
+    const workspace = buildLiveLayoutWorkspaceStateV22(MATCHDAY_ID, {
+      ...raw, bank_items, workspace_settings: { ...raw.workspace_settings!, headline_title_color: saved },
+    });
+    const next = buildPublicMatchdayPhysicalSnapshot(workspace, [articles[0], { ...articles[1], liga_opening_time: NOW }]);
+    assert.equal(next.settings.headlineTitleColor, headlineTitleColorForClassification(to), from + " -> " + to);
+    assert.equal(buildPublicMatchdayPhysicalSnapshot(workspace, articles).settings.headlineTitleColor, saved);
+  }
+});
+
+test("a manchete guardada conserva a cor e uma promoção sem classificação recebe a cor neutra", () => {
+  const { raw, articles } = fixture({ placements: [{ type: "opening", position: 1 }, { type: "opening", position: 2 }] });
+  const workspace = buildLiveLayoutWorkspaceStateV22(MATCHDAY_ID, raw);
+  assert.equal(buildPublicMatchdayPhysicalSnapshot(workspace, articles).settings.headlineTitleColor, "#123456");
+  const next = buildPublicMatchdayPhysicalSnapshot(workspace, [articles[0], { ...articles[1], liga_opening_time: NOW }]);
+  assert.equal(next.settings.headlineTitleColor, "#10151B");
+});
 
 test("marker físico escolhe exclusivamente o reader físico", async () => {
   const current = fixture();
