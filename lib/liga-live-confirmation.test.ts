@@ -72,7 +72,11 @@ test("a bicicleta exige o relato do golo certo e a confirmação do marcador na 
   const source=sheet({...game,events:[game.events[0],{...game.events[1],text:"Samu marca de bicicleta!"}]});
   const proof=(html:string)=>bicycleGoals(m,r,[0],pages(html));
   assert.deepEqual([...(await proof(source))],[0]);
-  for (const bad of [source.replace("marca","não marca"),source.replace("Samu marca","Outro marca"),
+  const expanded=source.replace('"playerName":"Samu"','"playerName":"Samu Aghehowa"');
+  assert.deepEqual([...(await proof(expanded))],[0]);
+  assert.ok(await confirmedPeriod(m,r,now,pages(expanded)));
+  for (const bad of [expanded.replace("Samu Aghehowa","Samu Outro"),
+    expanded.replace('"id":47','"id":49'),source.replace("marca","não marca"),source.replace("Samu marca","Outro marca"),
     source.replace("de bicicleta","de primeira"),source.replace('"minute":15','"minute":14'),
     source.replace('"playerId":47','"playerId":99'),source.replace('"teamId":14','"teamId":12'),
     source.replace('"goals":1','"goals":0'),source.replace('20:45','20:46'),source.replace("Porto","Benfica")])

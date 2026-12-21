@@ -53,12 +53,17 @@ function scoringEvent(g:Game,last:Goal,period:number) {
     && e.teamId===team.id);
   const goal=refs[0]?.goal;
   if (refs.length!==1 || !goal?.playerId || goal.goalType!==0 || goal.playerId!==refs[0].playerId) return null;
-  const name=norm(last.player), short=norm(goal.playerName);
+  // The event can expand a short name while the team sheet still uses
+  // the shirt name. Resolve the permanent ID before comparing either name.
+  const name=norm(last.player), byline=norm(goal.playerName);
   const squad=[...team.startingEleven,...team.bench];
-  const possible=squad.filter(p=>norm(p.name)===short);
-  if (possible.length!==1 || possible[0].id!==goal.playerId || !short
-    || (short!==name && !(short.length>=4 && (" "+name+" ").includes(" "+short+" ")))) return null;
-  return refs[0];
+  const player=squad.filter(p=>p.id===goal.playerId);
+  if (player.length!==1) return null;
+  const shirt=norm(player[0].name);
+  if (!shirt || (byline!==shirt && byline!==name)
+    || squad.filter(p=>norm(p.name)===shirt).length!==1
+    || (shirt!==name && !(shirt.length>=4 && (" "+name+" ").includes(" "+shirt+" ")))) return null;
+  return {...refs[0],shirt};
 }
 
 // Only an explicit account of the verified scoring action distinguishes
@@ -76,7 +81,7 @@ export async function bicycleGoals(m:Fixture,r:Report,indices:number[],read:(url
     const event=scoringEvent(sheet.g,goal,goal.minute<=45?6:7);
     if (!event?.text || !event.goal) continue;
     const copy=" "+norm(event.text)+" ", name=norm(event.goal.playerName);
-    if (copy.includes(" "+name+" ") && /\b(?:de bicicleta|pontape de bicicleta)\b/.test(copy)
+    if ((copy.includes(" "+name+" ") || copy.includes(" "+event.shirt+" ")) && /\b(?:de bicicleta|pontape de bicicleta)\b/.test(copy)
       && !/\b(?:nao|quase|tentou|falhou|anulado|invalidado|sem|antes|anterior|parecia|eventual)\b/.test(copy))
       results.add(index);
   }

@@ -162,3 +162,20 @@ test("duas verificações no mesmo lote, sem duplicar a leitura da mesa, a foto 
   assert.match(calls[1],/live_revision=eq/);
   assert.equal(output.clocks,1);
 });
+
+test("cartão sem ligação exige jogo, jornada, data, época, sinal de direto e a mesma hora da segunda fonte",()=>{
+  const header='<title>Época 2026/2027 - Liga Portugal Betclic</title><meta property="og:url" content="https://www.vsports.pt/liga/competicao/i-liga/31/jornadas/4118"><a href="/liga/competicao/i-liga/31/jornadas/4118">15ª Jornada</a>';
+  const bare=board("1-0").replace(/href="[^"]+"/,'href=""').replace('<a href','<h4>domingo, 20 de dezembro</h4><a href');
+  const body=header+bare+'<svg><title>Google News</title></svg>';
+  const report=r("31'","1-0"), key="santa clara|vitoria sc";
+  const cards=vsportsBoard(body,[live]);
+  assert.equal(cards.get(key)?.url,null);
+  assert.equal(clockChange(live,report,cards,at(31)),null);
+  const entry=report.get(key)!;
+  entry.feed={event:"100022",home:"111",away:"222",kickoff:Date.parse(sc.kickoff_at)};
+  assert.equal(clockChange(live,report,cards,at(31))?.home_score,1);
+  for (const bad of [body.replace("2027","2026"),body.replace("15ª","14ª"),body.replace("20 de","19 de"),
+    body.replace("LIVE",""),body.replace("www.vsports.pt","outro.pt"),body.replace("Santa Clara","Porto"),body+bare])
+    assert.equal(clockChange(live,report,vsportsBoard(bad,[live]),at(31)),null);
+  assert.equal(clockChange(live,report,vsportsBoard(body,[live,live]),at(31)),null);
+});

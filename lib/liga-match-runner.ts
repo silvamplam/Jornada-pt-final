@@ -332,7 +332,7 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
       active ? liveRound(group, read).catch(() => null) : null,
     ]);
     if (!page) result.failedCount++;
-    const boards = vsportsBoard(page?.html ?? "");
+    const boards = vsportsBoard(page?.html ?? "",group);
     if (active && !reports?.size) result.failedCount++;
     result.reports += reports?.size ?? 0;
     result.boards += boards.size;
@@ -351,9 +351,10 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
         const card=b;
         const goal=!!r.feed.goals?.length && (r.home!==match.home_score || r.away!==match.away_score);
         const proofs:Promise<{url:string;at?:number}>[]=[];
-        if (goal && card?.live) proofs.push(leagueRead(card.url).then(html=>{
+        const pageUrl=card?.live && card.url;
+        if (goal && pageUrl) proofs.push(leagueRead(pageUrl).then(html=>{
           if (!corroboratedGoal(html,match,r)) throw new Error("unconfirmed-goal");
-          return {url:card.url};
+          return {url:pageUrl};
         }));
         // A live match sheet can be ahead of the round list. Accept the first
         // independent confirmation, never two representations of one feed.
@@ -408,7 +409,7 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
           const card = boards.get(key(match.home, match.away));
           if (card && (card.live || card.home !== match.home_score || card.away !== match.away_score)) return;
           let video = fullSummary(match, items, now);
-          if (!video && card) {
+          if (!video && card?.url) {
             video = fullSummary(match, items.concat(parseVsportsMatchdayDiscoveries(await read(card.url))), now);
           }
           if (!video) return;

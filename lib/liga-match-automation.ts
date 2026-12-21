@@ -34,7 +34,7 @@ const lisbonDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Lisbon" 
 type Score = { home: number; away: number };
 export type LigaFeed = { event: string; home: string; away: string; kickoff: number; goals?: Goal[] };
 export type Report = Score & { feed?: LigaFeed; phase: "live" | "halftime" | "finished"; minute: number; added: boolean; date: string; goals?: Goal[] };
-type Board = Score & { live: boolean; url: string };
+type Board = Score & { live: boolean; url: string | null };
 function score(text: string): Score | null {
   const pair = /^(\d{1,2})\s*[-–]\s*(\d{1,2})$/.exec(text.trim());
   return pair ? { home: Number(pair[1]), away: Number(pair[2]) } : null;
@@ -80,20 +80,41 @@ export function liveReports(html: string, round: number, season: string) {
   return reports;
 }
 
-export function vsportsBoard(html: string) {
+const calendarDay=new Intl.DateTimeFormat("pt-PT",{timeZone:"Europe/Lisbon",weekday:"long",day:"numeric",month:"long"});
+export function vsportsBoard(html: string, fixtures:Fixture[] = []) {
   const $ = load(html);
   const boards = new Map<string, Board | null>();
-  $(".gameDay a[href*='/jogo/i-liga/'] .gameMatch").each((_, el) => {
+  // During a catalogue rebuild even an active game can have href="".
+  // Validate the round page, day and participants before using its live
+  // score. A missing link never supplies a video, a final result or a URL.
+  const source=URL.parse($('meta[property="og:url"]').attr("content")??"");
+  const round=source && ["https://www.vsports.pt","https://vsports.pt"].includes(source.origin)
+    && /^\/(?:liga|vsports)\/competicao\/i-liga\/\d+\/jornadas\/\d+$/.test(source.pathname)
+    ? $('a[href="'+source.pathname+'"]') : null;
+  $(".gameDay a[href] .gameMatch").each((_, el) => {
     const card = $(el);
     const result = score(card.find(".gameTime h4").text());
     const href = card.closest("a").attr("href");
-    if (!result || !href) return;
-    const url = URL.parse(href, "https://vsports.pt");
-    if (!url || url.origin !== "https://vsports.pt" || !/^\/(liga|vsports)\/jogo\/i-liga\/[^/]+\/\d+\/?$/.test(url.pathname)) return;
+    if (!result || href===undefined) return;
     const home = card.find(".homeTeam p").text();
     const away = card.find(".awayTeam p").text();
     const live = /\bLIVE\b/i.test(card.find(".gameInfo").text());
-    unique<Board>(boards, key(home, away), { ...result, live, url: url.href });
+    const pair=key(home,away);
+    if (href==="") {
+      if (!live || !round || round.length!==1 || !home || !away) return;
+      const matches=fixtures.filter(m=>key(m.home,m.away)===pair);
+      if (matches.length!==1) return;
+      const m=matches[0], date=new Date(m.kickoff_at);
+      const season=m.season.replace(/\/(\d\d)$/,"/20$1");
+      if (!Number.isFinite(date.getTime()) || $("head > title").text().trim()!=="Época "+season+" - Liga Portugal Betclic"
+          || round.text().trim()!==m.round_no+"ª Jornada"
+          || normalizeAgendaTvText(card.closest(".gameDay").children("h4").text())!==normalizeAgendaTvText(calendarDay.format(date))) return;
+      unique<Board>(boards,pair,{...result,live,url:null});
+      return;
+    }
+    const url = URL.parse(href, "https://vsports.pt");
+    if (!url || url.origin !== "https://vsports.pt" || !/^\/(liga|vsports)\/jogo\/i-liga\/[^/]+\/\d+\/?$/.test(url.pathname)) return;
+    unique<Board>(boards, pair, { ...result, live, url: url.href });
   });
   return boards;
 }
@@ -121,6 +142,7 @@ export function clockChange(match: Fixture, reports: ReturnType<typeof liveRepor
   const b = boards.get(pair);
   const age = (now.getTime() - Date.parse(match.kickoff_at)) / 60000;
   if (!r || !b || !Number.isFinite(age) || age < 0 || age > 300 || match.status === "finished"
+    || (b.url===null && (r.feed?.kickoff!==Date.parse(match.kickoff_at) || r.phase==="finished"))
     || r.date !== lisbonDate.format(new Date(match.kickoff_at))
     || r.home !== b.home || r.away !== b.away
     || (match.status === "live" && !match.is_clock_running)) return null;
