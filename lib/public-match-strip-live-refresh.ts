@@ -134,7 +134,7 @@ export function pendingPublicationIds(matches: readonly (StripMatch & {
     }
     if (m.status === "live" || m.status === "halftime") {
       // Even after a match photo is found, the published headline can change.
-      return age >= 0 && age < 5*3600000 && (m.id === bodyMatchId || watching);
+      return age >= 0 && age < 5*3600000 && (m.id === bodyMatchId || watching || (followReports !== undefined && Boolean(m.home_score || m.away_score)));
     }
     // A replay can precede the final text. Follow a visible provisional
     // chronicle in the same batch, without reactivating score polling.

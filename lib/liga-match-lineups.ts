@@ -3,6 +3,7 @@ import { livePair, matchNames, publicClub, type DeskReference } from "./liga-mat
 
 export type Preview = DeskReference & { slot: number; press: string | null };
 export type Coverage = {
+  clips?: import("./liga-goal-clips").GoalClip[];
   approvedPhoto?: {url:string;page:string;caption:string;sha256:string};
   bodyHash?: string;
   techniques?: string[];

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import type { GoalClip } from "@/lib/liga-goal-clips";
 import type { CopyState, PublishedCopy } from "@/lib/liga-match-copy";
 import type { PublicMatchSummary } from "@/lib/public-match-summary-links";
 import type { PublicMatchStripMatch } from "./PublicMatchStrip";
@@ -41,6 +42,7 @@ export function mergeVisibleMatches(current: VisibleMatch[], updates: PublicMatc
 }
 
 const MatchStripContext = createContext<{
+  goalClips: Record<string,GoalClip[]>;
   currentMatches: VisibleMatch[];
   nowMs: number;
   watchPhoto: (id:string) => () => void;
@@ -175,6 +177,7 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
       else counts.delete(id);
     };
   },[]);
+  const [goalClips,setGoalClips] = useState<Record<string,GoalClip[]>>({});
   const [stamp, setStamp] = useState(0);
   const completedReports = useRef(new Set<string>());
   const missing = pendingPublicationIds(currentMatches, nowMs, photoPhases.current, visiblePhotos.current, bodyMatchId,
@@ -195,13 +198,15 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
           + (edition ? "&edition="+encodeURIComponent(edition) : ""),
           { credentials: "omit", signal: controller.signal });
         if (!response.ok) return;
-        const { summaries = {}, chronicles = {}, changes = {}, bodyChanges = {}, headlines = {}, phases = {}, completedReports: complete = [] } = await response.json() as {
+        const { goalClips: clips, summaries = {}, chronicles = {}, changes = {}, bodyChanges = {}, headlines = {}, phases = {}, completedReports: complete = [] } = await response.json() as {
+          goalClips?: Record<string,GoalClip[]>;
           completedReports?: string[];
           summaries?: Record<string, PublicMatchSummary>; chronicles?: Record<string,string>;
           headlines?: Record<string,PublishedCopy>;
           changes?: Record<string,string>; bodyChanges?: Record<string,string>; phases?: Record<string,string>;
         };
         if (controller.signal.aborted) return;
+        if (clips) setGoalClips(clips);
         for (const id of missing.split(",")) {
           if (Array.isArray(complete) && complete.includes(id)) completedReports.current.add(id);
           if (phases[id]) photoPhases.current.set(id,phases[id]);
@@ -233,7 +238,7 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
   }, [missing, summaryMinute, bodyMatchId, edition]);
 
   return (
-    <MatchStripContext.Provider value={{ currentMatches, nowMs, watchPhoto }}>
+    <MatchStripContext.Provider value={{ currentMatches, nowMs, watchPhoto, goalClips }}>
       {stamp > 0 ? <RefreshEdition stamp={stamp} /> : null}
       {children}
     </MatchStripContext.Provider>

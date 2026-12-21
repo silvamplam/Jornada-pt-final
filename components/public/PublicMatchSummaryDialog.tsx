@@ -6,13 +6,14 @@ import styles from "./PublicMatchSummaryDialog.module.css";
 
 type Props = {
   summary: { title: string; embedUrl: string };
+  goal?: boolean;
   onClose: () => void;
 };
 
-export default function PublicMatchSummaryDialog({ summary, onClose }: Props) {
+export default function PublicMatchSummaryDialog({ summary, onClose, goal }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const headingId = useId();
-  const title = `Resumo de ${summary.title}`;
+  const title = goal ? summary.title : `Resumo de ${summary.title}`;
 
   useEffect(() => {
     const dialog = dialogRef.current;

@@ -2,14 +2,23 @@
 
 import PublicEditorialImage from "./PublicEditorialImage";
 
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { editorialImageFramingProps } from "@/lib/editorial-image-framing";
 
-// One responsive policy for every public placement of the shared latest feed.
+import { useMatchStripSnapshot } from "./PublicMatchStripProvider";
+import type { GoalClip } from "@/lib/liga-goal-clips";
+const GoalDialog=lazy(()=>import("./PublicMatchSummaryDialog"));
+
+// Only the live opening containing confirmed videos is visible on mobile.
 // Hide its layout owners too; adjacent editorial content and ads remain visible.
 export const publicLatestNewsMobileStyles = `
   @media (max-width: 760px) {
-    .public-matchday-news[data-public-latest-news],
+    .public-matchday-news[data-public-latest-news][data-live-goals] {
+      display: block !important;
+      height: auto !important;
+      grid-row: auto !important;
+    }
+    .public-matchday-news[data-public-latest-news]:not([data-live-goals]),
     .public-latest-companion-news:has(> [data-public-latest-news]),
     .public-four-news-latest-column:has([data-public-latest-news]) {
       display: none;
@@ -49,6 +58,7 @@ export const publicLatestNewsMobileStyles = `
 `;
 
 export type PublicLatestNewsItem = {
+  goal?: GoalClip;
   id: string;
   timeLabel?: string | null;
   timeLabelColor?: string | null;
@@ -89,7 +99,53 @@ function fitOpeningList(list: HTMLElement) {
   for (const row of rows.slice(count)) row.style.display = "none";
 }
 
+const clock=new Intl.DateTimeFormat("pt-PT",{timeZone:"Europe/Lisbon",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+export function withLiveGoals(items:PublicLatestNewsItem[],snapshot:ReturnType<typeof useMatchStripSnapshot>) {
+  const games=snapshot?.currentMatches ?? [];
+  if (!snapshot) return items.slice(0,5);
+  // Merge queues by time without reordering a game's score sequence or
+  // displacing a later goal because a previous video arrived late.
+  const queues=games.filter(m=>m.status==="live" || m.status==="halftime").map(m=>
+    (snapshot.goalClips?.[m.id] ?? []).filter(c=>c.kickoff===Date.parse(m.kickoff_at??"")
+      && c.home<=(m.home_score??-1) && c.away<=(m.away_score??-1)
+      && snapshot.nowMs-c.kickoff<5*3600000)
+      .sort((a,b)=>b.home+b.away-a.home-a.away));
+  const result: PublicLatestNewsItem[]=[];
+  const now=clock.format(snapshot.nowMs);
+  const recency=(hhmm:string)=>(hhmm>now?"0":"1")+hhmm;
+  let index=0;
+  while (result.length<5) {
+    const queue=queues.filter(q=>q.length).sort((a,b)=>b[0].published-a[0].published)[0];
+    const label=items[index]?.timeLabel?.match(/^\d\d:\d\d/)?.[0];
+    if (!queue || (label && recency(label)>recency(clock.format(queue[0].published)))) {
+      if (!items[index]) break;
+      result.push(items[index++]);
+      continue;
+    }
+    const goal=queue.shift()!;
+    result.push({id:"goal-"+goal.id,goal,title:goal.title,
+      timeLabel:clock.format(goal.published)+" · VÍDEO | "+goal.pair});
+  }
+  return result;
+}
+
 const latestLabelStyles = `
+  button.public-news-title {
+    text-align: left;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    width: 100%;
+  }
+  button.public-news-title:hover { text-decoration: underline; }
+  button.public-news-title > span {
+    display: inline-block;
+    border-block: .29em solid transparent;
+    border-left: .42em solid #002a6a;
+    margin-right: .1em;
+    vertical-align: .04em;
+  }
   .public-news-list .public-news-label {
     color: #002a6a;
     font-size: 12px;
@@ -186,7 +242,9 @@ export default function PublicLatestNewsBlock({
   const visibleTitle = openingLatest ? "Últimas" : configuredTitle;
   // The host has already removed the opening stories. Keep the first five
   // eligible rows together, including during hydration and font changes.
-  const visibleItems = openingLatest ? items.slice(0, 5) : items;
+  const snapshot=useMatchStripSnapshot();
+  const [playing,setPlaying]=useState<GoalClip|null>(null);
+  const visibleItems: PublicLatestNewsItem[] = openingLatest ? withLiveGoals(items,snapshot) : items;
 
   useEffect(() => {
     const root = rootRef.current;
@@ -357,9 +415,11 @@ export default function PublicLatestNewsBlock({
   ]);
 
   return (
+    <>
     <aside
       className="public-matchday-news"
       data-public-latest-news
+      data-live-goals={visibleItems.some(item=>item.goal) || undefined}
       data-public-editorial-flow={sectionFlow ? "single" : undefined}
       aria-label={visibleTitle || "Notícias"}
       ref={rootRef}
@@ -396,7 +456,13 @@ export default function PublicLatestNewsBlock({
                 <LatestTimeLabel label={item.timeLabel} color={item.timeLabelColor} opening={fitLiveOpening} />
               ) : null}
 
-              {item.linkUrl ? (
+              {item.goal ? (
+                <button type="button" className="public-news-title" aria-haspopup="dialog"
+                  aria-label={"Ver vídeo. "+item.goal.pair+". "+item.goal.title}
+                  onClick={()=>setPlaying(item.goal!)}>
+                  <span aria-hidden="true" /> {item.title}
+                </button>
+              ) : item.linkUrl ? (
                 <a
                   className="public-news-title"
                   href={item.linkUrl}
@@ -419,5 +485,9 @@ export default function PublicLatestNewsBlock({
         ))}
       </ul>
     </aside>
+    {playing && <Suspense fallback={null}><GoalDialog goal
+      summary={{title:playing.pair+" · "+playing.title,embedUrl:playing.embedUrl}}
+      onClose={()=>setPlaying(null)} /></Suspense>}
+    </>
   );
 }

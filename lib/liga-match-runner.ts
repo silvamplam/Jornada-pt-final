@@ -1,3 +1,4 @@
+import { confirmedClips } from "./liga-goal-clips";
 import { intervalSummary } from "./liga-match-interval";
 import { bicycleGoals, confirmedAdvance, confirmedPeriod } from "./liga-live-confirmation";
 import { createHash } from "node:crypto";
@@ -408,9 +409,23 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
         if (change.status === "finished") finals.push(match);
       } catch { result.failedCount++; }
     }));
-    if (intermediate || !page || !finals.length) return;
+    if (intermediate || !page) return;
+    const playing=group.filter(m=>m.status==="live" || m.status==="halftime");
+    if (!playing.length && !finals.length) return;
     videos.push(async()=>{
       let items = parseVsportsMatchdayDiscoveries(page.html);
+      await Promise.all(playing.map(async m=>{
+        const report=reports?.get(key(m.home,m.away));
+        if (!report?.feed?.goals) return;
+        try {
+          const clips=await confirmedClips(m,report,items,now,leagueRead);
+          const old=m.coverage?.clips ?? [];
+          if (!clips || clips.map(c=>c.id).join()===old.map(c=>c.id).join()) return;
+          await write("rpc/liga_goal_clips_v1",{method:"POST",body:JSON.stringify({
+            p_id:m.id,p_kickoff:m.kickoff_at,p_home:m.home_score,p_away:m.away_score,p_old:old,p_new:clips
+          })});
+        } catch { result.failedCount++; }
+      }));
       const missing = (m: Fixture) => !fullSummary(m, items, now);
       if (page.alternate && finals.some(missing)) {
         const secondary = await read(page.alternate).catch(() => "");

@@ -41,6 +41,8 @@ begin
   if has_table_privilege('anon','public.liga_match_photos','SELECT')
     or has_function_privilege('authenticated','public.liga_reader_links_v3(uuid[])','execute')
     or has_function_privilege('authenticated','public.liga_reader_links_v4(uuid[])','execute')
+    or has_function_privilege('authenticated','public.liga_reader_links_v5(uuid[])','execute')
+    or has_function_privilege('anon','public.liga_goal_clips_v1(uuid,timestamptz,int,int,jsonb,jsonb)','execute')
     or has_function_privilege('anon','public.liga_reader_links_v4(uuid[])','execute')
     or not has_function_privilege('service_role','public.liga_reader_links_v4(uuid[])','execute')
     or has_function_privilege('anon','public.liga_write_body_v1(uuid,uuid,timestamptz,bigint,text,integer,integer,uuid,text,timestamptz,text,integer,jsonb,text,text,text,jsonb)','execute')
@@ -103,6 +105,13 @@ begin
     from public.liga_score_copy_v1(fixture,round_id,start_at,version_no,'scheduled',
       '{"status":"live","home_score":0,"away_score":0,"is_clock_running":true}',story,
       article.label,article.updated_at,direct,'Jogo em curso','Início do jogo') r;
+  -- Simulated player payload tests the publication and stale-write guards only.
+  perform public.liga_goal_clips_v1(fixture,start_at,0,0,'[]','[{"id":"test"}]');
+  perform public.liga_goal_clips_v1(fixture,start_at,0,0,'[]','[{"id":"stale"}]');
+  perform public.liga_goal_clips_v1(fixture,start_at,0,1,'[{"id":"test"}]','[]');
+  if not exists(select from public.liga_reader_links_v5(array[fixture]) r where r.goal_clips->0->>'id'='test')
+    or not exists(select from public.liga_desk_fixtures_v3() f where f.id=fixture and f.coverage->'clips'->0->>'id'='test')
+    then raise exception 'missing or stale clips'; end if;
   -- Replacing a secondary slot must not cancel the projection. A deliberate
   -- change to the headline, or moving the live article, still overrides it.
   reset role;
@@ -202,6 +211,8 @@ begin
     and right(body,length(base))=base and strpos(body,para)=0) or not exists(
       select from public.liga_reader_links_v3(array[fixture]) where live_copy is null and body_at is null)
       then raise exception 'provisional report'; end if;
+  if exists(select from public.liga_reader_links_v5(array[fixture]) r where r.goal_clips is not null)
+    then raise exception 'clips after full time'; end if;
   if not exists (select from public.liga_reader_links_v4(array[fixture]) r
       where r.match_id=fixture and r.report_at is not null and r.report_pending and r.live_copy is null)
     then raise exception 'not watching provisional report'; end if;
