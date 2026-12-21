@@ -32,6 +32,11 @@ async function freezePhoto(match: Fixture, article: Archive, {source,proof,recor
       if (!photo || !canAdvance(match,photo.stage,article.stage)) throw new Error("photo-needs-review");
       return file;
     },
+    async bind(key,image) {
+      // Bind the agency timestamp to the same immutable bytes before upload.
+      const evidence=photo?.capturedAt ? {...image,capturedAt:photo.capturedAt} : image;
+      await transport.bind(key,evidence);
+    },
     async claim(key, url) {
       const claimed = await transport.claim(key,url);
       if (!claimed.owned) throw new Error("photo-already-reviewed");

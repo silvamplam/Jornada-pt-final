@@ -5,7 +5,7 @@ import { normalizeAgendaTvText as norm } from "./matchday-agenda-tv-sync";
 
 export type PhotoStage = "arrival" | "warmup" | "play";
 export type Archive = { id: string; label: string; image: string; caption: string; version: string;
-  after?: string; stage?: PhotoStage; page?: string; seen?: string[] };
+  after?: string; capturedAt?: string; stage?: PhotoStage; page?: string; seen?: string[] };
 
 export function archiveFor(match: Fixture) {
   if (match.coverage?.linked) return null;
@@ -127,7 +127,7 @@ const names: Record<string, string[]> = {
 };
 
 type Evidence = { club: string | null; stage?: PhotoStage; registered?: number; warming?: boolean };
-export type VerifiedPhoto = { stage: PhotoStage; caption: string };
+export type VerifiedPhoto = { stage: PhotoStage; caption: string; capturedAt?: string };
 const excluded = /\b(arquivo|treino|amigavel|taca|liga 2|ii liga|segunda liga|feminino|sub 23|montagem|ilustracao|antevisao|fotomontagem|grafismo|adeptos|claque)\b/;
 
 function scene(text: string): PhotoStage | null {
@@ -286,6 +286,14 @@ export function livePhotoProof(match: Fixture, source: PhotoSource, html: string
 }
 
 export type PhotoCandidate = { source: PhotoSource; proof: Evidence; record?: {caption:string;sha256?:string} };
+// Delivery and publication can lag the shutter by minutes. Compare the
+// images themselves when both carry verified times. Legacy images without
+// a capture time keep the stricter publication cutoff.
+function previousCapture(match:Fixture,article:Archive) {
+  const shot=Date.parse(article.capturedAt??""), published=Date.parse(article.after??"");
+  return shot>=Date.parse(match.kickoff_at) && shot<=published ? shot : published;
+}
+
 export function photoCandidates(match: Fixture, card: PhotoPage, html: string, now: Date) {
   const $ = load(html);
   const event = eventPage(match,card.page,$,now);
@@ -294,7 +302,7 @@ export function photoCandidates(match: Fixture, card: PhotoPage, html: string, n
   const found = new Map<string,PhotoCandidate>();
   const add = (source: PhotoSource, proof: Evidence | null) => {
     if (!proof || article.seen?.includes(mediaId(source.url))
-      || (article.after && proof.registered && proof.registered<=Date.parse(article.after))
+      || (article.after && proof.registered && proof.registered<=previousCapture(match,article))
       || (proof.stage && !canAdvance(match,proof.stage,article.stage))) return;
     const current = found.get(source.url);
     if (!current || (proof.stage && !current.proof.stage)) found.set(source.url,{source,proof});
@@ -335,12 +343,16 @@ export function photoCandidates(match: Fixture, card: PhotoPage, html: string, n
 }
 
 export function verifiedPhoto(match: Fixture, proof: Evidence, iptc?: Buffer) {
-  const after=archiveFor(match)?.after;
+  const article=archiveFor(match), after=article?.after;
   if (iptc?.length) {
     const fields=agencyFields(iptc);
-    if (!fields || (after && !(captured(fields)>Date.parse(after)))) return null;
+    if (!fields) return null;
+    const at=captured(fields);
+    if (after && !(at>previousCapture(match,article))) return null;
     const agency = agencyPhoto(match,fields) ?? kaptaPhoto(match,proof,fields);
-    return agency && (!proof.stage || agency.stage===proof.stage) ? agency : null;
+    if (!agency || (proof.stage && agency.stage!==proof.stage)) return null;
+    return agency.stage==="play" && at>=Date.parse(match.kickoff_at) && at<=(proof.registered??Date.now())
+      ? {...agency,capturedAt:new Date(at).toISOString()} : agency;
   }
   if (!proof.club || !proof.stage || !canAdvance(match,proof.stage)
     || (after && !(proof.registered && proof.registered>Date.parse(after)))) return null;

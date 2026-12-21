@@ -232,6 +232,14 @@ test("agência sem legenda exige evento, original, autoria e hora de captação 
   const check=(s:string)=>livePhotoProof(m,{page,url,alt:""},s,new Date("2026-12-20T20:56Z"));
   const evidence=check(source)!;
   assert.match(photoCaption(m,evidence,fields("205100+0000"))!,/Ana Silva\/Kapta\+/);
+  // The earlier image was delivered late. A genuinely newer shot can
+  // already exist when its predecessor appears on the site.
+  const delayed={...last,after:"2026-12-20T20:51:12Z",capturedAt:"2026-12-20T20:39:00.000Z"};
+  const repeat=(row:Archive,time:string)=>photoCaption({...game,archive:[row]},evidence,fields(time));
+  assert.ok(repeat(delayed,"205100+0000"));
+  for (const t of ["203900+0000","203800+0000"]) assert.equal(repeat(delayed,t),null);
+  for (const capturedAt of [undefined,"invalid","2026-12-20T20:10Z","2026-12-20T20:54Z"])
+    assert.equal(repeat({...delayed,capturedAt},"205100+0000"),null);
   for(const bytes of [fields("203200+0000"),fields("205900+0000"),fields("205100+0000","Outra"),fields("250000+0000")])
     assert.equal(photoCaption(m,evidence,bytes),null);
   assert.equal(photoCaption(m,check(source.replace('"one"','"other"'))!,fields("205100+0000")),null);

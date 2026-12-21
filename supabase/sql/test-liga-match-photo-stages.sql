@@ -82,7 +82,8 @@ begin
       -- A later cycle still sees the same 0-0 and an untouched photo.
       update public.liga_match_photos set published_at=now()-interval '30 seconds' where match_id=fixture;
       snapshot:=public.liga_photo_targets_v1(fixture,round_id);
-      if snapshot->0->>'stage' is distinct from 'play' or snapshot->0->>'after' is null
+      if snapshot->0->>'capturedAt' is distinct from '2026-12-20T20:39:00.000Z'
+        or snapshot->0->>'stage' is distinct from 'play' or snapshot->0->>'after' is null
         then raise exception 'missing repeat target'; end if;
     end if;
     digest := repeat(n::text,64);
@@ -93,7 +94,9 @@ begin
     src := 'https://sportal365images.com/process/smp-images-production/abola.pt/'||
       to_char((case when n=3 then now()-interval '1 minute' else start_at end) at time zone 'Europe/Lisbon','DDMMYYYY')||'/'||media||'.jpg';
     insert into public.editorial_image_decisions(decision_key,source_url,state,image)
-      values('liga-photo:'||fixture||':'||media||case when n=4 then ':iptc2' else '' end,src,'ready',jsonb_build_object('publicUrl',asset,'sha256',digest));
+      values('liga-photo:'||fixture||':'||media||case when n=4 then ':iptc2' else '' end,src,'ready',
+        jsonb_build_object('publicUrl',asset,'sha256',digest,'capturedAt',
+          case when n=3 then '2026-12-20T20:39:00.000Z' else '2026-12-20T20:40:00.000Z' end));
     if n<4 then
       select published into accepted from public.liga_publish_photo_v2(fixture,round_id,story,article.label,article.updated_at,
         article.image_url,article.image_caption,asset,src,new_caption,digest,start_at,'play',page);
