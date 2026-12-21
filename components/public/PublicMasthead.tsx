@@ -46,7 +46,6 @@ export default function PublicMasthead({
       data-competition={activeCompetitionSlug || undefined}
     >
       <header className="public-site-topbar" aria-label="Topo do Jornada.pt">
-        <div className={headerStyles.tribune} aria-hidden="true" />
         {competitions.length > 0 && (
           <PublicCompetitionNavigation
             competitions={competitions}

@@ -28,11 +28,7 @@
 
 .topStack:global(.public-top-stack) {
   --league-masthead-height: 124px;
-  --league-header-background: #062d61;
-  --league-sky:
-    radial-gradient(ellipse 50.65% 159.35% at 67.21% 81.94%, rgb(41 145 219 / 16%), rgb(33 126 201 / 0%)),
-    radial-gradient(ellipse 94% 155.1% at 55% 141.25%, #062c5b, #011732 68%, #000f25);
-  --stadium: url("/brand/tribuna/estadio.svg");
+  --league-header-background: #052243;
   --league-header-season: #021730;
   --league-header-active: #075689;
   --league-header-muted: #d4e2f2;
@@ -54,23 +50,15 @@
 }
 
 .topStack[data-competition="premier-league"]:global(.public-top-stack) {
-  --league-header-background: #37003c;
-  --league-sky: radial-gradient(ellipse at 50% 110%, #570e62, #37003c 82%);
-  --stadium: url("/brand/tribuna/estadio.svg#en");
   --league-header-season: #29002d;
   --league-header-active: #69296c;
   --league-header-muted: #fff;
-  --wordmark-suffix: #bd96c4;
 }
 
 .topStack[data-competition="la-liga"]:global(.public-top-stack) {
-  --league-header-background: #d63f39;
-  --league-sky: radial-gradient(ellipse at 50% 110%, #f05245, #c4302b 82%);
-  --stadium: url("/brand/tribuna/estadio.svg#es");
   --league-header-season: #b23130;
   --league-header-active: #922822;
   --league-header-muted: #fff;
-  --wordmark-suffix: #531818;
 }
 
 .simpleTopStack:global(.public-top-stack),
@@ -95,39 +83,14 @@
   align-items: center;
   gap: 0;
   min-height: var(--league-masthead-height);
-  background-color: var(--league-header-background);
-  background-image: var(--league-sky);
+  background: var(--league-header-background);
 }
 
-.tribune {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.tribune::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--stadium) center / 100% 100% no-repeat;
-}
-
-.tribune::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-color: rgb(0 0 0 / 5%);
-}
-
-/* Shift the 450-unit wordmark 102 units left, scaling with its width. */
 .topStack .matchdayBrand {
-  --brand-shift: calc(-100% * 102 / 450);
   position: absolute;
   top: 50%;
   left: 50%;
-  transform: translate(calc(-50% + var(--brand-shift)), -53%);
+  transform: translate(-50%, -53%);
   width: calc(100% * 45 / 154);
   max-width: none;
 }
@@ -400,17 +363,6 @@
   grid-row: 1;
 }
 
-/* Keep the floodlights clear of longer dates and narrower league labels. */
-@media (min-width: 800px) {
-  .topStack :global(.public-site-topbar):has(.fullDate) .tribune::before {
-    inset-inline: 10%;
-  }
-}
-
-@media (min-width: 800px) and (max-width: 1144px) {
-  .tribune::before { inset-inline: clamp(0px, 300px - 25%, 10%); }
-}
-
 @media (max-width: 1144px) {
   .topStack:global(.public-top-stack) {
     --league-masthead-height: 113.6px;
@@ -448,33 +400,30 @@
   }
 }
 
-/* On small screens the stands end above the league and date. */
+/* On small screens the wordmark has its own row above the league and date. */
 @media (max-width: 799px) {
   .topStack:global(.public-top-stack) {
-    --art-height: clamp(74px, 18vw, 108px);
+    --brand-row-height: clamp(74px, 18vw, 108px);
     --wordmark-number-height: clamp(30px, 8vw, 49px);
     --number-gap: 12px;
     --context-gap: 10px;
-    --league-masthead-height: calc(var(--art-height) + 88px);
+    --league-masthead-height: calc(var(--brand-row-height) + 88px);
   }
 
   .simpleTopStack:global(.public-top-stack):not(:has(nav, .context, .number)) {
-    --league-masthead-height: var(--art-height);
+    --league-masthead-height: var(--brand-row-height);
   }
 
   .topStack :global(.public-site-topbar) {
-    grid-template-rows: var(--art-height) auto;
+    grid-template-rows: var(--brand-row-height) auto;
   }
 
-  .tribune {
-    height: var(--art-height);
-    border-bottom: 1px solid #c0d8f85c;
-  }
-
-  .tribune::before {
-    left: 50%;
-    width: clamp(640px, 145vw, 976px);
-    transform: translateX(-50%);
+  .topStack :global(.public-site-topbar)::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--brand-row-height) - 1px) 0 auto;
+    border-top: 1px solid #c0d8f85c;
+    pointer-events: none;
   }
 
   .topStack .matchdayBrand {
@@ -484,7 +433,7 @@
     left: auto;
     justify-self: center;
     width: clamp(192px, 43vw, 285px);
-    transform: translate(var(--brand-shift), -5%);
+    transform: translateY(-5%);
   }
 
   .topStack :global(nav[aria-label="Navegação pública"]) {
@@ -540,7 +489,6 @@
   }
 
   .topStack .matchdayBrand { width: 46vw; }
-  .tribune::before { width: 146vw; }
   .days { font-size: 17px; }
   .competitionIdentity img { width: 57px; }
 }

@@ -116,10 +116,9 @@ test("horizontal formats cap measured geometry without cropping or upscaling", (
   assert.doesNotMatch(mobile, /display:\s*none/);
 });
 
-test("white La Liga masthead text has at least 4.5:1 contrast on the darker coral", () => {
-  const theme = rule(header, '.topStack[data-competition="la-liga"]:global(.public-top-stack)');
-  assert.match(rule(header, ".topStack:global(.public-top-stack)"), /color:\s*#fff(?:fff)?;/);
-  assert.match(theme, /--league-header-muted:\s*#fff(?:fff)?;/);
+test("white masthead text has at least 4.5:1 contrast on the shared blue across leagues", () => {
+  const theme = rule(header, ".topStack:global(.public-top-stack)");
+  assert.match(theme, /color:\s*#fff(?:fff)?;/);
   const hex = theme.match(/--league-header-background:\s*#([a-f\d]{6});/i)?.[1];
   assert.ok(hex);
   const linear = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
