@@ -33,3 +33,28 @@ test("recusa resumos, outro jogador, outro resultado, outro minuto, outro clube 
   assert.equal(await confirmedClips({...m,status:"finished"},r,[a,b],now,read),null);
   assert.equal(await confirmedClips({...m,away_score:1},r,[a,b],now,read),null);
 });
+
+test("aceita inicial e apelido do marcador, mas nunca a inicial de outro jogador",async()=>{
+  for (const [byline,valid] of [["B. Sainz",true],["D. Sainz",false],["B. Silva",false],["Sainz",true]] as const) {
+    const clips=await confirmedClips(m,r,[card(2,byline+" aos 45'+2'")],now,read);
+    assert.equal(clips?.length,valid?1:0);
+  }
+});
+
+test("confirma o jogo da Liga e evita colisões de iniciais nos onzes e suplentes",async()=>{
+  const base="https://vsports.pt/liga/jogo/i-liga/famalicao-porto/";
+  const roster=Array.from({length:10},(_,i)=>(i+1)+". Atleta").join(", ");
+  function side(club:string,player:string,bench:string) {
+    return [club,roster+", 11. "+player+".","Suplentes","12. "+bench+"."].join("\n\n");
+  }
+  for(const [sub,expected] of [["Pedro Gomes",1],["Pedro Rosario",0]] as const) {
+    const squad=[side("Famalicão","Avançado","Lateral"),side("Porto","Pablo Rosario",sub),
+      "Onzes confirmados pela Liga Portugal."].join("\n\n");
+    const report={...r,feed:{...r.feed!,goals:[r.feed!.goals![0],
+      {...r.feed!.goals![1],shirt:11,player:"Pablo Rosario"}]}};
+    const items=[card(2,"P. Rosario aos 45'+2'")];
+    const game={...m,coverage:{squad}};
+    assert.equal((await confirmedClips(game,report,items,now,read,base+"123"))?.length,expected);
+    assert.deepEqual(await confirmedClips(game,report,items,now,read,base+"444"),[]);
+  }
+});

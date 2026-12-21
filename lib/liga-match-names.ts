@@ -42,6 +42,32 @@ export function scorerName(m:Fixture,g:Goal) {
   return matchNames(chosen || g.player);
 }
 
+// A short VSPORTS byline must identify the scorer on this side of the
+// fixture. For transliterations compare the confirmed shirt and surname
+// against the Liga line-up. An initial never overrides a conflicting name.
+export function videoScorerMatches(m:Fixture,g:Goal,byline:string) {
+  const given=plain(matchNames(byline));
+  const feed=plain(matchNames(g.player));
+  if (!given || !feed) return false;
+  if (given===feed) return true;
+  const team=squad(m)[g.side==="home"?0:1] ?? [];
+  const sameName=team.filter(p=>plain(matchNames(p.name))===feed);
+  const shirt=g.shirt ? team.find(p=>p.number===g.shirt) : sameName.length===1 ? sameName[0] : undefined;
+  const known=shirt && plain(matchNames(shirt.name));
+  const surname=feed.split(" ").at(-1)!;
+  const sameShirt=!!known && (known===feed || (surname.length>=3 && known.split(" ").at(-1)===surname)
+    || (known.length>=4 && includes(feed,known)));
+  const initial=/^([a-z]) (.+)$/.exec(given);
+  const short=(full:string)=>initial
+    ? full.startsWith(initial[1]) && full.endsWith(" "+initial[2])
+    : !given.includes(" ") && given.length>=3 && full.endsWith(" "+given);
+  const compatible=(full:string)=>given===full || short(full) ||
+    (!initial && !full.includes(" ") && full.length>=4 && given.startsWith(full+" "));
+  if (!short(feed) && !(sameShirt && known && compatible(known))) return false;
+  if (shirt && !sameShirt) return false;
+  return !team.some(p=>p!==shirt && compatible(plain(matchNames(p.name))));
+}
+
 // Substitute names only in the generated copy, after all evidence checks.
 export function matchBylines(m:Fixture,rosters:RecordPlayer[][]) {
   const lists=squad(m);

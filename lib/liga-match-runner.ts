@@ -412,20 +412,26 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
     if (intermediate || !page) return;
     const playing=group.filter(m=>m.status==="live" || m.status==="halftime");
     if (!playing.length && !finals.length) return;
+    // Share the catalogue, never the publication queue. A slow goal player
+    // must not delay the full-time summary of another game.
+    let cachedItems: ReturnType<typeof parseVsportsMatchdayDiscoveries> | undefined;
+    const catalogueItems=()=>cachedItems ??= parseVsportsMatchdayDiscoveries(page.html);
+    for (const m of playing) {
+      const pair=key(m.home,m.away);
+      const report=reports?.get(pair);
+      if (!report?.feed?.goals) continue;
+      videos.push(async()=>{
+        const clips=await confirmedClips(m,report,catalogueItems(),now,leagueRead,boards.get(pair)?.url);
+        const old=m.coverage?.clips ?? [];
+        if (!clips || clips.map(c=>c.id).join()===old.map(c=>c.id).join()) return;
+        await write("rpc/liga_goal_clips_v1",{method:"POST",body:JSON.stringify({
+          p_id:m.id,p_kickoff:m.kickoff_at,p_home:m.home_score,p_away:m.away_score,p_old:old,p_new:clips
+        })});
+      });
+    }
+    if (!finals.length) return;
     videos.push(async()=>{
-      let items = parseVsportsMatchdayDiscoveries(page.html);
-      await Promise.all(playing.map(async m=>{
-        const report=reports?.get(key(m.home,m.away));
-        if (!report?.feed?.goals) return;
-        try {
-          const clips=await confirmedClips(m,report,items,now,leagueRead);
-          const old=m.coverage?.clips ?? [];
-          if (!clips || clips.map(c=>c.id).join()===old.map(c=>c.id).join()) return;
-          await write("rpc/liga_goal_clips_v1",{method:"POST",body:JSON.stringify({
-            p_id:m.id,p_kickoff:m.kickoff_at,p_home:m.home_score,p_away:m.away_score,p_old:old,p_new:clips
-          })});
-        } catch { result.failedCount++; }
-      }));
+      let items = catalogueItems();
       const missing = (m: Fixture) => !fullSummary(m, items, now);
       if (page.alternate && finals.some(missing)) {
         const secondary = await read(page.alternate).catch(() => "");
