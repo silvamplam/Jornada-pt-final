@@ -1,5 +1,5 @@
 import { key, type Fixture } from "./liga-match-automation";
-import { livePair, publicClub, type DeskReference } from "./liga-match-copy";
+import { livePair, matchNames, publicClub, type DeskReference } from "./liga-match-copy";
 
 export type Preview = DeskReference & { slot: number; press: string | null };
 export type Coverage = {
@@ -152,7 +152,7 @@ export function officialSheet(html: string, match: Fixture, number: number) {
       const shirtName = playerName(get(p.shirtName)) ?? shirts.get([id,shirt,clean].join("|")) ?? null;
       ids.add(id);
       numbers.add(shirt);
-      (role === 1 ? eleven : bench).push({ id, shirt, name:publicPlayerName(id,clean,shirtName),
+      (role === 1 ? eleven : bench).push({ id, shirt, name:matchNames(publicPlayerName(id,clean,shirtName)),
         captain:role === 1 && get(p.captain) === true, keeper:get(p.position) === "Guarda-Redes" });
     }
     return eleven.length === 11 && eleven.filter(p => p.captain).length <= 1 ? {eleven,bench} : null;

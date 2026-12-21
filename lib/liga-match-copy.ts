@@ -94,3 +94,8 @@ export function liveCopy(label: string, before: CopyState, after: CopyState): Li
 }
 
 export const publicClub = (s: string) => s === "FC Porto" ? "Porto" : s === "Estoril Praia" ? "Estoril" : s;
+
+
+// Editorial names are a rendering rule. Keep the provider's full name in
+// identity checks, cross-source comparisons, receipts and corrections.
+export const matchNames = (text:string) => text.replace(/\bSamu Aghehowa\b/g,"Samu");

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Fixture, Report } from "./liga-match-automation";
-import { publicClub } from "./liga-match-copy";
+import { matchNames, publicClub } from "./liga-match-copy";
 
 export type ScoringPlay = {
   type?: {id?:string;text?:string};
@@ -66,7 +66,7 @@ export function provisionalReport(m: Fixture, h: number, a: number, report?: Rep
     const verb = x+y === 1 ? "abriu o marcador" : x === y ? "empatou" : "fez o " + x + "-" + y;
     const time = mark === "1" ? "no primeiro minuto" : "aos " + mark + " minutos";
     const way=g.penalty?", de penálti":savedBicycle(m,g,x+y-1)?", de bicicleta":"";
-    detail.push(g.player + " " + verb + " para o " + club + " " + time + way + ".");
+    detail.push(matchNames(g.player) + " " + verb + " para o " + club + " " + time + way + ".");
   }
   const points = h === a ? "Cada equipa somou um ponto."
     : "O " + win + " somou três pontos" + (a > h ? " fora de casa." : " em casa.");

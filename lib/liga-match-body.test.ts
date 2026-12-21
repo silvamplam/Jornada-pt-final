@@ -248,3 +248,30 @@ test("a confirmação resiste à indisponibilidade da segunda fonte e não passa
     assert.doesNotMatch(provisionalReport(known,1,0,{...final,goals:[{...goals[0],...change}]}).body,/bicicleta/);
   assert.doesNotMatch(provisionalReport(known,0,0,final).body,/bicicleta/);
 });
+
+test("o intervalo conta a sequência e mantém o nome de jogo, a bicicleta e a recarga",async()=>{
+  const {intervalSummary}=await import("./liga-match-interval");
+  const goals=["Samu Aghehowa","Óscar Aranda","Samu Aghehowa","Borja Sainz"].map((player,i)=>({
+    player,minute:[15,26,30,45][i],added:i===3?2:0,side:i===1?"home" as const:"away" as const,
+    way:["no centro da área","de fora da área","de bicicleta","na recarga"][i]}));
+  const result=intervalSummary(["Famalicão","Porto"],[1,3],goals,[{shots:3,on:1},{shots:10,on:7}],[])!;
+  assert.match(result.title,/Samu bisa de bicicleta.*Porto.*3-1/);
+  assert.match(result.subtitle,/Samu adiantou o Porto.*Aranda empatou de fora da área.*Samu bisou de bicicleta.*Sainz fez o 1-3 na recarga/);
+  assert.doesNotMatch(result.subtitle,/Aghehowa|\(2\)/);
+});
+
+test("a recarga exige duas ações consecutivas próximas, no mesmo lance",()=>{
+  const shot=row("411","shot-on-target","Attempt saved. Luís Reis (Braga) right footed shot is saved by Diogo Franco (FC Porto).");
+  const finish=row("412","goal","Goal! Braga 1, FC Porto 0. Luís Reis (Braga) right footed shot from very close range.");
+  const value=(seconds:number,interrupted=false)=>{
+    const data=JSON.parse(json(goal,[shot,finish]));
+    data.commentary[0].play.wallclock="2026-12-22T19:09:10Z";
+    data.commentary[1].play.wallclock="2026-12-22T19:09:"+seconds+"Z";
+    if(interrupted)data.commentary.splice(1,0,{text:"Break"});
+    return matchBody({...fixture,home_score:1},goal,JSON.stringify(data),now)!;
+  };
+  assert.match(value(13).text,/Luís Reis fez o 1-0 na recarga.*Diogo Franco defender/);
+  assert.equal(value(13).text.split("Diogo Franco").length,2);
+  assert.doesNotMatch(value(20).text,/recarga/);
+  assert.doesNotMatch(value(13,true).text,/recarga/);
+});

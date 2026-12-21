@@ -1,3 +1,4 @@
+import { matchNames } from "./liga-match-copy";
 import type { Goal } from "./liga-match-report";
 
 export type BreakGoal = Pick<Goal,"side"|"player"|"minute"|"added"> & { way:string };
@@ -5,10 +6,6 @@ type Totals = {shots:number|null;on:number|null};
 type Moment = {text:string;weight:number;sort:number};
 type Summary = {title:string;subtitle:string;balance:string};
 
-function shortName(full:string,names:string[]) {
-  const last=full.split(/\s+/).at(-1)!;
-  return last.length>=3 && !names.some(n=>n!==full && n.endsWith(" "+last)) ? last : full;
-}
 const count=(n:number)=>["zero","um","dois","três","quatro","cinco","seis","sete","oito","nove","dez"][n]??String(n);
 const attempts=(n:number)=>n===1?"um remate":count(n)+" remates";
 
@@ -30,7 +27,7 @@ function pressure(clubs:string[],scores:number[],stats:Totals[]) {
 export function intervalSummary(clubs:string[],scores:number[],goals:BreakGoal[],stats:Totals[],moments:Moment[],resumed=false):Summary|null {
   const [h,a]=scores, winner=h===a?-1:h>a?0:1;
   const balance=resumed?"":pressure(clubs,scores,stats);
-  const names=goals.map(g=>g.player);
+  const names=goals.map(g=>matchNames(g.player));
   const ordered=goals.every((g,i)=>!i || g.minute*100+g.added>goals[i-1].minute*100+goals[i-1].added);
   if (!ordered || goals.length!==h+a || goals.filter(g=>g.side==="home").length!==h) return null;
   let home=0,away=0,comeback=false;
@@ -38,8 +35,11 @@ export function intervalSummary(clubs:string[],scores:number[],goals:BreakGoal[]
     const side=g.side==="home"?0:1;
     if (side===0) home++; else away++;
     if ((winner===0 && home<away) || (winner===1 && away<home)) comeback=true;
-    const player=shortName(g.player,names), how=g.way?" "+g.way:"";
-    if (!i) return player+" adiantou o "+clubs[side]+how;
+    const player=names[i], how=g.way?" "+g.way:"";
+    const count=goals.slice(0,i+1).filter(t=>t.player===g.player && t.side===g.side).length;
+    if (count===2 && home!==away) return player+" bisou"+how;
+    if (count===3 && home!==away) return player+" marcou pela terceira vez"+how;
+    if (!i) return player+" adiantou o "+clubs[side]+(goals.length>=4 && /^(no centro|do lado|de pé)/.test(g.way)?"":how);
     if (home===away) return player+" empatou"+how;
     return player+" fez o "+home+"-"+away+how;
   });
@@ -55,25 +55,21 @@ export function intervalSummary(clubs:string[],scores:number[],goals:BreakGoal[]
     const subtitle=[balance,focus].filter(Boolean).join(" ");
     return subtitle?{title,subtitle,balance}:null;
   }
-  const combine=(c:string[])=>c.length<2?c[0]+".":c.slice(0,-2).map(l=>l+". ").join("")+c.slice(-2).join(" e ")+".";
-  let account=combine(clauses);
-  // A high-scoring half still needs a short, intelligible lead. Group repeat
-  // scorers before considering the two decisive goals.
-  if (clauses.length>3 || account.length>177) {
-    const byTeam=clubs.map((club,i)=>{
-      const list=goals.filter(g=>g.side===(i?"away":"home")).map(g=>shortName(g.player,names));
-      const who=[...new Set(list)].map(n=>{
-        const times=list.filter(x=>x===n).length;
-        return times===1?n:n+" ("+times+")";
-      });
-      return who.length?who.join(", ")+(who.length>1?" marcaram":" marcou")+" pelo "+club+".":"";
-    });
+  const two=(left:string,right:string)=>left+" e "+right+".";
+  let account=clauses.length===4?two(clauses[0],clauses[1])+" "+two(clauses[2],clauses[3])
+    :clauses.length===1?clauses[0]+".":clauses.slice(0,-2).map(l=>l+". ").join("")+two(clauses.at(-2)!,clauses.at(-1)!);
+  if (account.length>213 || clauses.length>4) {
     const last=goals.at(-1)!;
-    account=byTeam.filter(Boolean).join(" ");
-    if (last.way && account.length<130) account+=" "+shortName(last.player,names)+" fez o "+h+"-"+a+" "+last.way+".";
-    if (account.length>180) account=clauses[0]+". "+shortName(last.player,names)+" fez o "+h+"-"+a+(last.way?" "+last.way:"")+".";
+    const highlight=goals.findIndex((g,i)=>i<goals.length-1 && g.way==="de bicicleta");
+    const focus=highlight>=0?highlight:0;
+    account=clauses[focus]+". "+names.at(-1)+" fez o "+h+"-"+a+(last.way?" "+last.way:"")+".";
   }
   const context=decision && decision.includes("expulso")?decision:balance;
-  const subtitle=context && account.length+context.length<200 ? account+" "+context : account;
-  return {title,subtitle,balance};
+  const subtitle=context && goals.length<4 && account.length+context.length<200 ? account+" "+context : account;
+  const star=goals.find((g,i)=>g.side===(winner===0?"home":"away") && g.way==="de bicicleta" &&
+    goals.slice(0,i+1).filter(t=>t.player===g.player && t.side===g.side).length===2 &&
+    goals.filter(t=>t.player===g.player && t.side===g.side).length===2);
+  const headline=winner>=0 && star ? matchNames(star.player)+" bisa de bicicleta e o "+clubs[winner]+
+    " vence por "+Math.max(h,a)+"-"+Math.min(h,a)+(resumed?"":" ao intervalo") : title;
+  return {title:headline,subtitle,balance};
 }
