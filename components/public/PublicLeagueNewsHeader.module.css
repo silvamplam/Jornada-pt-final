@@ -33,9 +33,14 @@
   --league-header-active: #075689;
   --league-header-muted: #d4e2f2;
   --wordmark-suffix: #97b7d6;
-  --wordmark-number-height: 59.2px;
+  --projection-light: #38a0f0;
+  --projection-aura: #1c77b7;
+  --projection-glow: #69c1ff;
+  --projection-source: #b4e5ff;
+  --wordmark-number-height: 51.2px;
   --mast-inset: 16px;
-  --number-gap: 22px;
+  --number-slot: 115.2px;
+  --date-slot: 145.6px;
   --context-gap: 15.2px;
   --season-height: 46.4px;
   --season-context: 25.667%;
@@ -50,12 +55,24 @@
 }
 
 .topStack[data-competition="premier-league"]:global(.public-top-stack) {
+  --league-header-background: #37003c;
+  --wordmark-suffix: #bd96c4;
+  --projection-light: #ce76ec;
+  --projection-aura: #832999;
+  --projection-glow: #eab9ff;
+  --projection-source: #f3d9ff;
   --league-header-season: #29002d;
   --league-header-active: #69296c;
   --league-header-muted: #fff;
 }
 
 .topStack[data-competition="la-liga"]:global(.public-top-stack) {
+  --league-header-background: #d63f39;
+  --wordmark-suffix: #531818;
+  --projection-light: #ff9981;
+  --projection-aura: #8d1718;
+  --projection-glow: #8b1714;
+  --projection-source: #fff0d6;
   --league-header-season: #b23130;
   --league-header-active: #922822;
   --league-header-muted: #fff;
@@ -86,6 +103,15 @@
   background: var(--league-header-background);
 }
 
+.projection {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 .topStack .matchdayBrand {
   position: absolute;
   top: 50%;
@@ -103,54 +129,70 @@
   margin: 0;
 }
 
-.number {
-  display: flex;
-  grid-column: -2;
-  grid-row: 1;
-  align-items: center;
-  margin-left: var(--number-gap);
-  gap: var(--number-gap);
+.topStack :global(.public-site-topbar):has(.number) {
+  grid-template-columns: minmax(0, 1fr) var(--number-slot) var(--date-slot) var(--edition-inset, 3.2px);
 }
 
-.number::before {
+.number {
+  position: relative;
+  display: flex;
+  grid-column: 2;
+  grid-row: 1;
+  align-items: center;
+  justify-content: center;
+  padding-left: 1.6px;
+}
+
+.number:has(~ .context [data-projection="date"])::after {
   content: "";
+  position: absolute;
+  right: 0;
   width: 1px;
-  height: var(--wordmark-number-height);
-  background: #c0d8f85c;
-  transform: skewX(-5.5deg);
+  height: calc(var(--wordmark-number-height) * .90625);
+  background: rgb(255 255 255 / 38%);
 }
 
 .context {
-  grid-area: 1 / 2;
+  grid-area: 1 / 3;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: center;
   gap: 4px;
   min-width: 0;
-  font: 400 14.4px/1.15 "Jornada Date", Georgia, serif;
-  text-align: right;
+  font: 400 13.2px/1.17 "Jornada Date", Georgia, serif;
+  text-align: center;
+}
+
+.number, .number ~ .context {
+  transform: translateY(-2.8px);
 }
 
 .date {
   display: grid;
-  justify-items: end;
-  gap: 5.6px;
+  justify-items: center;
+  gap: 5px;
   white-space: nowrap;
 }
 
 .date > span:last-child,
 .fullDate {
-  letter-spacing: -.02em;
+  letter-spacing: -.01em;
 }
 
 .fullDate {
-  max-width: min(17vw, 15em);
+  display: block;
   text-wrap: balance;
-  line-height: 1.35;
+  line-height: 1.25;
+}
+
+.range {
+  font-size: 1.23em;
+  letter-spacing: -.015em;
+  line-height: 1.65;
 }
 
 .days {
-  font-size: 28px;
+  font-size: 24px;
   line-height: 1.12;
   letter-spacing: normal;
   font-variant-numeric: proportional-nums;
@@ -366,14 +408,15 @@
 @media (max-width: 1144px) {
   .topStack:global(.public-top-stack) {
     --league-masthead-height: 113.6px;
-    --wordmark-number-height: 4.7vw;
-    --number-gap: 1.45vw;
+    --wordmark-number-height: clamp(36px, 4.16vw, 48px);
+    --number-slot: 9.35vw;
+    --date-slot: clamp(120px, 12.5vw, 145.6px);
     --context-gap: 1.1vw;
     --season-context: 257.6px;
   }
 
-  .context { font-size: clamp(12px, 1.45vw, 14.4px); }
-  .days { font-size: 2.55vw; }
+  .context { font-size: clamp(11.5px, 1.16vw, 13.2px); }
+  .days { font-size: 2.1vw; }
   .competitionIdentity img { width: clamp(70px, 8vw, 82.4px); }
 
   .topStack :global(.public-matchday-leg-nav) { gap: 20.8px; }
@@ -405,7 +448,8 @@
   .topStack:global(.public-top-stack) {
     --brand-row-height: clamp(74px, 18vw, 108px);
     --wordmark-number-height: clamp(30px, 8vw, 49px);
-    --number-gap: 12px;
+    --number-slot: clamp(54px, 14.6vw, 88px);
+    --date-slot: clamp(102px, 22vw, 140px);
     --context-gap: 10px;
     --league-masthead-height: calc(var(--brand-row-height) + 88px);
   }
@@ -441,7 +485,11 @@
     max-width: 100%;
   }
 
-  .number, .context { grid-row: 2; }
+  .context { grid-row: 2; }
+  .number { grid-row: 2; padding-left: 0; }
+  .number, .number ~ .context { transform: none; }
+  .number ~ .context :global(.public-site-actions) { gap: 8px; }
+  .number ~ .context :global(.public-site-search) { padding-right: 7px; }
   .context { font-size: clamp(11px, 2.1vw, 13px); }
   .days { font-size: clamp(18px, 4.2vw, 25px); }
   .fullDate { max-width: 30vw; }
@@ -484,11 +532,12 @@
 @media (max-width: 465px) {
   .topStack:global(.public-top-stack) {
     --wordmark-number-height: 27px;
-    --number-gap: 8px;
+    --number-slot: 51px;
     --context-gap: 7px;
   }
 
   .topStack .matchdayBrand { width: 46vw; }
+  .range { font-size: 1.12em; }
   .days { font-size: 17px; }
   .competitionIdentity img { width: 57px; }
 }
@@ -496,11 +545,13 @@
 @media (max-width: 376px) {
   .topStack:global(.public-top-stack) {
     --mast-inset: 9px;
-    --number-gap: 6px;
+    --number-slot: 46px;
+    --date-slot: 93px;
     --wordmark-number-height: 24px;
     --context-gap: 5px;
   }
 
   .competitionIdentity img { width: 52px; }
+  .context { font-size: 10px; }
   .topStack :global(.public-matchday-leg-nav) { gap: 24px; }
 }

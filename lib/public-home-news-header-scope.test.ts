@@ -111,7 +111,14 @@ test("a variante Liga + Notícias não atravessa a fronteira da barra branca", (
   assert.match(stack, /--league-masthead-height:\s*124px/);
   assert.match(stack, /--season-height:\s*46\.4px/);
   assert.match(stack, /--league-header-background:\s*#052243/);
-  assert.equal(styles.match(/--league-header-background:/g)?.length, 1, "todas as ligas usam o mesmo azul");
+  const premier = desktopRule('.topStack[data-competition="premier-league"]:global(.public-top-stack)');
+  const liga = desktopRule('.topStack[data-competition="la-liga"]:global(.public-top-stack)');
+  assert.match(premier, /--league-header-background:\s*#37003c/);
+  assert.match(premier, /--league-header-season:\s*#29002d/);
+  assert.match(premier, /--wordmark-suffix:\s*#bd96c4/);
+  assert.match(liga, /--league-header-background:\s*#d63f39/);
+  assert.match(liga, /--league-header-season:\s*#b23130/);
+  assert.match(liga, /--wordmark-suffix:\s*#531818/);
   assert.match(stack, /--league-header-season:\s*#021730/);
   const masthead = desktopRule(".topStack :global(.public-site-topbar)");
   const season = desktopRule(".topStack :global(.public-season-nav-bar)");
@@ -164,13 +171,22 @@ test("só a jornada ativa recebe fundo de destaque na faixa da época de cada li
   assert.match(rule('.public-matchday-nav-compact a[aria-current="page"]'), /background:\s*var\(--league-header-active\);/);
 });
 
+test("a luz parte da jornada selecionada e não interceta a navegação", () => {
+  const projection = readFileSync("components/public/PublicHeaderProjection.tsx", "utf8");
+  assert.match(projection, /brand: 0\.26, number: 0\.26, date: 0\.26/);
+  assert.ok(projection.includes('a[aria-current="page"]'));
+  assert.match(desktopRule(".projection"), /pointer-events:\s*none/);
+});
+
 test("a marca fica centrada, o número à direita e o ponto herda a cor de pt em todos os cabeçalhos", () => {
   const wordmark = readFileSync("components/public/PublicWordmark.module.css", "utf8");
   const svg = readFileSync("components/public/PublicWordmark.tsx", "utf8");
   assert.match(wordmark, /\.suffix\s*\{\s*color:\s*var\(--wordmark-suffix, #7897b8\)/);
   assert.match(svg, /<g className=\{styles\.suffix\}>\s*<circle [^>]*fill="currentColor"[^>]*\/>\s*<g [^>]*stroke="currentColor"/);
   assert.doesNotMatch(styles + wordmark, /--league-header-indicator|\bcircle\s*\{/);
-  assert.match(desktopRule(".number"), /grid-column:\s*-2;/);
+  assert.match(desktopRule(".number"), /grid-column:\s*2;/);
+  assert.match(desktopRule(".context"), /grid-area:\s*1 \/ 3;/);
+  assert.match(desktopRule('.number:has(~ .context [data-projection="date"])::after'), /width:\s*1px;/);
   assert.doesNotMatch(desktopRule(".number"), /border/);
   const brand = desktopRule(".topStack .matchdayBrand");
   assert.match(brand, /left:\s*50%/);
@@ -181,7 +197,6 @@ test("a marca fica centrada, o número à direita e o ponto herda a cor de pt em
   assert.match(brand, /width:\s*calc\(100% \* 45 \/ 154\)/);
   const defaults = desktopRule(".topStack:global(.public-top-stack)");
   assert.match(defaults, /--wordmark-suffix:\s*#97b7d6/);
-  assert.equal(styles.match(/--wordmark-suffix:/g)?.length, 1, "o sufixo mantém o mesmo contraste em todas as ligas");
   assert.doesNotMatch(styles, /stroke-width/);
 });
 

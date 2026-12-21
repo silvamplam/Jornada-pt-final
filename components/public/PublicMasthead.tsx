@@ -5,6 +5,7 @@ import {
   resolvePublicCompetitionMastheadLogoPresentation
 } from "@/lib/public-competition-navigation";
 import PublicCompetitionNavigation from "@/components/public/PublicCompetitionNavigation";
+import PublicHeaderProjection from "@/components/public/PublicHeaderProjection";
 import PublicWordmark from "@/components/public/PublicWordmark";
 import headerStyles from "@/components/public/PublicLeagueNewsHeader.module.css";
 
@@ -19,7 +20,18 @@ type PublicMastheadProps = {
 };
 
 function EditionDate({ label }: { label: string }) {
-  // A range spanning months or seasons needs both month names.
+  const range = label.match(/^(\d{1,2}) de (\p{L}+)(?: de (\d{4}))?\s*[–-]\s*(\d{1,2}) de (\p{L}+) de (\d{4})$/u);
+  if (range) {
+    const [, first, from, startYear, last, to, endYear] = range;
+    const years = startYear && startYear !== endYear ? startYear + "–" + endYear : endYear;
+    return (
+      <span className={headerStyles.date} title={label}>
+        <span className={headerStyles.joiner}>{label}</span>
+        <span aria-hidden="true" className={headerStyles.range}>{first} {from.slice(0, 3)}. a {last} {to.slice(0, 3)}.</span>
+        <span aria-hidden="true">{years}</span>
+      </span>
+    );
+  }
   const dates = label.match(/^(\d{1,2})(?:\s*(?:–|-|a)\s*(\d{1,2}))? de (\p{L}+ de \d{4})$/u);
   if (!dates) {
     return <span className={headerStyles.fullDate}>{label.replace(/\s*–\s*/g, " – ")}</span>;
@@ -46,6 +58,7 @@ export default function PublicMasthead({
       data-competition={activeCompetitionSlug || undefined}
     >
       <header className="public-site-topbar" aria-label="Topo do Jornada.pt">
+        <PublicHeaderProjection className={headerStyles.projection} />
         {competitions.length > 0 && (
           <PublicCompetitionNavigation
             competitions={competitions}
@@ -75,7 +88,7 @@ export default function PublicMasthead({
         />
         {(dateLabel || actions) && (
           <div className={headerStyles.context}>
-            {dateLabel && <EditionDate label={dateLabel} />}
+            {dateLabel && <span data-projection="date"><EditionDate label={dateLabel} /></span>}
             {actions ? <div className="public-site-actions" aria-label="Ações">{actions}</div> : null}
           </div>
         )}
