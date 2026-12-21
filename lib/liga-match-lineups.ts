@@ -20,7 +20,9 @@ export type Coverage = {
   summary?: boolean;
 };
 export type Player = { id: number; name: string; shirt: number; captain: boolean; keeper: boolean };
-export type Teams = { home: Player[]; away: Player[] };
+// The publishing contract checks precisely 22 starters. Reserves belong to
+// the article but must never enter those two lists of identifiers.
+export type Teams = { home: Player[]; away: Player[]; homeBench: Player[]; awayBench: Player[] };
 type Row = Record<string, unknown>;
 const row = (v: unknown): v is Row => typeof v === "object" && !!v && !Array.isArray(v);
 const positive = (v: unknown): v is number => Number.isSafeInteger(v) && Number(v) > 0;
@@ -69,6 +71,43 @@ export function fixtureNumber(html: string, match: Fixture) {
   return ids.size === 1 ? [...ids][0] : null;
 }
 
+const playerName = (value: unknown) => {
+  if (typeof value !== "string") return null;
+  const name = value.trim().replace(/\s+/g," ");
+  return /^[\p{L}][\p{L}\p{M} .’'ʼ-]{0,69}$/u.test(name) ? name : null;
+};
+
+// Names used in club and match coverage when even the shirt is abbreviated.
+// Check the permanent Liga player ID *and* registration, never a squad number.
+const editorialNames = new Map<number, [string,string]>([
+  [83187, ["Leo Realpe","Léo Realpe"]],
+  [82381, ["van de Looi","Tom van de Looi"]],
+  [81294, ["Oscar Aranda","Óscar Aranda"]],
+  [82993, ["Mathias Amorim","Mathias de Amorim"]],
+  [82780, ["Victor","Víctor Rofino"]],
+  [81410, ["Pedro Francisco","Pedro Bondo"]],
+  [84294, ["Marcos Ocaña","Marcos Peña"]],
+  [85622, ["Tamás Szücs","Tamás Szücs"]],
+  [86281, ["Patricio Quintal","Patricio Salas"]],
+  [83761, ["Matheus Colombo","Matheus Mattara"]],
+  [84712, ["Cristian Rosario","Pablo Rosario"]],
+  [84022, ["Borja Eguskiza","Borja Sainz"]],
+  [78070, ["Alberto Baio","Alberto Costa"]],
+  [86462, ["Christopher Smalling","Chris Smalling"]],
+  [85766, ["Inbeom Hwang","Hwang In-beom"]],
+  [86269, ["João Menezes","Souza"]],
+  [86311, ["Gabriel Carvalho","Gabriel Mec"]]
+]);
+
+function publicPlayerName(id: number, registered: string, shirtName: string | null) {
+  const alias = editorialNames.get(id);
+  if (alias && alias[0] === registered) return alias[1];
+  if (!shirtName) return registered;
+  // Keep the identifying first name in e.g. Francisco Moura and Nehuén Pérez.
+  const lower = (s:string) => s.toLocaleLowerCase("pt-PT");
+  return (" "+lower(registered)+" ").includes(" "+lower(shirtName)+" ") ? registered : shirtName;
+}
+
 export function officialSheet(html: string, match: Fixture, number: number) {
   const data = page(html);
   if (!data || !fixtureUrl(match,number)) return null;
@@ -82,31 +121,47 @@ export function officialSheet(html: string, match: Fixture, number: number) {
   const state = get(game.status);
   if (state !== 0 && state !== 2 && state !== 3 && state !== 4 && state !== 5) return null;
   const ids = new Set<number>();
+  // The match row often has an empty shirtName. The same Liga response
+  // contains profiles with the public name and a string external_id.
+  const shirts = new Map<string,string | null>();
+  for (const profile of data.entries) {
+    if (!("shirtNumber" in profile && "shirtName" in profile && "fullName" in profile)) continue;
+    const shirt = playerName(get(profile.shirtName));
+    const registered = playerName(get(profile.name));
+    if (!shirt || !registered) continue;
+    const identity = [get(profile.external_id),get(profile.shirtNumber),registered].join("|");
+    shirts.set(identity, shirts.has(identity) && shirts.get(identity) !== shirt ? null : shirt);
+  }
   const side = (name: "homeTeam" | "awayTeam") => {
     const team = field(get(game[name]), "external_id");
     const refs = get(game[name+"Players"]);
     if (!team || !Array.isArray(refs) || refs.length < 11 || refs.length > 50) return null;
-    const eleven: Player[] = [];
+    const eleven: Player[] = [], bench: Player[] = [];
     const numbers = new Set<number>();
     for (const ref of refs) {
       const p = get(ref);
       if (!row(p)) return null;
-      if (get(p.intervenientType) !== 1) continue;
+      const role = get(p.intervenientType);
+      if (role !== 1 && role !== 2) continue;
       const id = get(p.external_id), shirt = get(p.kitNumber), raw = get(p.name);
       if (!positive(id) || ids.has(id) || !positive(shirt) || shirt > 99 || numbers.has(shirt)
           || field(get(p.team),"external_id") !== team || typeof raw !== "string") return null;
-      const clean = raw.trim().replace(/\s+/g," ");
-      if (!/^[\p{L}][\p{L}\p{M} .’'ʼ-]{0,69}$/u.test(clean)) return null;
+      const clean = playerName(raw);
+      if (!clean) return null;
+      const shirtName = playerName(get(p.shirtName)) ?? shirts.get([id,shirt,clean].join("|")) ?? null;
       ids.add(id);
       numbers.add(shirt);
-      eleven.push({ id, shirt, name:clean, captain:get(p.captain) === true, keeper:get(p.position) === "Guarda-Redes" });
+      (role === 1 ? eleven : bench).push({ id, shirt, name:publicPlayerName(id,clean,shirtName),
+        captain:role === 1 && get(p.captain) === true, keeper:get(p.position) === "Guarda-Redes" });
     }
-    return eleven.length === 11 && eleven.filter(p => p.captain).length <= 1 ? eleven : null;
+    return eleven.length === 11 && eleven.filter(p => p.captain).length <= 1 ? {eleven,bench} : null;
   };
   if (field(get(game.homeTeam),"external_id") === field(get(game.awayTeam),"external_id")) return null;
   const home = side("homeTeam"), away = side("awayTeam");
   // An empty but correctly identified page can supply the route, never a line-up.
-  return { number, teams:state !== 0 && home && away ? { home,away } : null };
+  return { number, teams:state !== 0 && home && away ? {
+    home:home.eleven, away:away.eleven, homeBench:home.bench, awayBench:away.bench
+  } : null };
 }
 
 export function previewFor(m: Fixture) {
@@ -135,13 +190,15 @@ export function lineupCopy(m: Fixture, teams: Teams) {
   const home = publicClub(m.home), away = publicClub(m.away);
   const time = new Intl.DateTimeFormat("pt-PT",{ timeZone:"Europe/Lisbon",hour:"2-digit",minute:"2-digit" })
     .format(new Date(m.kickoff_at)).replace(":","h");
-  const side = (team:string, players:Player[]) => team + "\n\n"
-    + [...players].sort((a,b) => Number(b.keeper)-Number(a.keeper) || a.shirt-b.shirt)
+  const list = (players:Player[]) => [...players].sort((a,b) => Number(b.keeper)-Number(a.keeper) || a.shirt-b.shirt)
       .map(p => p.shirt + ". " + p.name + (p.captain ? " (cap.)" : "")).join(", ") + ".";
+  const side = (team:string, players:Player[], bench:Player[]) =>
+    team + "\n\n" + list(players) + "\n\nSuplentes\n\n" + (bench.length ? list(bench) : "Por confirmar.");
   const leaders = [teams.home,teams.away].map(t => t.find(p => p.captain)?.name);
   const intro = leaders.every(Boolean)
     ? leaders[0] + " e " + leaders[1] + " são os capitães. " : "";
   return { label:"ONZES | " + home + "-" + away, title:"Os onzes de " + home + " e " + away,
     subtitle:intro + "O " + home + " recebe o " + away + " às " + time + ", na " + m.round_no + ".ª jornada da Liga.",
-    lineups:side(home,teams.home) + "\n\n" + side(away,teams.away) + "\n\nOnzes confirmados pela Liga Portugal." };
+    lineups:side(home,teams.home,teams.homeBench) + "\n\n" + side(away,teams.away,teams.awayBench)
+      + "\n\nOnzes confirmados pela Liga Portugal." };
 }

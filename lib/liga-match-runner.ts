@@ -129,6 +129,8 @@ async function checkLineups(match: Fixture, group: Fixture[], read: Read, write:
   const sheet = officialSheet(await read(url),match,n);
   if (!sheet || (!sheet.teams && c.source)) return false;
   const teams = sheet.teams;
+  // A partial refresh must not erase a bench already published by the desk.
+  if (c.ready && teams && (!teams.homeBench.length || !teams.awayBench.length)) return false;
   const [saved] = await write<{published:boolean; archive?:Fixture["archive"]}>("rpc/liga_lineups_v2", { method:"POST",
     body:JSON.stringify({p_match:match.id,p_round:match.matchday_id,p_kickoff:match.kickoff_at,
       p_version:match.live_revision,p_number:n,p_article:target.id,p_edited:target.version,p_old_label:target.label,

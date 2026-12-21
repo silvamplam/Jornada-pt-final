@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GET } from "../app/api/public/matches/summaries/route";
 import { dailyReports, type Fixture } from "./liga-match-automation";
-import { fixtureNumber, officialSheet, previewFor } from "./liga-match-lineups";
+import { fixtureNumber, lineupCopy, officialSheet, previewFor } from "./liga-match-lineups";
 import { provisionalReport } from "./liga-match-report";
 import { runLigaAutomation } from "./liga-match-runner";
 import { pendingPublicationIds } from "./public-match-strip-live-refresh";
@@ -16,12 +16,12 @@ const game:Fixture={id,season:"2026/27",round_no:15,matchday_id:"round",
   live_revision:0,minute:null,is_clock_running:false,live_started_at:null,live_base_minute:null,
   home_score:null,away_score:null,coverage:{source:5,previews:[ref]}};
 const at=(age:number)=>new Date(Date.parse(game.kickoff_at)+age*60000);
-function sheet(count=11,duplicate=false,wrongTeam=false) {
+function sheet(count=11,duplicate=false,wrongTeam=false,bench=12) {
   const values:unknown[]=[];
   const add=(value:unknown)=>values.push(value)-1;
   const club=(name:string,team:string)=>add({name:add(name),external_id:add(team)});
   const home=club("FC Famalicão","1"),away=club("FC Porto","2");
-  const players=(team:number,offset:number)=>add(Array.from({length:23},(_,i)=>add({
+  const players=(team:number,offset:number)=>add(Array.from({length:count+bench},(_,i)=>add({
     external_id:add(offset+(duplicate ? 1 : i)),name:add(i===0?"José António":i<count?"João Mendes":"Suplente"),
     team:wrongTeam?home:team,intervenientType:add(i<count?1:2),kitNumber:add(i+1),captain:add(i===4),
     position:add(i===0?"Guarda-Redes":"Defesa")
@@ -44,6 +44,71 @@ test("a ficha tem de coincidir com a jornada, as equipas, a hora e os 22 titular
     assert.equal(officialSheet(sheet(),m,5),null);
   }
   assert.equal(officialSheet(sheet(),game,6),null);
+});
+test("separa os bancos e usa o nome de jogo da ficha do próprio jogador",()=>{
+  const input = JSON.parse(sheet().split(">")[1].split("<")[0]);
+  const gameData = input.find((v:Record<string,number>)=>v.homeTeamPlayers);
+  const rows = input[gameData.homeTeamPlayers].map((i:number)=>input[i]);
+  const add = (value:unknown)=>input.push(value)-1;
+  const profile = (id:string, shirt:number, name:string, known:string) => add({
+    external_id:add(id), shirtNumber:add(shirt), name:add(name), fullName:add(name), shirtName:add(known)
+  });
+  input[rows[1].external_id]=81410;
+  input[rows[1].name]="Pedro Francisco";
+  input[rows[11].name]="João Almeida";
+  profile("111",12,"João Almeida","Joca");
+  profile("112",12,"João Almeida","Outro");
+  const read = ()=>officialSheet('<script id="__NUXT_DATA__">'+JSON.stringify(input)+'</script>',game,5)?.teams;
+  const teams=read()!;
+  assert.equal(teams.home[1].name,"Pedro Bondo");
+  assert.equal(teams.homeBench[0].name,"Joca");
+  assert.equal(teams.awayBench[0].name,"Suplente");
+  assert.equal(teams.home.length+teams.away.length,22);
+  assert.equal(teams.homeBench.length+teams.awayBench.length,24);
+  assert.match(lineupCopy(game,teams).lineups,/Suplentes\n\n12\. Joca,/);
+  profile("111",12,"João Almeida","Outro");
+  assert.equal(read()!.homeBench[0].name,"João Almeida");
+  input[rows[1].name]="Outro atleta";
+  assert.equal(read()!.home[1].name,"Outro atleta");
+  input[rows[11].kitNumber]=1;
+  assert.equal(read(),null);
+  input[rows[11].kitNumber]=12;
+  input[rows[11].external_id]=200;
+  assert.equal(read(),null);
+  input[rows[11].external_id]=111;
+  rows[11].team=gameData.awayTeam;
+  assert.equal(read(),null);
+});
+test("publica os suplentes inscritos sem inventar jogadores ou exigir doze",()=>{
+  for (const n of [0,7,12]) {
+    const teams=officialSheet(sheet(11,false,false,n),game,5)!.teams!;
+    const copy=lineupCopy(game,teams);
+    assert.equal(teams.homeBench.length,n);
+    assert.equal(copy.lineups.match(/\n\nSuplentes\n\n/g)?.length,2);
+    assert.equal(copy.lineups.includes("Por confirmar."),n===0);
+    assert.equal(copy.lineups.match(/\(cap\.\)/g)?.length,2);
+    assert.ok(copy.lineups.length < 2100);
+  }
+});
+test("rever um onze publicado acrescenta os bancos sem trocar de artigo nem apagar dados em falta",async()=>{
+  const story={...ref,label:"ONZES | Famalicão-Porto"};
+  const fixture={...game,stories:[story],coverage:{source:5,article:story.id,ready:true}};
+  for (const n of [0,12]) {
+    const calls:string[]=[];
+    const result=await runLigaAutomation(async<T>(path:string,init:RequestInit)=>{
+      if (path.includes("fixtures")) return [fixture] as T[];
+      const request=JSON.parse(String(init.body));
+      calls.push(path);
+      assert.equal(request.p_article,story.id);
+      assert.equal(request.p_edited,story.version);
+      assert.equal(request.p_old_label,story.label);
+      assert.match(request.p_copy.lineups,/Suplentes/);
+      return [{published:true}] as T[];
+    },async()=>sheet(11,false,false,n),at(-20));
+    assert.deepEqual(calls,n ? ["rpc/liga_lineups_v2"] : []);
+    assert.equal(result.failedCount,0);
+    assert.equal(result.lineups,n ? 1 : 0);
+  }
 });
 test("a lateral, a outra conferência e os pares ambíguos ficam protegidos",()=>{
   assert.equal(previewFor(game),ref);
@@ -91,7 +156,9 @@ test("antes da bola rolar só consulta a Liga e só publica com os dois onzes",a
       assert.equal(data.p_article,ref.id);
       assert.equal(data.p_copy.label,"ONZES | Famalicão-Porto");
       assert.match(data.p_copy.subtitle,/20h45/);
-      assert.doesNotMatch(data.p_copy.lineups,/Suplente/);
+      assert.equal(data.p_copy.lineups.match(/\n\nSuplentes\n\n/g)?.length,2);
+      assert.equal(data.p_copy.lineups.match(/\d+\. Suplente/g)?.length,24);
+      assert.deepEqual(data.p_players.home,Array.from({length:11},(_,i)=>100+i));
       assert.equal(data.p_players.home.length+data.p_players.away.length,22);
       return [{published:true}] as T[];
     },async url=>{reads.push(url);return age===-90?sheet(0):sheet();},at(age));
