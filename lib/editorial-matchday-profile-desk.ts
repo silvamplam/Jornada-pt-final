@@ -42,6 +42,7 @@ import {
   type LiveLayoutLegacyCompatibility,
 } from "@/lib/editorial-matchday-live-layout-compatibility-adapter";
 import { fetchSupabaseAdminTable } from "@/lib/supabase";
+import { readVersionedRpc } from "@/lib/supabase-versioned-read";
 
 const SUPPORTED_SOURCE_TYPE = "editorial_article";
 const READ_PAGE_SIZE = 1_000;
@@ -767,6 +768,42 @@ async function readAllRows<T>(
   }
 }
 
+// Positional contract with read_desk_tracking_v1, including nullable columns.
+const trackingFields = [
+  "bank_item_id", "source_type", "source_id", "label",
+  "title", "subtitle", "image_url", "link_url",
+  "bank_status", "automatic_eligible", "classification_key", "classification_source",
+  "classified_at", "article_id", "article_published_at", "article_updated_at",
+  "has_automatic_state", "automatic_zone_key", "automatic_sort_order", "placement_count",
+  "transversal_conflict", "memory_kind", "history_unknown", "memory_placement_conflict",
+  "is_explicit_bank", "bank_placement_conflict", "editorial_state", "placement_id",
+  "placement_type", "zone_id", "placement_zone_key", "slot_position",
+  "placement_created_at", "state_recorded_at", "inactive_historical_count",
+] as const satisfies readonly (keyof MatchdayLiveDeskAggregateRow)[];
+
+async function readTracking(fetchTable: MatchdayEditorialProfileDeskTableFetcher, filter: string) {
+  const snapshot = await readVersionedRpc<unknown[][]>("rpc/read_desk_tracking_v1?" + filter, fetchTable);
+  if (!snapshot) return readAllRows<MatchdayLiveDeskAggregateRow>(
+    fetchTable, "rpc/read_matchday_live_desk_aggregate_tracking?" + filter,
+  );
+  if (!Array.isArray(snapshot.payload)) throw new Error("invalid-tracking-payload");
+  return snapshot.payload.map(values => {
+    if (!Array.isArray(values) || values.length !== trackingFields.length || typeof values[0] !== "string") {
+      throw new Error("invalid-tracking-row");
+    }
+    return Object.fromEntries(trackingFields.map((key, index) => [key, values[index]])) as MatchdayLiveDeskAggregateRow;
+  });
+}
+
+async function readWorkspace(fetchTable: MatchdayEditorialProfileDeskTableFetcher, filter: string) {
+  const snapshot = await readVersionedRpc<MatchdayLiveLayoutWorkspaceReaderRowV22>(
+    "rpc/read_desk_workspace_v1?" + filter, fetchTable,
+  );
+  return snapshot ? [snapshot.payload] : fetchTable<MatchdayLiveLayoutWorkspaceReaderRowV22>(
+    "rpc/read_matchday_live_layout_workspace_v22?" + filter,
+  );
+}
+
 export function buildMatchdayEditorialTrackingSnapshot(
   profile: EditorialProfile,
   aggregateRows: readonly MatchdayLiveDeskAggregateRow[],
@@ -957,7 +994,8 @@ export async function readMatchdayEditorialProfileDesk(
     };
   }
 
-  const reconcileTokenPath = `rpc/matchday_editorial_profile_workspace_token?p_matchday_id=${encodeURIComponent(cleanMatchdayId)}&p_profile_key=${encodeURIComponent(assignment.profile_key)}`;
+  const filter = `p_matchday_id=${encodeURIComponent(cleanMatchdayId)}&p_profile_key=${encodeURIComponent(assignment.profile_key)}`;
+  const reconcileTokenPath = "rpc/matchday_editorial_profile_workspace_token?" + filter;
   const reconcileTokenBefore = (await fetchTable<ReconcileTokenRow>(reconcileTokenPath))[0]?.state_token;
   if (!reconcileTokenBefore) throw new Error("matchday-editorial-profile-desk-reconcile-token-not-found");
 
@@ -974,10 +1012,7 @@ export async function readMatchdayEditorialProfileDesk(
     fetchTable<AssignmentRow>(
       `matchday_editorial_profile_assignments?select=profile_key&matchday_id=eq.${encodeURIComponent(cleanMatchdayId)}&limit=1`,
     ),
-    readAllRows<MatchdayLiveDeskAggregateRow>(
-      fetchTable,
-      `rpc/read_matchday_live_desk_aggregate_tracking?p_matchday_id=${encodeURIComponent(cleanMatchdayId)}&p_profile_key=${encodeURIComponent(assignment.profile_key)}`,
-    ),
+    readTracking(fetchTable, filter),
     readAllRows<MatchdayEditorialProfileManualOverrideRow>(
       fetchTable,
       `matchday_editorial_profile_manual_overrides?select=source_type,source_id,placement_target,zone_key,sort_order&matchday_id=eq.${encodeURIComponent(cleanMatchdayId)}&profile_key=eq.${encodeURIComponent(assignment.profile_key)}`,
@@ -988,9 +1023,7 @@ export async function readMatchdayEditorialProfileDesk(
     fetchTable<OpeningEditorialRow>(
       `matchday_editorials?select=title_color,latest_zone_placement,latest_zone_title,roundup_video_heading,video_highlight_section_title,complementary_mode,complementary_status,complementary_label,complementary_title,complementary_text,complementary_image_url,complementary_link_url&matchday_id=eq.${encodeURIComponent(cleanMatchdayId)}&limit=1`,
     ),
-    fetchTable<MatchdayLiveLayoutWorkspaceReaderRowV22>(
-      `rpc/read_matchday_live_layout_workspace_v22?p_matchday_id=${encodeURIComponent(cleanMatchdayId)}&p_profile_key=${encodeURIComponent(assignment.profile_key)}`,
-    ),
+    readWorkspace(fetchTable, filter),
   ]);
   const matchday = matchdayRows[0];
   if (!matchday) throw new Error("matchday-editorial-profile-desk-matchday-not-found");

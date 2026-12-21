@@ -237,7 +237,8 @@ test("independent context reads and team/channel reads start in parallel", async
 test("article integration retains the UI and delegates only to the minimal reader", () => {
   const page = source("app/noticias/[slug]/page.tsx");
   assert.doesNotMatch(page, /getPublicMatchdayDiagnostic|async function readArticleMatchdayContext/);
-  assert.match(page, /readPublicArticleMatchdayContext\(article\)/);
+  assert.match(page, /readPublicArticleMatchdayContext\(article, structure\.article\)/);
+  assert.match(page, /getPublicCompetitionMenu\(structure\.menu\)/);
   assert.match(page, /<PublicMatchdayHeader\s+context=\{articleContext\}/);
   assert.match(page, /classificationHref=\{classificationHref\}/);
   assert.match(page, /<PublicMatchStrip/);

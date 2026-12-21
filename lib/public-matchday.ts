@@ -1,6 +1,7 @@
 import type { PressLink } from "@/lib/match-press-links";
 import { PUBLIC_LATEST_NEWS_READ_LIMIT } from "@/lib/public-four-news-latest-dedup";
 import type { ClassificationMatch } from "@/lib/classification";
+import { readClassificationMatches } from "@/lib/public-classification-matches";
 import type { PublicMatchdayStructuralReaders } from "@/lib/public-matchday-structural-context";
 import { fetchSupabaseAdminTable, type SupabaseBroadcastChannel, type SupabaseCompetition, type SupabaseMatch, type SupabaseMatchday, type SupabaseMatchdayEditorial, type SupabaseMatchdayHighlight, type SupabaseMatchdayHorizontalNews, type SupabaseMatchdayLatestNews, type SupabaseMatchdayRoundupItem, type SupabaseSeason, type SupabaseSeasonTeam, type SupabaseTeam } from "@/lib/supabase";
 import type { HierarchicalCompositionSlot, ReferenceCompositionPresentationMode } from "@/lib/editorial-hierarchical-composition";
@@ -799,12 +800,14 @@ export async function getPublicMatchdayDiagnostic({
   competitionSlug,
   seasonLabel,
   matchdayNumber,
-  includeLatestNews = true
+  includeLatestNews = true,
+  includeClassification = true,
 }: {
   competitionSlug: string;
   seasonLabel: string;
   matchdayNumber: number;
   includeLatestNews?: boolean;
+  includeClassification?: boolean;
 }, structure?: PublicMatchdayStructuralReaders): Promise<PublicMatchdayDiagnosticResult> {
   const normalizedSeasonLabel = normalizeSeasonSegment(seasonLabel);
   const baseDiagnostic: PublicMatchdayDiagnostic = {
@@ -921,9 +924,9 @@ export async function getPublicMatchdayDiagnostic({
       matchesForSeason, matchdayMatches, editorial, highlights, roundupItems, latestNews, horizontalNews,
       liveLayoutItems, editorialDeskControl, referenceCompositionBundle, historicalTransition,
     ] = await Promise.all([
-      fetchSupabaseAdminTable<ClassificationMatch>(
+      includeClassification ? readClassificationMatches(season.id, classificationMatchdayIds, () => fetchSupabaseAdminTable<ClassificationMatch>(
         `matches?select=season_id,matchday_id,home_team_id,away_team_id,scheduled_date,kickoff_at,status,home_score,away_score&season_id=eq.${encodeURIComponent(season.id)}&matchday_id=in.(${classificationMatchdayIds.join(",")})&limit=1000`
-      ),
+      )) : [],
       fetchSupabaseAdminTable<PublicSeasonMatch>(
         `matches?select=id,competition_id,season_id,matchday_id,home_team_id,away_team_id,status,minute,live_revision,live_started_at,live_base_minute,is_clock_running,scheduled_date,kickoff_at,home_score,away_score,venue,broadcast_channel_id,match_press_links&season_id=eq.${encodeURIComponent(season.id)}&matchday_id=eq.${encodeURIComponent(matchday.id)}&order=scheduled_date.asc.nullslast,kickoff_at.asc.nullslast,id.asc&limit=1000`
       ),
@@ -1027,7 +1030,7 @@ export async function getPublicMatchdayDiagnostic({
         seasonsFound: seasons.length,
         matchdaysFound: matchdays.length,
         participantsFound: manualParticipants.length,
-        matchesFound: matchesForSeason.length
+        matchesFound: includeClassification ? matchesForSeason.length : undefined
       }
     };
   } catch (error) {

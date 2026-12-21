@@ -8,7 +8,7 @@ import {
   type SupabaseTeam,
 } from "@/lib/supabase";
 
-// Opt-in for the public Jornada page only. Matches, participants, matchdays and
+// Opt-in for the public Jornada and article pages. Matches, participants, matchdays and
 // editorial authority deliberately remain on the existing fresh readers.
 export type PublicMatchdayStructuralReaders = {
   competitions(slug: string): Promise<SupabaseCompetition[]>;
@@ -135,6 +135,19 @@ export function createPublicMatchdayStructuralReaders() {
   };
   return {
     diagnostic,
+    article: {
+      async competition(id: string) {
+        const rows = await menuCompetitions().catch(() => []);
+        const found = rows.find((row) => row.id === id);
+        if (found) return [found];
+        return fetchSupabaseAdminTable<SupabaseCompetition>(
+          `competitions?select=${COMPETITION_FIELDS}&id=eq.${encodeURIComponent(id)}&limit=1`
+        );
+      },
+      seasons: readPublicCompetitionSeasons,
+      teams: readPublicTeamMetadata,
+      channels: readPublicBroadcastChannelMetadata,
+    },
     menu: {
       competitions: menuCompetitions,
       seasons: () => allowMissing(() => cachedMenuSeasons(projectScope())),

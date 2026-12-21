@@ -718,7 +718,8 @@ export default async function PublicMatchdayGamesPage({ params }: PublicMatchday
     competitionSlug,
     seasonLabel,
     matchdayNumber: matchdayNumberValue,
-    includeLatestNews: false
+    includeLatestNews: false,
+    includeClassification: false,
   });
 
   if (!context) {

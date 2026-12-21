@@ -4,6 +4,7 @@ import test from "node:test";
 
 import { buildLiveLayoutWorkspaceStateV22 } from "@/lib/editorial-matchday-live-layout-workspace-v22";
 import { readPublicMatchdayEditorialSnapshot } from "@/lib/public-matchday-editorial";
+import { withArticleContextTransport } from "./__fixtures__/public-article-matchday-context/transport";
 import {
   buildPublicMatchdayPhysicalSnapshot,
   type PublicMatchdayPhysicalArticleRow,
@@ -211,6 +212,34 @@ test("marker físico escolhe exclusivamente o reader físico", async () => {
   assert.equal(result.kind, "physical");
   assert.equal(paths.some((path) => path.includes("profile_zone_items")), false);
   assert.equal(paths.some((path) => path.includes("reconcile_control")), false);
+});
+
+test("a projeção pública conserva a apresentação e rejeita uma peça retirada e um perfil divergente", async () => {
+  const options = { placements: [{ type: "opening" as const, position: 1 }] };
+  const { raw, articles } = fixture(options);
+  const expected = buildFixture(options);
+  let version = 1;
+  const assignments = [{ profile_key: PROFILE_KEY }];
+  const read = () => readPublicMatchdayEditorialSnapshot(MATCHDAY_ID);
+  await withArticleContextTransport({}, async calls => {
+    const snapshot = await read();
+    assert.deepEqual(snapshot, { ...expected, stateToken: "1".repeat(32) });
+    assert.deepEqual(await read(), snapshot);
+    version++;
+    assignments[0].profile_key = "wrong-profile";
+    assert.equal((await read()).kind, "invalid_physical_snapshot");
+    version++;
+    assignments[0].profile_key = PROFILE_KEY;
+    articles.length = 0;
+    assert.equal((await read()).kind, "invalid_physical_snapshot");
+    assert.equal(calls.length, 4);
+    assert.ok(calls.every(call => call.table === "rpc/read_public_layout_v1"));
+    assert.equal(calls[1].query.get("p_known"), "1".repeat(32));
+  }, async ({ query }) => {
+    const revision = String(version).repeat(32);
+    const payload = query.get("p_known") === revision ? null : { ...raw, assignments, articles };
+    return Response.json([{ revision, payload }]);
+  });
 });
 
 test("reader físico recupera os títulos configurados de Vídeos e Destaque", () => {

@@ -2,6 +2,7 @@
   buildAccumulatedClassification,
   STAT_COLUMNS,
   totalClassificationStats,
+  type ClassificationMatch,
   type ClassificationRow,
   type ClassificationSplit
 } from "@/lib/classification";
@@ -1418,32 +1419,30 @@ async function readMatchesForMatchday(matchdayId?: string): Promise<SeasonAgenda
   }
 }
 
-async function readMatchesForSeason(seasonId?: string): Promise<SeasonAgendaMatch[]> {
-  if (!seasonId) {
+async function readClassificationForSeason(seasonId: string, matchdayIds: string[]): Promise<ClassificationMatch[]> {
+  if (!matchdayIds.length) {
     return [];
   }
 
   try {
-    return await fetchSupabaseAdminTable<SeasonAgendaMatch>(
-      `matches?select=id,competition_id,season_id,matchday_id,home_team_id,away_team_id,scheduled_date,kickoff_at,venue,status,minute,live_started_at,live_base_minute,is_clock_running,home_score,away_score,broadcast_channel_id&season_id=eq.${encodeURIComponent(
+    return await fetchSupabaseAdminTable<ClassificationMatch>(
+      `matches?select=season_id,matchday_id,home_team_id,away_team_id,scheduled_date,kickoff_at,status,home_score,away_score&season_id=eq.${encodeURIComponent(
         seasonId
-      )}&manual_override=is.true&order=scheduled_date.asc.nullslast,kickoff_at.asc.nullslast,id.asc`
+      )}&manual_override=is.true&matchday_id=in.(${matchdayIds.map(encodeURIComponent).join(",")})&order=scheduled_date.asc.nullslast,kickoff_at.asc.nullslast,id.asc`
     );
   } catch {
     return [];
   }
 }
 
-async function readBlockingMatchdaysForSeason(seasonId?: string): Promise<SeasonMatchday[]> {
+async function readBlockingMatchdaysForSeason(seasonId?: string): Promise<Pick<SeasonMatchday,"id">[]> {
   if (!seasonId) {
     return [];
   }
 
   try {
-    return await fetchSupabaseAdminTable<SeasonMatchday>(
-      `matchdays?select=id,season_id,number,label,starts_on,ends_on,status&season_id=eq.${encodeURIComponent(
-        seasonId
-      )}&order=number.asc`
+    return await fetchSupabaseAdminTable<Pick<SeasonMatchday,"id">>(
+      `matchdays?select=id&season_id=eq.${encodeURIComponent(seasonId)}`
     );
   } catch {
     return [];
@@ -1567,7 +1566,10 @@ export default async function AdminSeasonManagerPage({ searchParams }: { searchP
     requestedCompetitionId,
     requestedSeasonId
   });
-  const participantData = configured ? await getAdminSeasonParticipants() : null;
+  const participantData = configured ? await getAdminSeasonParticipants({
+    includeSourceMatches: false,
+    catalogue: seasonData.error ? undefined : seasonData,
+  }) : null;
   const participantsForSeason = selectedSeason
     ? (participantData?.participants ?? []).filter(
         (participant) =>
@@ -1597,7 +1599,9 @@ export default async function AdminSeasonManagerPage({ searchParams }: { searchP
     (match) => match.status === "live" || match.status === "halftime"
   );
   const finishedMatchesForMatchday = matchesForMatchday.filter((match) => match.status === "finished");
-  const matchesForSeason = await readMatchesForSeason(selectedSeason?.id);
+  const matchesForSeason = selectedSeason && selectedMatchday ? await readClassificationForSeason(
+    selectedSeason.id, matchdaysForSeason.filter(day => day.number <= selectedMatchday.number).map(day => day.id),
+  ) : [];
   const blockingMatchdaysForSeason = await readBlockingMatchdaysForSeason(selectedSeason?.id);
   const blockingMatchesForSeason = await readBlockingMatchesForSeason(selectedSeason?.id);
   const blockingMatchesForCountryTeams = await readBlockingMatchesForTeams(teamsForCountry.map((team) => team.id));

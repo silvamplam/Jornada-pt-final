@@ -70,6 +70,8 @@ for migration in supabase/migrations/*.sql; do
       -f /replay/fixtures/retirement-after.sql >> "$OUTPUT/replay.log" 2>&1
   fi
 done
+docker exec "$CID" psql -X -v ON_ERROR_STOP=1 -U postgres -d jornada_migration_replay \
+  -f /replay/fixtures/egress-readers.sql >> "$OUTPUT/replay.log" 2>&1
 cli migration list --workdir /project \
   --db-url postgresql://postgres@127.0.0.1:5432/jornada_migration_replay?sslmode=disable \
   > "$OUTPUT/migration-list.txt" 2>&1

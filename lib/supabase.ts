@@ -1073,7 +1073,12 @@ function participantMatchKey(seasonId: string, teamId: string) {
   return `${seasonId}:${teamId}`;
 }
 
-export async function getAdminSeasonParticipants(): Promise<{
+export async function getAdminSeasonParticipants({
+  includeSourceMatches = true, catalogue,
+}: {
+  includeSourceMatches?: boolean;
+  catalogue?: { competitions: SupabaseCompetition[]; seasons: SupabaseSeason[] };
+} = {}): Promise<{
   configured: boolean;
   writeConfigured: boolean;
   error?: string;
@@ -1117,18 +1122,18 @@ export async function getAdminSeasonParticipants(): Promise<{
     }
 
     const [competitions, seasons, teams, matches] = await Promise.all([
-      readTable<SupabaseCompetition>(
+      catalogue?.competitions ?? readTable<SupabaseCompetition>(
         "competitions?select=id,name,slug,country,logo_url,is_active&order=name.asc"
       ),
-      readTable<SupabaseSeason>(
+      catalogue?.seasons ?? readTable<SupabaseSeason>(
         "seasons?select=id,competition_id,label,starts_on,ends_on,is_current&order=label.desc"
       ),
       readTable<SupabaseTeam>(
         "teams?select=id,name,short_name,slug,code,country,logo_url,primary_color&order=name.asc"
       ),
-      readTable<SupabaseMatch>(
+      includeSourceMatches ? readTable<SupabaseMatch>(
         "matches?select=id,season_id,home_team_id,away_team_id,scheduled_date,kickoff_at,status,home_score,away_score&order=scheduled_date.asc.nullslast,kickoff_at.asc.nullslast,id.asc&limit=1000"
-      ).catch(() => [])
+      ).catch(() => []) : []
     ]);
 
     const competitionsById = mapById(competitions);

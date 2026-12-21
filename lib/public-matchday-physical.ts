@@ -18,6 +18,7 @@ import {
   type MatchdayLatestPlacementResolution,
 } from "@/lib/editorial-matchday-latest-placement";
 import { fetchSupabaseAdminTable } from "@/lib/supabase";
+import { readVersionedRpc } from "@/lib/supabase-versioned-read";
 
 const SUPPORTED_SOURCE_TYPE = "editorial_article";
 const PUBLIC_READER_PROFILE_PROBE = "public_physical_reader_v1";
@@ -455,13 +456,27 @@ export async function readPublicMatchdayPhysicalSnapshot(
 
   const fetchTable = dependencies.fetchTable ?? fetchSupabaseAdminTable;
   let row: MatchdayLiveLayoutWorkspaceReaderRowV22 | undefined;
+  type PublicProjection = Omit<MatchdayLiveLayoutWorkspaceReaderRowV22, "state_token"> & {
+    assignments: AssignmentRow[];
+    articles: PublicMatchdayPhysicalArticleRow[];
+  };
+  let projection: PublicProjection | undefined;
 
   try {
-    [row] = await fetchTable<MatchdayLiveLayoutWorkspaceReaderRowV22>(
-      `rpc/read_matchday_live_layout_workspace_v22?p_matchday_id=${encodeURIComponent(
-        cleanMatchdayId,
-      )}&p_profile_key=${encodeURIComponent(PUBLIC_READER_PROFILE_PROBE)}`,
+    const snapshot = await readVersionedRpc<PublicProjection>(
+      `rpc/read_public_layout_v1?p_matchday_id=${cleanMatchdayId}`, fetchTable,
     );
+    if (snapshot) {
+      projection = snapshot.payload;
+      if (!Array.isArray(projection.articles) || !Array.isArray(projection.assignments)) {
+        return invalidPhysicalSnapshot("workspace-authority-shape-invalid");
+      }
+      row = { ...projection, state_token: snapshot.revision };
+    } else {
+      [row] = await fetchTable<MatchdayLiveLayoutWorkspaceReaderRowV22>(
+        `rpc/read_matchday_live_layout_workspace_v22?p_matchday_id=${cleanMatchdayId}&p_profile_key=${PUBLIC_READER_PROFILE_PROBE}`,
+      );
+    }
   } catch {
     return invalidPhysicalSnapshot("workspace-read-failed");
   }
@@ -486,7 +501,7 @@ export async function readPublicMatchdayPhysicalSnapshot(
     const workspace = buildLiveLayoutWorkspaceStateV22(cleanMatchdayId, row);
     if (!workspace.physicalCutover) return physicalError("authority-missing");
 
-    const assignments = await fetchTable<AssignmentRow>(
+    const assignments = projection ? projection.assignments : await fetchTable<AssignmentRow>(
       `matchday_editorial_profile_assignments?select=profile_key&matchday_id=eq.${encodeURIComponent(
         cleanMatchdayId,
       )}&limit=2`,
@@ -497,6 +512,7 @@ export async function readPublicMatchdayPhysicalSnapshot(
     ) {
       return physicalError("authority-profile-mismatch");
     }
+    if (projection) return buildPublicMatchdayPhysicalSnapshot(workspace, projection.articles);
 
     const placedSourceIds = Array.from(new Set(
       workspace.placements.map((placement) => {
