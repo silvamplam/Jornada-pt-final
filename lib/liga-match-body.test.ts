@@ -170,3 +170,35 @@ test("síntese da reviravolta, empate e primeira parte sem ocasiões",async()=>{
   assert.equal(intervalSummary(teams,[1,0],goals,stats,[]),null);
   assert.match(intervalSummary(teams,[0,0],[],[{shots:0,on:0},{shots:0,on:0}],[])!.subtitle,/Nenhuma/);
 });
+
+test("uma defesa muda a manchete aos 0-0 e o relato identifica o cruzamento, o remate e o guarda-redes",()=>{
+  const header=row("201","shot-blocked","Attempt saved. Luís Reis (Braga) header from a difficult angle on the left is saved in the centre of the goal by Diogo Franco (FC Porto). Assisted by Artur Nunes with a cross.",5,0,["Luís Reis","Artur Nunes"]);
+  const miss=row("202","shot-off-target","Attempt missed. Luís Reis (Braga) right footed shot from very close range is too high following a corner.",5);
+  const a=matchBody(fixture,report,json(report,[header,miss]),now)!;
+  assert.equal(a.title,"Diogo Franco trava cabeceamento de Luís Reis");
+  assert.match(a.subtitle!,/5 minutos.*cruzamento de Artur Nunes.*cabeceou.*esquerda.*Diogo Franco defendeu/);
+  assert.match(a.text,/canto.*pé direito.*por cima da barra/);
+  assert.equal(matchBody(fixture,report,json(report,[header]).replaceAll("by Diogo Franco","by Outro"),now),null);
+});
+
+test("uma descrição provisória só entra se o jogador, o clube, o minuto e o desfecho coincidirem",()=>{
+  const shot=row("203","shot-on-target","Attempt saved. Luís Reis (Braga) left footed shot from outside the box is saved.",11);
+  const label="Luís Reis (Braga) Shot On Target at 11'";
+  shot.play.text=label;
+  const raw=json(report,[shot]);
+  const result=matchBody(fixture,report,raw,now)!;
+  assert.match(result.subtitle!,/11 minutos.*pé esquerdo de fora da área/);
+  assert.doesNotMatch(result.text,/Attempt|saved/);
+  for (const bad of ["Artur Nunes (Braga)","Luís Reis (Porto)","Luís Reis (Braga) Shot Off Target at 11'",label.replace("11","12")])
+    assert.equal(matchBody(fixture,report,raw.replace(label,bad),now),null);
+});
+
+test("com um golo confirmado o relato continua com cortes, substituições e remates sem apagar o marcador",()=>{
+  const blocked=row("204","shot-blocked","Attempt blocked. Artur Nunes (Braga) header from the centre of the box is blocked.",26,0,["Artur Nunes"]);
+  const change=row("205","substitution","Substitution, FC Porto. Marco Silva replaces Diogo Franco.",26,1,["Marco Silva","Diogo Franco"]);
+  const b=matchBody({...fixture,home_score:1},goal,json(goal,[goalPlay,blocked,change]),now)!;
+  assert.match(b.text,/Artur Nunes cabeceou.*intercetada/);
+  assert.match(b.text,/Porto trocou Diogo Franco por Marco Silva/);
+  assert.match(b.text,/abriu o marcador/);
+  assert.match(b.title!,/vantagem/);
+});

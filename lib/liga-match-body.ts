@@ -40,9 +40,41 @@ function shot(text:string) {
   const how = /header/i.test(text) ? "cabeceamento" : /left footed/i.test(text) ? "remate de pé esquerdo"
     : /right footed/i.test(text) ? "remate de pé direito" : "remate";
   const where = /outside the box/i.test(text) ? " de fora da área" : /very close range/i.test(text) ? " à queima-roupa"
+    : /left side of the six yard box/i.test(text) ? " do lado esquerdo da pequena área"
+    : /right side of the six yard box/i.test(text) ? " do lado direito da pequena área"
+    : /difficult angle on the left/i.test(text) ? " de ângulo apertado pela esquerda"
+    : /difficult angle on the right/i.test(text) ? " de ângulo apertado pela direita"
     : /centre of the box/i.test(text) ? " no centro da área" : /right side of the box/i.test(text) ? " do lado direito da área"
     : /left side of the box/i.test(text) ? " do lado esquerdo da área" : "";
   return { how,where };
+}
+
+// The first edition often pairs a short event label with a detailed account.
+// Only reconcile the two formats when player, side, minute and outcome agree.
+function playText(p:Play, detail?:string) {
+  if (!detail || !p.text || p.text===detail) return p.text===detail ? detail : null;
+  const player=who(p.participants?.[0]), team=p.team?.displayName;
+  const types:Record<string,[string,string]>={
+    "shot-on-target":["Shot On Target","Attempt saved."],
+    "shot-off-target":["Shot Off Target","Attempt missed."],
+    "shot-blocked":["Shot Blocked","Attempt blocked."],
+  };
+  const k=p.type?.type, pair=k && Object.hasOwn(types,k) ? types[k] : null;
+  if (!pair || !validName(player) || !team || !p.clock?.displayValue) return null;
+  const subject=player+" ("+team+") ";
+  return p.text===subject+pair[0]+" at "+p.clock.displayValue && detail.startsWith(pair[1]+" "+subject)
+    ? detail : null;
+}
+
+function shotContext(text:string, provider:string|null) {
+  const pass=provider && (nameKey(text)+" ").includes("assisted by "+nameKey(provider)+" ") ? provider : null;
+  if (pass && /with a cross/i.test(text)) return "Na sequência de um cruzamento de "+pass+", ";
+  if (pass && /with a through ball/i.test(text)) return "Após um passe em profundidade de "+pass+", ";
+  if (/following a corner/i.test(text)) return "Na sequência de um canto, ";
+  if (/following a fast break/i.test(text)) return "Em contra-ataque, ";
+  if (/from a free kick/i.test(text)) return "De livre direto, ";
+  if (/following a set piece/i.test(text)) return "Na sequência de uma bola parada, ";
+  return pass ? "Após um passe de "+pass+", " : "";
 }
 
 function selection(facts:Fact[]) {
@@ -50,7 +82,7 @@ function selection(facts:Fact[]) {
   // latest chances. Present the newest first, keeping the score history clear.
   const sorted=facts.sort((a,b)=>b.sort-a.sort);
   const main=sorted.filter(x=>x.weight>=3).slice(0,10);
-  const chances=sorted.filter(x=>x.weight<3).slice(0,Math.max(2,6-main.length));
+  const chances=sorted.filter(x=>x.weight<3).slice(0,Math.max(4,9-main.length));
   return [...main,...chances].sort((a,b)=>b.sort-a.sort || b.weight-a.weight);
 }
 
@@ -98,7 +130,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
       return v && /^\d{1,2}$/.test(v) ? Number(v) : null;
     };
     const possession=Number(values?.find(s=>s.name==="possessionPct")?.displayValue);
-    return {shots:get("totalShots"),on:get("shotsOnTarget"),reds:get("redCards"),possession};
+    return {shots:get("totalShots"),on:get("shotsOnTarget"),reds:get("redCards"),yellows:get("yellowCards"),possession};
   });
   const carryingFirstHalf=part===2 && !!f.goals?.length && f.goals.every(g=>g.minute<=45);
   const reviewHalf=half || carryingFirstHalf;
@@ -111,8 +143,8 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
   const penaltyFouls=new Map<string,{sort:number;side:number;offender:string;victim?:string}>();
   let heading:Pick<LiveBody,"title"|"subtitle">={};
   for (const row of data.commentary) {
-    const p=row.play, kind=p?.type?.type, text=p?.text, id=p?.id;
-    if (!p || !kind || !text || text!==row.text || !id || !numeric(id) || !p.team?.displayName
+    const p=row.play, kind=p?.type?.type, text=p && playText(p,row.text), id=p?.id;
+    if (!p || !kind || !text || !id || !numeric(id) || !p.team?.displayName
         || ![1,2].includes(p.period?.number??0) || row.time?.displayValue!==p.clock?.displayValue) continue;
     const time=clock(p.clock?.displayValue);
     const stamp=Date.parse(p.wallclock??"");
@@ -121,7 +153,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
         || (p.wallclock && (!Number.isFinite(stamp) || stamp<start-180000 || stamp>now.getTime()+60000))) continue;
     const team=p.team.displayName;
     const i=clubs.findIndex(club=>key(club,club)===key(team,team));
-    if (i<0 || seen.has(id)) continue;
+    if (i<0 || (p.team.id && p.team.id!==ids[i]) || seen.has(id)) continue;
     const club=clubs[i], player=member(i,who(p.participants?.[0]));
     const subject=text.split(/Assisted by| is saved| replaces /i)[0];
     const named=player && (" "+nameKey(subject)+" ").includes(" "+nameKey(player)+" ") ? player : null;
@@ -134,6 +166,11 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
       facts.push({id,sort,weight,text:copy,title});
     };
     const {how,where}=shot(text);
+    const second=member(i,who(p.participants?.[1]));
+    const setup=shotContext(text,second===named?null:second);
+    const action=how==="cabeceamento"?"cabeceou":how.replace("remate","rematou");
+    const timed=when.charAt(0).toUpperCase()+when.slice(1)+", ";
+    const introShot=timed+(setup?setup.charAt(0).toLowerCase()+setup.slice(1):"")+named+" "+action+where;
     if (named && ((kind==="shot-off-target" && /^Attempt missed\./.test(text))
         || (kind==="shot-on-target" && /^Attempt saved\./.test(text)))) {
       attempts.push({id,side:i,sort,player:named,kind,detail:how});
@@ -234,13 +271,24 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
       const target=/post/i.test(text)?"no poste":"na barra";
       add(3,named ? named+" acertou "+target+" "+when+", num "+how+where+"."
         : "O "+club+" acertou "+target+" "+when+".",(named??club)+" acerta "+target+" frente ao "+clubs[1-i]);
-    } else if (kind==="shot-on-target" && /^Attempt saved\./i.test(text) && named) {
+    } else if ((kind==="shot-on-target" || kind==="shot-blocked") && /^Attempt saved\./i.test(text) && named) {
       const keeper=member(1-i,/\bby ([^()]{1,65}) \([^)]+\)/i.exec(text.split("Assisted by")[0])?.[1]);
-      if (keeper && !time.added) saves.set(id,{keeper,player:named,where,minute:time.minute,side:i});
-      const attempt=how==="cabeceamento"?"cabeceou":"rematou";
-      add(2,named+" "+attempt+where+" "+when+", mas "+(keeper??"o guarda-redes do "+clubs[1-i])+" defendeu.");
-    } else if (kind==="shot-off-target" && named && /very close range|just a bit too high|close, but misses/i.test(text)) {
-      add(1,named+" esteve perto de marcar para o "+club+" "+when+", mas o "+how+where+" saiu fora.");
+      if (kind==="shot-blocked" && !(keeper && / is saved\b/i.test(text))) continue;
+      if (keeper && !time.added && !setup && how==="remate") saves.set(id,{keeper,player:named,where,minute:time.minute,side:i});
+      const finish=/bottom (?:left|right) corner/i.test(text)?" junto ao poste":/top (?:left|right) corner/i.test(text)?" no ângulo":"";
+      const title=keeper?keeper+" trava "+(how==="cabeceamento"?"cabeceamento":"remate")+" de "+named
+        :named+" obriga o guarda-redes do "+clubs[1-i]+" a defender";
+      add(2,introShot+", mas "+(keeper??"o guarda-redes do "+clubs[1-i])+" defendeu"+finish+".",title);
+    } else if (kind==="shot-off-target" && named && /^Attempt missed\./i.test(text)) {
+      const close=/very close range|just a bit too high|close, but misses|just wide/i.test(text);
+      const result=/too high|over the bar/i.test(text)?"por cima da barra"
+        :/to the (?:left|right)/i.test(text) && close?"junto ao poste":"ao lado";
+      add(close?2:1,introShot+". A bola saiu "+result+".",
+        close?named+" fica perto de marcar para o "+club:undefined);
+    } else if (kind==="shot-blocked" && named && /^Attempt blocked\./i.test(text)) {
+      add(1,introShot+", mas a bola foi intercetada.");
+    } else if (kind==="yellow-card" && named && (stats[i].yellows??0)>0 && /shown the yellow card/i.test(text)) {
+      add(1,named+" viu o cartão amarelo "+when+(/for a bad foul/i.test(text)?", por falta":"")+".");
     } else if (/^(red-card|second-yellow-card|yellow-red-card|second-yellow|yellow---red-card)$/.test(kind)
         && (stats[i].reds??0)>0 && /red card|second yellow/i.test(text)) {
       add(4,named ? named+" foi expulso "+when+(/second yellow/i.test(text)?", por acumulação de amarelos":"")+"."
@@ -248,10 +296,13 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
     } else if (/^penalty-+(saved|missed|hit-woodwork|off-target)$/.test(kind)
         && /penalty (?:saved|missed)|fails to capitalise|misses (?:a |the )?penalty/i.test(text)) {
       add(4,(named??"O "+club)+" falhou um penálti "+when+(/saved/i.test(text)?". O guarda-redes do "+clubs[1-i]+" defendeu.":"."),(named??club)+" falha penálti frente ao "+clubs[1-i]);
-    } else if (kind==="substitution" && /because of an injury/i.test(text)) {
+    } else if (kind==="substitution" && /^Substitution,/i.test(text)) {
       const off=member(i,who(p.participants?.[1]));
-      if (named && off && named!==off && nameKey(text).includes(nameKey(named)+" replaces "+nameKey(off)+" "))
-        add(3,off+" saiu lesionado "+when+". "+named+" entrou para o seu lugar no "+club+".");
+      if (named && off && named!==off && (nameKey(text)+" ").includes(nameKey(named)+" replaces "+nameKey(off)+" ")) {
+        if (/because of an injury/i.test(text))
+          add(3,off+" saiu lesionado "+when+". "+named+" entrou para o seu lugar no "+club+".");
+        else add(1,"O "+club+" trocou "+off+" por "+named+" "+when+".");
+      }
     } else if (kind.startsWith("var-") && /^VAR Decision:/i.test(text)) {
       if (/\b(no goal|goal disallowed)\b/.test(lower)) add(4,"O árbitro anulou um golo após intervenção do VAR "+when+".");
       else if (/^VAR Decision: No Penalty\b/i.test(text)) add(3,"Após a revisão do lance "+when+", o árbitro decidiu que não havia penálti.");
@@ -276,7 +327,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault):LiveBod
     } else lines.push(selected[n].text);
   }
   if (fault && !sources.includes(fault.id)) fault=undefined;
-  const decisive=selected.find(x=>x.title);
+  const decisive=selected.find(x=>x.title && x.weight>=3) ?? selected.find(x=>x.title);
   if (!half && !r.home && !r.away && decisive) heading={title:decisive.title,subtitle:decisive.text};
   // Compare attempts, not just possession. Never emit a new version for a clock tick.
   if (!half) for (const i of [0,1]) {
