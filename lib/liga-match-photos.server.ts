@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import sharp from "sharp";
+import { downloadEditorialResource } from "./editorial-image-download.server";
+import { EDITORIAL_PREVIEW_MAX_BYTES } from "./editorial-image-preview-generator.server";
 import { createImageFreezeStorage } from "./editorial-image-freeze-storage.server";
 import { freezeEditorialImage, type ImageFreezeTransport } from "./editorial-image-freeze.server";
 import { getSupabaseServiceConfig, writeSupabaseAdminReturning } from "./supabase";
@@ -17,7 +19,8 @@ async function freezePhoto(match: Fixture, article: Archive, {source,proof,recor
     async download(url) {
       const file = await transport.download(url);
       const format = url.endsWith(".webp") ? "image/webp" : "image/jpeg";
-      if (file.finalUrl !== source.url || file.contentType !== format) throw new Error("photo-origin");
+      if (file.finalUrl !== source.url) throw new Error("photo-origin");
+      if (file.contentType !== format) throw new Error("photo-content-type");
       const meta = await sharp(file.bytes,{ limitInputPixels: 40000000 }).metadata();
       if (!meta.width || !meta.height || meta.width < 900 || meta.height < 500
         || meta.width < meta.height || meta.width > 2.2 * meta.height) throw new Error("photo-format");
@@ -45,10 +48,17 @@ export async function publishLivePhotos(matches: Fixture[], read: (url: string) 
   const result = { looking: targets.length, changed: 0, review: 0, failed: 0 };
   if (!targets.length) return result;
   const config = storage ? null : getSupabaseServiceConfig();
-  const transport = storage ?? (config && createImageFreezeStorage(config).transport);
+  const backing=config && createImageFreezeStorage(config).transport;
+  // Request the actual JPEG from this provider. Accepting negotiated web
+  // renditions here can return a different image from the editorial choice.
+  const transport = storage ?? (backing && {...backing,download:(url:string)=>
+    url.startsWith("https://cdn.record.pt/images/")
+      ? downloadEditorialResource(url,["image/jpeg"],EDITORIAL_PREVIEW_MAX_BYTES)
+      : backing.download(url)});
   if (!transport) throw new Error("photo-storage-unavailable");
   // A known match feed remains usable when its front-page link disappears.
-  const cover = targets.some(m=>archiveFor(m)?.stage!=="play") ? await read("https://www.abola.pt/").catch(() => { result.failed++; return ""; }) : "";
+  const cover = targets.some(m=>archiveFor(m)?.stage!=="play")
+    ? await read("https://www.abola.pt/").catch(() => { result.failed++; return ""; }) : "";
   const items = photoPages(cover,targets);
   await Promise.all(targets.map(async match => {
     const article = archiveFor(match);
@@ -57,20 +67,23 @@ export async function publishLivePhotos(matches: Fixture[], read: (url: string) 
     try {
       const approved=recordPhoto(match,article,"",now);
       const primary=card && !approved && article.stage!=="play"
-        ? photoCandidates(match,card,await read(card.page).catch(()=>"") ,now) : [];
-      const candidates=approved?[approved]:primary.slice(0,2);
+        ? photoCandidates(match,card,await read(card.page).catch(()=>""),now) : [];
+      const candidates=primary.slice(0,2);
       // A stale graphic, missing blog or rejected first candidate must not
       // disable a second verified source. Both use the same immutable store.
       for (let i=0;i<2;i++) {
-        if (i===candidates.length && !approved && match.photoGoals?.length && (match.status==="live" || match.status==="halftime")) {
-          const second=recordPhoto(match,article,await read("https://www.record.pt/").catch(()=>""),now);
-          if (second) candidates.push(second);
+        if (i===candidates.length && match.photoGoals?.length && (match.status==="live" || match.status==="halftime")) {
+          const second=recordPhoto({...match,coverage:{...match.coverage,approvedPhoto:undefined}},
+            article,await read("https://www.record.pt/").catch(()=>""),now);
+          if (second) candidates.push(second.source.url===approved?.source.url ? approved : second);
+          if (approved && second?.source.url!==approved.source.url) candidates.push(approved);
         }
         const candidate=candidates[i];
         if (!candidate) break;
         const frozen = await freezePhoto(match,article,candidate,transport).catch(error => {
           if (error instanceof Error && error.message.startsWith("photo-")) return null;
-          throw error;
+          result.failed++;
+          return null;
         });
         if (!frozen) continue;
         const { image,photo } = frozen;

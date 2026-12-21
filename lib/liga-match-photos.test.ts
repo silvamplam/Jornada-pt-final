@@ -183,6 +183,10 @@ test("o segundo jornal substitui o arquivo sem escolha prévia e só renova aç�
   for (const bad of [lead.replace("1-0","0-0"),lead.replace("15.ª","13.ª"),lead.replaceAll("braga-vs","benfica-vs"),
     lead.replace("Luís Reis","André"),lead.replace("festeja","arquivo"),lead.replace("20-45-00","19-45-00")])
     assert.equal(recordPhoto(m,row,bad,now),null);
+  const celebration=lead.replace("Luís Reis festeja o golo","Jogadores do Braga comemoram um golo contra o Porto");
+  assert.match(recordPhoto(m,row,celebration,now)!.record!.caption,/Braga festejam um golo/);
+  assert.equal(recordPhoto(m,row,celebration.replace("do Braga","do Porto"),now),null);
+  assert.equal(recordPhoto(m,row,celebration.replace("contra o Porto","contra o Benfica"),now),null);
   const old={...row,stage:"play" as const,page,after:"2026-12-20T20:46Z"};
   assert.equal(recordPhoto(m,old,lead,now),null);
   assert.ok(recordPhoto(m,old,lead.replace("20-45-00","20-50-00"),now));

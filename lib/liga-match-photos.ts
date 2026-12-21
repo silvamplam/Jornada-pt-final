@@ -351,8 +351,17 @@ export function recordPhoto(m:Fixture,a:Archive,html:string,now:Date):PhotoCandi
     };
     const scorer=scene(alt)==="play" && (a.after?m.photoGoals!.slice(-1):m.photoGoals!).some(g=>has(g.player));
     const error=!a.after && m.coverage?.bodyFault && has(m.coverage.bodyFault.name) && /\b(erro|falha)\b/.test(alt);
-    if (!scorer && !error) return;
-    const caption="Lance do "+m.home+"-"+m.away+" na "+m.round_no+".ª jornada da Liga Portugal. Fotografia via Record.";
+    // A team celebration can identify the fixture more reliably than a
+    // surname. Require both clubs, in order, and a goal by the pictured team.
+    const celebration=/^(?:os )?jogadores d[oa] (.+?) (?:comemoram|festejam|celebram) (?:um|o) golo (?:contra|frente a|frente ao) (?:o |a )?(.+)$/.exec(alt.trim());
+    const teamGoal=celebration && (a.after?m.photoGoals!.slice(-1):m.photoGoals!).some(g=>{
+      const expected=g.side==="home"?key(m.home,m.away):key(m.away,m.home);
+      return key(celebration[1],celebration[2])===expected;
+    });
+    if (!scorer && !error && !teamGoal) return;
+    const caption=teamGoal?"Os jogadores do "+(key(celebration![1],m.away)===key(m.home,m.away)?m.home:m.away)
+      +" festejam um golo no "+m.home+"-"+m.away+" da "+m.round_no+".ª jornada da Liga. Fotografia via Record."
+      : "Lance do "+m.home+"-"+m.away+" na "+m.round_no+".ª jornada da Liga Portugal. Fotografia via Record.";
     hits.set(source.url,{source,proof:{club:null,stage:"play"},record:{caption}});
   });
   return hits.size===1?[...hits.values()][0]:null;
