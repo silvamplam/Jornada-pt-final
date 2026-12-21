@@ -52,6 +52,35 @@ test("a lateral, a outra conferência e os pares ambíguos ficam protegidos",()=
     assert.equal(previewFor({...game,coverage:{previews}}),null);
   }
 });
+test("Rio Ave-Benfica: a manchete decide entre as duas conferências do jogo",()=>{
+  const label="CONFERÊNCIA DE IMPRENSA | Antevisão do Rio Ave-Benfica";
+  const marco={...ref,id:"marco",slot:1,label};
+  const vasco={...ref,id:"vasco",slot:2,label};
+  const choose=(previews:typeof ref[])=>previewFor({...game,home:"Rio Ave",away:"Benfica",coverage:{previews}});
+  const explicit={...vasco,label:"ANTEVISÃO | Rio Ave-Benfica"};
+  assert.equal(choose([vasco,marco]),marco);
+  assert.equal(choose([marco,explicit]),marco);
+  assert.equal(choose([{...marco,slot:2},{...vasco,slot:1}])?.id,vasco.id);
+  assert.equal(choose([{...marco,slot:3},vasco]),null);
+  assert.equal(choose([{...marco,slot:3},explicit]),explicit);
+  assert.equal(choose([marco,{...vasco,slot:1}]),null);
+  assert.equal(choose([{...marco,press:"outro"},vasco]),vasco);
+  assert.equal(choose([{...ref,slot:1},vasco]),vasco);
+});
+test("os onzes saem só na manchete e o direto já associado mantém o seu endereço",async()=>{
+  const lead={...ref,id:"lead",slot:1};
+  const both={...game,coverage:{...game.coverage,previews:[ref,lead]}};
+  assert.equal(previewFor({...both,stories:[{...ref,label:"DIRETO | Famalicão-Porto"}]}),null);
+  const writes:string[]=[];
+  const result=await runLigaAutomation(async<T>(path:string,init:RequestInit)=>{
+    if(path.includes("fixtures"))return [both] as T[];
+    const data=JSON.parse(String(init.body));
+    writes.push(path+":"+data.p_article);
+    return [{published:true}] as T[];
+  },async()=>sheet(),at(-45));
+  assert.deepEqual(writes,["rpc/liga_lineups_v1:lead"]);
+  assert.equal(result.lineups,1);
+});
 test("antes da bola rolar só consulta a Liga e só publica com os dois onzes",async()=>{
   for (const age of [-100,-90,-60,-5]) {
     const reads:string[] = [], writes:string[] = [];

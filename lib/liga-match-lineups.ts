@@ -113,6 +113,11 @@ export function previewFor(m: Fixture) {
     return label && (!/^CONFERÊNCIA/i.test(label[1]) || a.press === m.id)
       && key(label[2],label[3]) === pair;
   }) ?? [];
+  // For two previews of this fixture, the desk's headline takes precedence over the label.
+  if (choices.length === 2) {
+    const headlines = choices.filter(c => c.slot === 1);
+    if (headlines.length) return headlines.length === 1 ? headlines[0] : null;
+  }
   const explicit = choices.filter(c => /^ANTEVISÃO\s*\|/i.test(c.label));
   if (explicit.length) return explicit.length === 1 ? explicit[0] : null;
   return choices.length === 1 ? choices[0] : null;
