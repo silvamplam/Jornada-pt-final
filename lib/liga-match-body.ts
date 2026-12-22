@@ -1,7 +1,7 @@
-import {reading, openingShape, missedCrosses, evidenceAt, corroboratedDetail, type Action} from "./liga-match-reading";
+import {reading, openingShape, missedCrosses, evidenceAt, corroboratedDetail, cancelledHeader, type Action} from "./liga-match-reading";
 import type {MatchNotes} from "./liga-match-sources";
 import { bicycleKey, savedBicycle, goalTime } from "./liga-match-report";
-import { intervalSummary, type BreakGoal } from "./liga-match-interval";
+import { intervalSummary, type BreakGoal, type Cancellation } from "./liga-match-interval";
 import type { Fault, GoalEvidence } from "./liga-match-evidence";
 import { key, type Fixture, type Report } from "./liga-match-automation";
 import { matchBylines, officialVariants } from "./liga-match-names";
@@ -24,7 +24,7 @@ type Feed = {
   boxscore?:{teams?:{team?:Team;statistics?:{name?:string;displayValue?:string}[]}[]};
   commentary?:{play?:Play; text?:string; time?:{displayValue?:string}}[];
 };
-type Fact = { id:string; sort:number; weight:number; text:string; title?:string };
+type Fact = { id:string; sort:number; weight:number; text:string; title?:string; cancelled?:Cancellation };
 type Chance = {id:string;side:number;sort:number;player:string;kind:string;detail:string;stamp:number;keeper:string|null;index:number};
 export type LiveBody = { text:string; cursor:number; sources:string[]; title?:string; subtitle?:string;
   reversal?:{minute:number;added:number;side:number;stamp:number;title:string;subtitle:string};
@@ -192,10 +192,10 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
     const sort=p.period!.number!*10000+time.sort;
     if (sort<=intro && !reviewHalf) continue;
     const lower=text.toLowerCase(), {when}=time;
-    const add=(weight:number,copy:string,title?:string)=>{
+    const add=(weight:number,copy:string,title?:string,cancelled?:Cancellation)=>{
       if (sort<=intro || facts.some(x=>x.text===copy)) return;
       seen.add(id);
-      facts.push({id,sort,weight,text:copy,title});
+      facts.push({id,sort,weight,text:copy,title,cancelled});
     };
     const {how,where}=shot(text);
     const second=member(i,who(p.participants?.[1]));
@@ -413,7 +413,8 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
         const q=x.play, delay=stamp-Date.parse(q?.wallclock??"");
         return q?.type?.type==="foul" && q.team?.displayName===team && q.period?.number===p.period?.number &&
           q.clock?.displayValue===p.clock?.displayValue && delay>=0 && delay<=45000 &&
-          member(i,who(q.participants?.[0]))===named && x.text===q.text && / wins a free kick\b/.test(x.text??"");
+          member(i,who(q.participants?.[0]))===named && / wins a free kick\b/.test(x.text??"") &&
+          (x.text===q.text || nameKey(q.text??"").startsWith("foul by "+nameKey(named)+" "));
       });
       const victim=fouls.length===1 && member(1-i,who(fouls[0].play?.participants?.[1]));
       const target=victim && nameKey(fouls[0].text??"").startsWith(nameKey(victim)+" ")? " sobre "+victim:"";
@@ -460,12 +461,36 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
         const shots=attempts.filter(x=>x.side===i && x.kind==="shot-on-target" && x.keeper && x.player!==scorer &&
           moment && x.sort===p.period!.number!*10000+moment.sort && at>x.stamp && at-x.stamp<=6000);
         const stop=shots.length===1?shots[0]:null;
-        const finish=scorer && moment ? stop?stop.keeper+" defendeu o remate de "+stop.player+" e "+scorer+
-          " marcou na recarga, "+moment.when+". ":scorer+" marcou "+moment.when+". ":"";
-        const reason=hand?". A bola tocou na mão de "+scorer+" antes de entrar":"";
-        const title="Golo "+(scorer?"de "+scorer:"do "+club)+" anulado"+(hand?" por mão":" após intervenção do VAR");
-        const subtitle=finish+"Após intervenção do VAR, o árbitro anulou o golo do "+club+" "+when+reason+".";
-        add(4,subtitle,title);
+        // A withdrawn scorer is not a reliable byline. A save seconds
+        // before the handball alone does not establish a rebound.
+        let title="Golo do "+club+" anulado"+(hand?" por mão de "+scorer:" após intervenção do VAR");
+        let finish=stop && moment ? stop.keeper+" defendeu o remate de "+stop.player+" "+moment.when+". ":"";
+        let reason=hand?"A bola tocou na mão de "+scorer+" antes de entrar"+(!stop && moment?", "+moment.when:"")+". ":"";
+        if (hand && scorer && moment && stop?.keeper) {
+          const clips=notes.filter(x=>x.source==="vsports" && x.minute===moment.minute && x.added===moment.added && x.cancelledPlay);
+          const detail=clips.length===1?clips[0].cancelledPlay??"":"";
+          const surname=(s:string)=>norm(s).split(" ").at(-1)!;
+          const unique=(side:number,last:string)=>rosters[side].filter(n=>surname(n)===last && last.length>=4);
+          const play=/\ba bola sobra na (direita|esquerda) para ([a-z]+) que cruza para a pequena area e ([a-z]+) acaba por desviar /.exec(detail);
+          if (play && detail.startsWith("golo anulado ao "+norm(club)+" livre direto de "+surname(stop.player)+" ") &&
+              detail.includes(" "+surname(stop.keeper)+" ") && detail.endsWith(" mao de "+norm(scorer)) &&
+              unique(i,surname(stop.player)).length===1 && unique(i,play[2]).length===1 && unique(1-i,play[3]).length===1) {
+            const cross=unique(i,play[2])[0], rival=unique(1-i,play[3])[0];
+            finish=moment.when.charAt(0).toUpperCase()+moment.when.slice(1)+", "+stop.keeper+" defendeu um livre de "+stop.player+". "+
+              cross+" recolheu a bola na "+play[1]+" e cruzou para a pequena área. ";
+            reason="Na disputa com "+rival+", a bola tocou na mão de "+scorer+" antes de entrar. ";
+          }
+        }
+        const foul=!hand && scorer && moment && cancelledHeader(notes,moment.minute,moment.added,club,scorer,
+          rosters[i],rosters[1-i],member(i,who(goal?.participants?.[1])));
+        let subtitle=finish+reason+timed+"após intervenção do VAR, o árbitro anulou o golo do "+club+".";
+        if (foul && moment) {
+          title="Golo de "+scorer+" anulado por falta de "+foul.offender;
+          subtitle=moment.when.charAt(0).toUpperCase()+moment.when.slice(1)+", "+scorer+
+            " cabeceou para a baliza na sequência de um livre"+(foul.provider?" de "+foul.provider:"")+
+            ". Após a revisão do VAR, o árbitro anulou o golo do "+club+" por falta de "+foul.offender+" sobre "+foul.victim+".";
+        }
+        add(4,subtitle,title,scorer && moment ? {side:i,minute:moment.minute,added:moment.added}:undefined);
         if (stop && scorer) combined.set(id,[stop.id]);
         if (scorer && kind==="var---referee-decision-cancelled" && score && key(score[1],score[4])===key(m.home,m.away) &&
             +score[2]===r.home && +score[3]===r.away && (!reversal || stamp>reversal.stamp))

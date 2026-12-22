@@ -17,7 +17,7 @@ const signal=/\b(anulado|invalidado|revertido|em analise|autogolo|fora de jogo|p
 const clean=(s:string)=>s.replace(/\s+/g," ").trim();
 const clock=(s:string)=>/^(\d{1,2})['’′]?(?:\+(\d{1,2})['’′]?)?$/.exec(s.trim().replace(/\s/g,""));
 type Channel="vsports"|"record"|"abola"|"zerozero";
-type Note={source:Channel; minute:number; added:number; text:string; opening?:string};
+type Note={source:Channel; minute:number; added:number; text:string; opening?:string; cancelledPlay?:string};
 export type MatchNotes=Note[];
 
 // Cache a verified route, never the scoreboard. Always check date, canonical
@@ -89,6 +89,25 @@ export async function independentGoal(m:Fixture,r:Report,read:Read) {
   return {url:data.url};
 }
 
+// A negative match report is different from a late scoreboard. Only
+// defer this exact goal. A subsequent validation at the new score wins.
+export async function disputedGoal(m:Fixture,r:Report,read:Read) {
+  const g=r.feed?.goals?.at(-1);
+  if (!g || m.status!=="live" || !m.is_clock_running || !["live","halftime"].includes(r.phase) ||
+      m.home_score==null || m.away_score==null || r.feed?.kickoff!==Date.parse(m.kickoff_at) ||
+      r.home!==m.home_score+Number(g.side==="home") || r.away!==m.away_score+Number(g.side==="away")) return false;
+  const data=await sheet(m,read);
+  if (!data) return false;
+  const $=verified(m,{...r,home:m.home_score,away:m.away_score},data.url,data.html);
+  if (!$) return false;
+  return $("td.col_evento").toArray().some(el=>{
+    const time=clock($(el).siblings(".col_minuto").clone().find(".result").remove().end().text());
+    if (!time || +time[1]!==g.minute || Number(time[2]??0)!==g.added) return false;
+    const entry=/^GOLO (?:INVALIDADO|ANULADO) (.+?)\s*:\s*(.+)$/i.exec(clean($(el).text()));
+    return !!entry && key(entry[1],"")===key(m[g.side],"") && (" "+norm(entry[2])+" ").includes(" "+norm(g.player)+" ");
+  });
+}
+
 // On Sporting–Estoril both scoreboards still showed 0-0 after the two
 // match reports identified Begraoui and the 0-1. Read the actual scoring
 // action, not the page title. Never count the round card as another vote.
@@ -145,10 +164,18 @@ export async function matchNotes(m:Fixture,r:Report,now:Date,read:Read,gameUrl?:
     (async()=>{
       if (!gameUrl || !/^https:\/\/vsports\.pt\/(?:vsports|liga)\/jogo\/i-liga\/[a-z0-9-]+\/\d+\/?$/.test(gameUrl)) return;
       const $=load(await read(gameUrl)), title=/^(.+?) (\d+)-(\d+) (.+)$/.exec(clean($("title").first().text()));
-      if (!title || key(title[1],title[4])!==key(m.home,m.away) || +title[2]!==r.home || +title[3]!==r.away) return;
+      if (!title || key(title[1],title[4])!==key(m.home,m.away)) return;
+      const current=+title[2]===r.home && +title[3]===r.away;
       $(".game-report").each((_,el)=>{
         const row=$(el);
         const stamp=row.find(".game-report__time").text(),copy=clean(row.find(".game-report__content").text());
+        // A cancelled play can explain a confirmed reversal. Never use
+        // it as ordinary goal, shot or assist evidence.
+        const at=clock(stamp);
+        if (at && +at[1]>0 && +at[1]<=r.minute && copy.length<1000 &&
+            /^Golo anulado ao /i.test(copy) && !copy.includes("?") && /\bVAR\b/.test(copy))
+          out.push({source:"vsports",minute:+at[1],added:Number(at[2]??0),text:"",cancelledPlay:norm(copy)});
+        if (!current) return;
         if (clock(stamp)?.[1]==="0") {
           const tribute=/^([\p{Lu}][\p{L}’-]+ [\p{Lu}][\p{L}’-]+), [^,]+, é homenageado no /u.exec(copy);
           if (tribute) ceremony=tribute[1];
@@ -178,7 +205,11 @@ export async function matchNotes(m:Fixture,r:Report,now:Date,read:Read,gameUrl?:
           const tribute=/^([\p{Lu}][\p{L}’-]+ [\p{Lu}][\p{L}’-]+) homenageado em /u.exec(line);
           if (tribute) ceremony=tribute[1];
         }
-        add("zerozero",td.text(),clean($(el).text()));
+        const copy=clean($(el).text()), at=clock(td.text());
+        if (at && +at[1]>0 && +at[1]<=r.minute && copy.length<1000 && !copy.includes("?") &&
+            /^(?:GOLO (?:INVALIDADO|ANULADO)|VAR analisou a jogada: golo invalidado)/i.test(copy))
+          out.push({source:"zerozero",minute:+at[1],added:Number(at[2]??0),text:"",cancelledPlay:norm(copy)});
+        add("zerozero",td.text(),copy);
       });
     })(),
     (async()=>{

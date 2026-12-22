@@ -3,7 +3,8 @@ import type { Goal } from "./liga-match-report";
 
 export type BreakGoal = Pick<Goal,"side"|"player"|"minute"|"added"> & { way:string };
 type Totals = {shots:number|null;on:number|null};
-type Moment = {text:string;weight:number;sort:number};
+export type Cancellation = {side:number;minute:number;added:number};
+type Moment = {text:string;weight:number;sort:number;cancelled?:Cancellation};
 type Summary = {title:string;subtitle:string;balance:string};
 
 const count=(n:number)=>["zero","um","dois","três","quatro","cinco","seis","sete","oito","nove","dez"][n]??String(n);
@@ -50,6 +51,16 @@ export function intervalSummary(clubs:string[],scores:number[],goals:BreakGoal[]
     :clubs[winner]+(comeback?" dá a volta antes do intervalo":" chega ao intervalo a vencer o "+clubs[1-winner]);
   const decision=moments.filter(x=>x.weight>=3 && x.weight<5)
     .sort((x,y)=>y.weight-x.weight || x.sort-y.sort)[0]?.text;
+  if (!resumed && goals.length===1 && winner>=0) {
+    const cancelled=moments.flatMap(x=>x.cancelled?.side===1-winner?[x.cancelled]:[])
+      .sort((a,b)=>a.minute-b.minute || a.added-b.added);
+    const at=(x:{minute:number;added:number})=>x.minute+(x.added?"+"+x.added:"");
+    if (cancelled.length===2 && at(cancelled[0])!==at(cancelled[1])) {
+      const subtitle=names[0]+" marcou para o "+clubs[winner]+" aos "+at(goals[0])+" minutos. O "+clubs[1-winner]+
+        " teve dois golos anulados, aos "+at(cancelled[0])+" e aos "+at(cancelled[1])+" minutos.";
+      return {title,subtitle,balance};
+    }
+  }
   if (!h && !a) {
     const focus=decision || (!balance ? moments.find(m=>m.weight===2)?.text : "");
     const subtitle=[balance,focus].filter(Boolean).join(" ");

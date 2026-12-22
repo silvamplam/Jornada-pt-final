@@ -77,6 +77,33 @@ export function corroboratedDetail(notes:MatchNotes,pattern:RegExp) {
   return new Set(notes.filter(x=>pattern.test(x.text)).map(x=>x.source)).size>=2;
 }
 
+// An offensive foul is reported only when both the cancelled header and
+// the foul refer to the same players on the same play. The VAR may issue
+// its decision several minutes after the contact.
+export function cancelledHeader(notes:MatchNotes,minute:number,added:number,club:string,player:string,
+  team:string[],opponents:string[],provider:string|null) {
+  const rows=notes.filter(x=>x.minute===minute && x.added===added && x.cancelledPlay);
+  const names=(people:string[],who:string)=>people.filter(p=>norm(p)===who ||
+    (who.length>=4 && norm(p).endsWith(" "+who)));
+  const facts=rows.filter(x=>x.source==="zerozero").map(x=>x.cancelledPlay!);
+  const starts="golo invalidado "+norm(club)+" no seguimento de um livre ";
+  const ends=" antes de "+norm(player)+" cabecear para o fundo das redes";
+  const incidents=facts.filter(x=>x.startsWith(starts) && x.endsWith(ends));
+  if (incidents.length!==1) return;
+  const pair=incidents[0].slice(starts.length,-ends.length).split(" derruba ");
+  if (pair.length!==2) return;
+  const attackers=names(team,pair[0]), defenders=names(opponents,pair[1]);
+  if (attackers.length!==1 || attackers[0]===player || defenders.length!==1) return;
+  const clip=rows.find(x=>x.source==="vsports" && x.cancelledPlay!.startsWith("golo anulado ao "+norm(club)+" ") &&
+    x.cancelledPlay!.includes(" "+norm(player)+" a cabecear ") &&
+    x.cancelledPlay!.endsWith(" falta ofensiva de "+pair[0]+" sobre "+pair[1]));
+  const reviewed=notes.some(n=>n.source==="zerozero" && n.minute*100+n.added>=minute*100+added &&
+    (n.minute-minute)*60+n.added-added<=600 && n.cancelledPlay==="var analisou a jogada golo invalidado por falta ofensiva de "+pair[0]);
+  if (!clip && !reviewed) return;
+  const freeKick=provider && clip && clip.cancelledPlay!.includes(" batido por "+norm(provider).split(" ").at(-1)+" ");
+  return {offender:attackers[0],victim:defenders[0],provider:freeKick?provider:null};
+}
+
 export type Lineup={formation?:string;roster?:{starter?:boolean;athlete?:{displayName?:string};position?:{name?:string}}[]};
 export function openingShape(clubs:string[],rows:(Lineup|undefined)[]) {
   const lines:string[]=[];

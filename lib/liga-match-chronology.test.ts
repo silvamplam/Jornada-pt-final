@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import {corroboratedGoal,key,type Fixture,type Report} from "./liga-match-automation";
 import {confirmedReversal} from "./liga-live-confirmation";
 import {matchBody} from "./liga-match-body";
-import {agreesGoal,reportedGoal} from "./liga-match-sources";
-import {reading,openingShape} from "./liga-match-reading";
+import {agreesGoal,disputedGoal,reportedGoal} from "./liga-match-sources";
+import {reading,openingShape,cancelledHeader} from "./liga-match-reading";
+import {intervalSummary} from "./liga-match-interval";
 import {originalTime} from "./liga-photo-time";
 
 const m:Fixture={home:"Braga",away:"Académico de Viseu",kickoff_at:"2026-12-22T18:45Z",round_no:15,
@@ -120,7 +121,8 @@ test("anulação em Alvalade: exige confirmação explícita, mesmo com 1-0 no c
   const read=()=>matchBody({...game,home_score:0},report,JSON.stringify(data),now);
   const decision=read()?.reversal;
   assert.ok(decision);
-  assert.match(decision.subtitle,/Silas Andersen marcou aos 14 minutos.*anulou o golo do Sporting aos 17 minutos.*mão/);
+  assert.match(decision.subtitle,/mão de Silas Andersen.*14 minutos.*Aos 17 minutos.*anulou o golo do Sporting/);
+  assert.doesNotMatch(decision.subtitle,/marcou|recarga/);
   const url="https://vsports.pt/liga/jogo/i-liga/sporting-cp-estoril-praia/30482";
   const html='<title>Sporting CP 1-0 Estoril</title><div class="game-report"><div class="game-report__time">17\x27</div><div class="game-report__title">Decisão do VAR: Não Há Golo Sporting 0-0 Estoril.</div></div>';
   const confirm=(page:string,at=now)=>confirmedReversal(game,report,at,decision,url,async u=>u===url?page:"");
@@ -168,4 +170,38 @@ test("Sporting–Estoril: dois relatos com o 0-1 adiantam-se aos placares, sem i
     assert.equal(await check(page,zz),null);
   assert.equal(await check(page,report,{...fixture,is_clock_running:false}),null);
   assert.equal(await check(page,report,{...fixture,coverage:{ready:true,squad:squad.replace("14. Begraoui","14. Alberto")}}),null);
+  const matchAtBreak={...fixture,away_score:1};
+  const goal={player:"Gonçalo Inácio",side:"home" as const,minute:45,added:3,penalty:false};
+  const ahead={...stale,minute:45,added:true,home:1,away:1,feed:{...stale.feed,goals:[...result!.advance!.goals!,goal]}};
+  const denied=report.replace("36'","45'+3").replace('<div class="result">0-1</div>',"")
+    .replace("GOLO Estoril Praia!<br>Yanis Begraoui marca","GOLO INVALIDADO Sporting: Gonçalo Inácio cabeceou");
+  const conflict=(input:string)=>disputedGoal(matchAtBreak,ahead,async path=>path===url?input:round);
+  assert.ok(await conflict(denied));
+  for (const other of [denied.replace("45'+3","45'+2"),denied.replace("Gonçalo Inácio","Altimira"),
+    denied.replace("INVALIDADO Sporting","INVALIDADO Estoril"),denied.replaceAll("0-1","1-1"),report])
+    assert.ok(!await conflict(other));
+  const review={title:"Anulação",subtitle:"Falta",side:0,stamp:Date.parse("2026-12-22T21:37:32Z"),minute:45,added:3};
+  const decision='<title>Sporting CP 1-1 Estoril</title><div class="game-report"><div class="game-report__time">45\x27+3\x27</div>'+
+    '<div class="game-report__title">Decisão do VAR: Não Há Golo Sporting 0-1 Estoril.</div></div>';
+  const corrected={...ahead,home:0,feed:{...ahead.feed,goals:ahead.feed.goals.slice(0,1)}};
+  const confirm=(source:string)=>confirmedReversal({...matchAtBreak,home_score:1},corrected,new Date("2026-12-22T21:43:06Z"),
+    review,board.url,async u=>u===board.url?source:"");
+  assert.ok(await confirm(decision));
+  assert.equal(await confirm(decision.replace("+3","+4")),null);
+});
+
+test("o intervalo distingue os dois lances anulados e uma falta ofensiva com os intervenientes identificados",()=>{
+  const first={sort:11700,weight:4,text:"Anulado",cancelled:{side:0,minute:14,added:0}};
+  const last={sort:14503,weight:4,text:"Anulado",cancelled:{side:0,minute:45,added:3}};
+  const summary=intervalSummary(["Sporting","Estoril"],[0,1],[{side:"away",player:"Begraoui",minute:36,added:0,way:""}],
+    [{shots:7,on:1},{shots:5,on:3}],[last,first]);
+  assert.match(summary!.subtitle,/Begraoui.*36 minutos.*Sporting teve dois golos anulados.*14 e aos 45\+3/);
+  const event={source:"zerozero" as const,minute:45,added:3,text:"",
+    cancelledPlay:"golo invalidado sporting no seguimento de um livre altimira derruba ricard sanchez antes de goncalo inacio cabecear para o fundo das redes"};
+  const result={...event,added:5,cancelledPlay:"var analisou a jogada golo invalidado por falta ofensiva de altimira"};
+  const check=(notes:typeof event[],rivals:string[])=>cancelledHeader(notes,45,3,"Sporting","Gonçalo Inácio",
+    ["Gonçalo Inácio","Sergi Altimira"],rivals,"Rodrigo Zalazar");
+  assert.deepEqual(check([event,result],["Ricard Sánchez"]),{offender:"Sergi Altimira",victim:"Ricard Sánchez",provider:null});
+  assert.equal(check([event],["Ricard Sánchez"]),undefined);
+  assert.equal(check([event,result],["Ferro"]),undefined);
 });

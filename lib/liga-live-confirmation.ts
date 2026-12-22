@@ -171,7 +171,8 @@ export async function confirmedReversal(m:Fixture,r:Report,now:Date,decision:Liv
       const $=load(html), head=/^(.+?) (\d+)-(\d+) (.+)$/.exec($("title").first().text().trim());
       const stamp=decision.minute+(decision.added?"+"+decision.added:"")+"'";
       if (head && key(head[1],head[4])===key(m.home,m.away) &&
-          $(".game-report").toArray().some(el=>$(el).find(".game-report__time").text().replace(/\s/g,"")===stamp &&
+          $(".game-report").toArray().some(el=>$(el).find(".game-report__time").text()
+            .replace(/\s/g,"").replace(/[’′]/g,"'").replace(/'\+/,"+")===stamp &&
             agrees($(el).find(".game-report__title").text()))) return decision;
       throw Error("unconfirmed-review");
     }));

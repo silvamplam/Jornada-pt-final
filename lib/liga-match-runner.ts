@@ -1,4 +1,4 @@
-import {independentGoal, publishedNotes, reportedGoal, waitingForKickoff} from "./liga-match-sources";
+import {disputedGoal, independentGoal, publishedNotes, reportedGoal, waitingForKickoff} from "./liga-match-sources";
 import { confirmedClips } from "./liga-goal-clips";
 import { intervalSummary } from "./liga-match-interval";
 import { bicycleGoals, confirmedAdvance, confirmedPeriod, confirmedReversal } from "./liga-live-confirmation";
@@ -433,7 +433,14 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
           boards.set(pair,b);
         }
       }
-      if (b && r && b.home === r.home && b.away === r.away) result.confirmed++;
+      if (b && r && b.home === r.home && b.away === r.away) {
+        if (await disputedGoal(match,r,leagueRead).catch(()=>false)) {
+          // A disputed goal must not be offered as a replay either.
+          reports.delete(pair);
+          return;
+        }
+        result.confirmed++;
+      }
       const queueArticle=()=>{
         if (r?.feed && b && r.home===b.home && r.away===b.away && (r.phase==="halftime" || b.live))
           details.push(()=>updateArticle(match,all,r,now,leagueRead,write,result.bodies,b?.url));
