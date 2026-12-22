@@ -1,5 +1,5 @@
 import {disputedGoal, goalStillReported, independentGoal, matchNotes, publishedNotes, reportedCancellation, reportedGoal, waitingForKickoff} from "./liga-match-sources";
-import { confirmedClips } from "./liga-goal-clips";
+import { confirmedClips, missingGoal } from "./liga-goal-clips";
 import { intervalSummary } from "./liga-match-interval";
 import { bicycleGoals, confirmedAdvance, confirmedPeriod, confirmedReversal } from "./liga-live-confirmation";
 import { createHash } from "node:crypto";
@@ -78,14 +78,17 @@ async function catalogue(match: Fixture, read: Read) {
   return { html: primary || await read(other), alternate: primary ? other : null };
 }
 
+const scoreboard=(date:string)=>espn+"apis/site/v2/sports/soccer/por.1/scoreboard?dates="+date;
+const scoreDate=(m:Fixture)=>new Date(m.kickoff_at).toISOString().slice(0,10).replaceAll("-","");
+
 async function liveRound(group: Fixture[], read: Read) {
   const match = group[0];
   const active = group.filter(m => m.status !== "finished");
-  const dates = new Set(active.map(m => new Date(m.kickoff_at).toISOString().slice(0, 10).replaceAll("-", "")));
+  const dates = new Set(active.map(scoreDate));
   const reports: ReturnType<typeof dailyReports> = new Map();
   await Promise.all([...dates].map(async date => {
     try {
-      const raw = await read(espn + "apis/site/v2/sports/soccer/por.1/scoreboard?dates=" + date);
+      const raw = await read(scoreboard(date));
       for (const [id, report] of dailyReports(raw, match.season)) reports.set(id, report);
     } catch { /* The round page can still supply an explicit minute. */ }
   }));
@@ -359,7 +362,7 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
     const active = group.some(m => m.status !== "finished");
     const [page, reports] = await Promise.all([
       catalogue(group[0], read).catch(() => null),
-      active ? liveRound(group, read).catch(() => null) : null,
+      active ? liveRound(group, leagueRead).catch(() => null) : null,
     ]);
     if (!page) result.failedCount++;
     const boards = vsportsBoard(page?.html ?? "",group);
@@ -547,16 +550,35 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
         try {
           const card = boards.get(key(match.home, match.away));
           if (card && (card.live || card.home !== match.home_score || card.away !== match.away_score)) return;
-          let video = fullSummary(match, items, now);
+          let catalogue=items;
+          let video = fullSummary(match, catalogue, now);
           if (!video && card?.url) {
-            video = fullSummary(match, items.concat(parseVsportsMatchdayDiscoveries(await leagueRead(card.url))), now);
+            catalogue=items.concat(parseVsportsMatchdayDiscoveries(await leagueRead(card.url).catch(()=>"")));
+            video=fullSummary(match,catalogue,now);
           }
-          if (!video) return;
-          const html = await read(video.p_player);
-          if (!confirmedSummaryPlayer(html, video.p_video)) { result.failedCount++; return; }
-          const [row] = await write<{ published: boolean }>("rpc/liga_publish_vsports_v1",
-            { method: "POST", body: JSON.stringify(video) });
-          if (row?.published) result.summaries++;
+          if (video) {
+            const html=await read(video.p_player).catch(()=>"");
+            if (confirmedSummaryPlayer(html, video.p_video)) {
+              const [row] = await write<{ published: boolean }>("rpc/liga_publish_vsports_v1",
+                { method: "POST", body: JSON.stringify(video) });
+              if (row?.published) result.summaries++;
+              return;
+            }
+            result.failedCount++;
+          }
+          // The last goal can reach the catalogue after the final whistle.
+          // Reuse the same round, game and scoreboard reads for all matches.
+          if (!card?.url || !match.coverage?.clips || !missingGoal(match,catalogue,now,card.url)) return;
+          const pair=key(match.home,match.away);
+          const report=reports?.get(pair) ??
+            dailyReports(await leagueRead(scoreboard(scoreDate(match))),match.season).get(pair);
+          if (!report?.finalFeed) return;
+          const clips=await confirmedClips(match,report,catalogue,now,leagueRead,card.url);
+          if (!clips) return;
+          await write("rpc/liga_add_final_goal_clips_v1",{method:"POST",body:JSON.stringify({
+            p_id:match.id,p_kickoff:match.kickoff_at,p_version:match.live_revision,p_home:match.home_score,
+            p_away:match.away_score,p_old:match.coverage?.clips??[],p_new:clips
+          })});
         } catch { result.failedCount++; }
       }));
     });

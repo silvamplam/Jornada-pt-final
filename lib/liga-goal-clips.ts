@@ -13,13 +13,38 @@ export function validGoalPlayer(html:string,id:string) {
     && new RegExp('\\bvid\\s*:\\s*["\']'+id+'["\']').test(html);
 }
 
+const goalTitle=/^GOLO!\s+([^,]+),\s+(.+?)\s+ao(?:s)?\s+(\d{1,2})['’′]?(?:\+(\d{1,2})['’′]?)?,\s+(.+?)\s+(\d{1,2})-(\d{1,2})\s+(.+)$/iu;
+const gameNumber=(url?:string|null)=>url?.match(/^https:\/\/(?:ligaportugal\.)?vsports\.pt\/(?:vsports|liga)\/jogo\/i-liga\/[^/]+\/(\d+)\/?$/)?.[1];
+
+// Check the catalogue we already have before requesting a final scoresheet.
+// An old publication date does not tell us when a clip first became visible.
+export function missingGoal(m:Fixture,items:readonly Video[],now:Date,matchUrl:string) {
+  const previous=m.coverage?.clips ?? [];
+  const number=gameNumber(matchUrl);
+  const kickoff=Date.parse(m.kickoff_at);
+  if (!number || m.status!=="finished" || m.coverage?.summary || m.home_score==null || m.away_score==null
+    || previous.length>=Math.min(5,m.home_score+m.away_score)
+    || !(kickoff<=now.getTime() && kickoff>now.getTime()-5*3600000)) return false;
+  return items.some(item=>{
+    if (gameNumber(item.matchUrl)!==number || previous.some(c=>c.id===item.sourceItemId)) return false;
+    const t=goalTitle.exec(item.title);
+    const stamp=Date.parse(item.publishedAt??"");
+    return !!t && stamp>=kickoff && stamp<=now.getTime()+60000 && key(t[5],t[8])===key(m.home,m.away)
+      && +t[6]<=m.home_score! && +t[7]<=m.away_score! && !previous.some(c=>c.home===+t[6] && c.away===+t[7]);
+  });
+}
+
 export async function confirmedClips(m:Fixture,r:Report,items:readonly Video[],now:Date,
   read:(url:string)=>Promise<string>,matchUrl?:string|null) {
-  const matchNumber=matchUrl?.match(/^https:\/\/vsports\.pt\/(?:vsports|liga)\/jogo\/i-liga\/[^/]+\/(\d+)\/?$/)?.[1];
+  const matchNumber=gameNumber(matchUrl);
   const kickoff=Date.parse(m.kickoff_at);
-  const goals=r.feed?.goals;
-  if (!goals || r.feed?.kickoff!==kickoff || !["live","halftime"].includes(m.status)
-      || r.phase==="finished" || r.home!==m.home_score || r.away!==m.away_score
+  const final=m.status==="finished";
+  const feed=final ? r.finalFeed : r.feed;
+  const goals=feed?.goals;
+  if (final ? (r.phase!=="finished" || m.coverage?.summary || !matchNumber ||
+      (m.coverage?.bodySource && feed?.event!==m.coverage.bodySource) || !(kickoff<=now.getTime() && kickoff>now.getTime()-5*3600000))
+    : (!["live","halftime"].includes(m.status) || r.phase==="finished")) return null;
+  if (!goals || feed.kickoff!==kickoff || r.home!==m.home_score || r.away!==m.away_score
       || goals.length!==r.home+r.away) return null;
   let home=0,away=0;
   const previous=m.coverage?.clips ?? [];
@@ -33,7 +58,7 @@ export async function confirmedClips(m:Fixture,r:Report,items:readonly Video[],n
     if (known) return {clip:known,verified:true};
     const matches:GoalClip[]=[];
     for (const item of items) {
-      const t=/^GOLO!\s+([^,]+),\s+(.+?)\s+ao(?:s)?\s+(\d{1,2})['’′]?(?:\+(\d{1,2})['’′]?)?,\s+(.+?)\s+(\d{1,2})-(\d{1,2})\s+(.+)$/iu.exec(item.title);
+      const t=goalTitle.exec(item.title);
       if (!t || Number(t[3])!==g.minute || Number(t[4]||0)!==g.added || Number(t[6])!==home || Number(t[7])!==away
         || key(t[5],t[8])!==key(m.home,m.away) || key(t[1],"")!==key(m[g.side],"")
         || !videoScorerMatches(m,g,t[2])) continue;
@@ -61,5 +86,8 @@ export async function confirmedClips(m:Fixture,r:Report,items:readonly Video[],n
     if (clips.length===5) break;
     if (events.some(e=>e?.verified && e.clip.id===c.id) && !clips.includes(c)) clips.push(c);
   }
+  // Only additive corrections are allowed once the whistle has gone.
+  if (final && (clips.length<=previous.length || previous.some(c=>!clips.includes(c))
+    || new Set(clips.map(c=>c.id)).size!==clips.length)) return null;
   return clips;
 }

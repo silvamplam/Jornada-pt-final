@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {confirmedClips,validGoalPlayer} from "./liga-goal-clips";
+import {confirmedClips,missingGoal,validGoalPlayer} from "./liga-goal-clips";
 import type {Fixture,Report} from "./liga-match-automation";
 import type {VsportsVideoSummaryDiscovery} from "./vsports-video-summary-discovery";
 
@@ -57,4 +57,40 @@ test("confirma o jogo da Liga e evita colisões de iniciais nos onzes e suplente
     assert.equal((await confirmedClips(game,report,items,now,read,base+"123"))?.length,expected);
     assert.deepEqual(await confirmedClips(game,report,items,now,read,base+"444"),[]);
   }
+});
+
+const gameUrl="https://vsports.pt/liga/jogo/i-liga/famalicao-porto/123";
+const final:Report={...r,phase:"finished",feed:undefined,finalFeed:r.feed};
+const done:Fixture={...m,status:"finished",coverage:{summary:false,bodySource:"1000"}};
+test("completa o golo que só entrou no catálogo após o apito e só abre o novo leitor",async()=>{
+  const clips=(await confirmedClips(m,r,[a],now,read))!;
+  const game={...done,coverage:{...done.coverage,clips}};
+  const calls:string[]=[];
+  assert.equal(missingGoal(game,[a],now,gameUrl),false);
+  assert.equal(missingGoal(game,[a,b],now,gameUrl),true);
+  const completed=await confirmedClips(game,final,[b],now,async url=>{calls.push(url);return read(url);},gameUrl);
+  assert.deepEqual(completed?.map(c=>c.id),["2","1"]);
+  assert.deepEqual(calls,[b.vsportsEmbedUrl]);
+  assert.equal(missingGoal({...done,coverage:{clips:completed!}},[a,b],now,gameUrl),false);
+  assert.equal(await confirmedClips(game,final,[b],now,async()=>"",gameUrl),null);
+  assert.equal(await confirmedClips(game,final,[b],now,async()=>'data.tp="resume";vid:"2"',gameUrl),null);
+});
+test("não procura golos em jogos com resumo, de outra ficha ou fora da janela de recolha",async()=>{
+  const old=new Date(Date.parse(kickoff_at)+5*3600000);
+  for (const [game,stamp,url] of [[{...done,coverage:{summary:true}},now,gameUrl],[done,old,gameUrl],
+    [done,now,gameUrl+"5"],[done,now,""]] as const) {
+    assert.equal(missingGoal(game,[b],stamp,url),false);
+    assert.equal(await confirmedClips(game,final,[b],stamp,async()=>assert.fail(),url),null);
+  }
+  assert.equal(missingGoal(done,[{...a,title:a.title.replace("0-1","1-1")}],now,gameUrl),false);
+  assert.equal(missingGoal(done,[{...a,title:a.title.replace("Famalicão","Benfica")}],now,gameUrl),false);
+});
+test("o resultado final, evento, hora, autor e vídeos anteriores têm de coincidir",async()=>{
+  for (const report of [r,{...final,home:1},{...final,finalFeed:undefined},
+    {...final,finalFeed:{...r.feed!,event:"9999"}},{...final,finalFeed:{...r.feed!,kickoff:0}}])
+    assert.equal(await confirmedClips(done,report,[a,b],now,async()=>assert.fail(),gameUrl),null);
+  assert.equal(await confirmedClips(done,final,[card(2,"A. Sainz aos 45'+2'")],now,read,gameUrl),null);
+  const [first]=(await confirmedClips(m,r,[a],now,read))!;
+  const changed={...done,coverage:{clips:[{...first,title:"Outro marcador"}]}};
+  assert.equal(await confirmedClips(changed,final,[a,b],now,read,gameUrl),null);
 });
