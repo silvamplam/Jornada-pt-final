@@ -11,8 +11,8 @@ import {
 } from "./liga-match-photos";
 import type { Fixture } from "./liga-match-automation";
 
-async function freezePhoto(match: Fixture, article: Archive, {source,proof,record}: PhotoCandidate, transport: ImageFreezeTransport) {
-  const decision = "liga-photo:" + match.id + ":" + mediaId(source.url) + (record ? "" : ":iptc2");
+async function freezePhoto(match: Fixture, article: Archive, {source,proof,record,reviewed}: PhotoCandidate, transport: ImageFreezeTransport) {
+  const decision = "liga-photo:" + match.id + ":" + mediaId(source.url) + (record || reviewed ? "" : ":iptc2");
   let photo: VerifiedPhoto | null = null;
   const image = await freezeEditorialImage(decision,source.url,{
     ...transport,
@@ -24,7 +24,10 @@ async function freezePhoto(match: Fixture, article: Archive, {source,proof,recor
       const meta = await sharp(file.bytes,{ limitInputPixels: 40000000 }).metadata();
       if (!meta.width || !meta.height || meta.width < 900 || meta.height < 500
         || meta.width < meta.height || meta.width > 2.2 * meta.height) throw new Error("photo-format");
-      if (record) {
+      if (reviewed) {
+        if (createHash("sha256").update(file.bytes).digest("hex")!==reviewed.sha256) throw new Error("photo-mismatch");
+        photo={stage:"play",caption:reviewed.caption};
+      } else if (record) {
         if (meta.width!==1280 || meta.height!==720 || (record.sha256
           && createHash("sha256").update(file.bytes).digest("hex")!==record.sha256)) throw new Error("photo-mismatch");
         photo={stage:"play",caption:record.caption};

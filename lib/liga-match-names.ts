@@ -42,6 +42,15 @@ export function scorerName(m:Fixture,g:Goal) {
   return matchNames(chosen || g.player);
 }
 
+// For an early match report there is no provider shirt yet. Resolve the
+// full credit and the displayed name against one entry on this team.
+export function reportedShirt(m:Fixture,g:Goal,byline:string) {
+  const team=squad(m)[g.side==="home"?0:1]??[];
+  const hits=team.filter(p=>[plain(g.player),plain(byline)].includes(plain(p.name))
+    && !!resolve(team,g.player,p.number) && videoScorerMatches(m,{...g,shirt:p.number},byline));
+  return hits.length===1 ? hits[0].number : undefined;
+}
+
 // A short VSPORTS byline must identify the scorer on this side of the
 // fixture. For transliterations compare the confirmed shirt and surname
 // against the Liga line-up. An initial never overrides a conflicting name.

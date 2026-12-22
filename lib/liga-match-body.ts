@@ -339,8 +339,19 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
       const linked=assistant && assistant!==named && (nameKey(text)+" ").includes("assisted by "+nameKey(assistant)+" ") &&
         notesHere.some(x=>(" "+x.text+" ").includes(" "+norm(assistant)+" ") && /\b(passe|lanca|lancou|desmarca|assistencia|cruzamento)\b/.test(x.text));
       const fromRight=start==="num contra-ataque" && notesHere.some(x=>/\b(na|pela|da) direita\b/.test(x.text) && /\b(desmarcar|desmarca|arranca|flanco)\b/.test(x.text));
+      let move="";
       if (!rebound && !bicycle && !mistake && !incident && !fromPenalty && !directKick && !longShot) {
-        if (linked && !credited) line+=" O passe foi de "+assistant+".";
+        if (linked && assistant && !cross && !start) {
+          const short=norm(named).split(" ").at(-1)!;
+          const unique=short.length>=4 && rosters[i].filter(p=>norm(p).split(" ").at(-1)===short).length===1;
+          const run=unique && notes.some(n=>n.minute===time.minute && n.added===time.added &&
+            ["aparece","apareceu","entrou"].some(verb=>["antes de servir","e serviu"].some(pass=>
+              (" "+n.text+" ").includes(" "+norm(assistant)+" "+verb+" nas costas da defesa "+pass+" "+short+" "))));
+          move=timed+assistant+(run?" apareceu nas costas da defesa e serviu ":" passou a ")+named+
+            ", que fez o "+home+"-"+away+(detail?" "+detail:"")+".";
+        }
+        if (linked && !credited && !move) line+=" O passe foi de "+assistant+".";
+        if (move) line=move;
         if (fromRight && /bottom (left|right) corner/i.test(text))
           line+=" O ataque passou pela direita e a bola entrou rasteira, "+corner+".";
         else if (corner && !cross) line+=" A bola entrou "+corner+".";
@@ -364,7 +375,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
         const sub=bicycle && cross ? timed+"após cruzamento de "+cross+", "+named+" fez o "+home+"-"+away+
           " com um pontapé de bicicleta"+where+"." : timed+named+" fez o "+home+"-"+away+
           (detail?", "+detail:"")+"."+assist;
-        heading={title,subtitle:(directKick || longShot)?line:follow || (incident?incident.offender+" fez falta sobre "+incident.victim+" na área. "+
+        heading={title,subtitle:(directKick || longShot)?line:follow || move || (incident?incident.offender+" fez falta sobre "+incident.victim+" na área. "+
           named+" converteu o penálti "+when+" e fez o "+home+"-"+away+".":sub)+past};
       }
     } else if (kind==="shot-hit-woodwork" && /hits (?:the )?(?:(?:left|right) post|bar|crossbar)/i.test(text)) {

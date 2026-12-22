@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {corroboratedGoal,key,type Fixture,type Report} from "./liga-match-automation";
 import {confirmedReversal} from "./liga-live-confirmation";
 import {matchBody} from "./liga-match-body";
-import {agreesGoal} from "./liga-match-sources";
+import {agreesGoal,reportedGoal} from "./liga-match-sources";
 import {reading,openingShape} from "./liga-match-reading";
 import {originalTime} from "./liga-photo-time";
 
@@ -132,4 +132,40 @@ test("anulação em Alvalade: exige confirmação explícita, mesmo com 1-0 no c
   assert.doesNotMatch(read()?.reversal?.subtitle??"",/mão/);
   data.commentary.shift();
   assert.equal(read()?.reversal,undefined);
+});
+
+test("Sporting–Estoril: dois relatos com o 0-1 adiantam-se aos placares, sem inventar o autor ou ignorar o VAR",async()=>{
+  const url="https://www.zerozero.pt/live-ao-minuto/2026-12-22-sporting-estoril-praia/12278353";
+  const game="https://vsports.pt/liga/jogo/i-liga/sporting-cp-estoril-praia/30482";
+  const board={home:0,away:0,url:game,live:true};
+  const round='<title>Liga Portugal Betclic 2026/27</title><div class="round"><h3>Jornada 15</h3></div>'+
+    '<table><tr><td class="text"><a href="/equipa/1">Sporting</a></td><td class="result_live" id="tdl_12278353">'+
+    '<a href="'+url.slice("https://www.zerozero.pt".length)+'">0-1</a></td><td class="text"><a href="/equipa/2">Estoril</a></td></tr></table>';
+  const report=`<link rel="canonical" href="${url}"><title>Sporting 0-1 Estoril Praia ao Vivo :: Liga Portugal Betclic 2026/27</title>
+  <h1>Sporting 0-1 Estoril Praia</h1>Jornada 15 <table><tr><td class="col_minuto">36'<div class="result">0-1</div></td>
+  <td class="col_evento"><b>GOLO Estoril Praia!<br>Yanis Begraoui marca</b></td></tr></table>`;
+  const page=`<title>Sporting CP 0-0 Estoril Praia</title><div class="game-report"><div class="game-report__time">36'</div>
+    <div class="game-report__content"><div class="game-report__title">Begraoui</div>
+    <div class="game-report__subtitle">Golo! Sporting 0, Estoril 1. Yanis Begraoui remate com o pé esquerdo no coração da área.</div></div></div>`;
+  const players="1. João, 2. José, 3. Pedro, 4. Simão, 5. André, 6. Bruno, 7. Diogo, 8. Rui, 9. Leo, 10. Artur, 14. ";
+  const squad=["Sporting",players+"Manuel.","Suplentes","Por confirmar.","Estoril",players+"Begraoui.","Suplentes","Por confirmar.",
+    "Onzes confirmados pela Liga Portugal."].join("\n\n");
+  const fixture={...m,id:"scp15",kickoff_at:"2026-12-22T20:45Z",home:"Sporting",away:"Estoril",coverage:{squad,ready:true},
+    home_score:0,away_score:0,minute:1,live_base_minute:1,live_started_at:"2026-12-22T20:50:09Z"};
+  const stale={...r,home:0,away:0,minute:36,feed:{...feed,goals:[],kickoff:Date.parse(fixture.kickoff_at)}};
+  const check=(vs=page,zz=report,match=fixture)=>reportedGoal(match,stale,board,new Date("2026-12-22T21:26:13Z"),
+    async path=>path===game?vs:path===url?zz:path.includes("?jornada_in=15")?round:"");
+  const result=await check();
+  assert.equal(result?.away,1);
+  assert.equal(result?.feed,undefined);
+  assert.deepEqual(result?.advance?.goals,[{player:"Yanis Begraoui",shirt:14,minute:36,added:0,side:"away",penalty:false}]);
+  for(const vs of ["",page.replace("36'","32'"),page.replace("Yanis Begraoui","Outro Jogador"),page.replace("Estoril 1","Estoril 2"),
+    page.replace("Sporting 0","Porto 0"),'<div class="game-report">Decisão do VAR. Não há golo</div>'+page])
+    assert.equal(await check(vs),null);
+  for(const zz of ["",report.replace("36'","35'"),report.replace("Yanis Begraoui","João Carvalho"),report.replace("0-1","1-0"),
+    report.replace("<tr>",'<tr><td class="col_evento">Golo anulado</td></tr><tr>'),
+    report.replace("<tr>",'<tr><td class="col_evento">VAR verifica o lance</td></tr><tr>')])
+    assert.equal(await check(page,zz),null);
+  assert.equal(await check(page,report,{...fixture,is_clock_running:false}),null);
+  assert.equal(await check(page,report,{...fixture,coverage:{ready:true,squad:squad.replace("14. Begraoui","14. Alberto")}}),null);
 });

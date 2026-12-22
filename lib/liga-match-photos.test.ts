@@ -245,3 +245,35 @@ test("agência sem legenda exige evento, original, autoria e hora de captação 
   assert.equal(photoCaption(m,check(source.replace('"one"','"other"'))!,fields("205100+0000")),null);
   assert.equal(check(source.replace("Jornada 15","Jornada 14")),null);
 });
+
+test("o original revisto pela redação tem de coincidir com a ficha do jogo e com o ficheiro aprovado",async()=>{
+  const {createHash}=await import("node:crypto");
+  const bytes=await sharp({create:{width:1200,height:800,channels:3,background:"blue"}}).jpeg().toBuffer();
+  const sha256=createHash("sha256").update(bytes).digest("hex");
+  let uploads=0;
+  const transport:ImageFreezeTransport={
+    origin:"https://local.invalid",
+    previews:{exists:async()=>false,readOriginal:async()=>assert.fail("releitura"),list:async()=>[],writePreview:async()=>"created"},
+    async download(finalUrl){return {contentType:"image/jpeg",finalUrl,bytes};},
+    async claim(key,sourceUrl){return {owned:true,decision:{key,sourceUrl,state:"acquiring",image:null}};},
+    bind:async()=>{},finish:async()=>{},writeOriginal:async()=>{uploads++;return "created";},originalExists:async()=>false
+  };
+  const caption="Lance do Santa Clara com o Vitória em São Miguel. Fotografia da equipa.";
+  const candidate={url,page,sha256,caption};
+  const check=(approvedPhoto:typeof candidate)=>{
+    const m={...game,coverage:{article:"a",ready:true,approvedPhoto},archive:[{...archive,seen:[mediaId(url)]}]};
+    return publishLivePhotos([m],async link=>link===page?blog:cover,new Date("2026-12-20T21:25Z"),
+      transport,async<T>(path:string,init:RequestInit)=>{
+        const args=JSON.parse(String(init.body));
+        assert.equal(path,"rpc/liga_publish_photo_v2");
+        assert.equal(args.p_caption,caption);
+        assert.equal(args.p_digest,sha256);
+        return [{published:true}] as T[];
+      });
+  };
+  for (const other of [{...candidate,page:page+"1"},{...candidate,url:second},{...candidate,sha256:"a".repeat(64)}])
+    assert.equal((await check(other)).changed,0);
+  assert.equal(uploads,0);
+  assert.equal((await check(candidate)).changed,1);
+  assert.equal(uploads,1);
+});

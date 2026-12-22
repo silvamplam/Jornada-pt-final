@@ -1,4 +1,4 @@
-import {independentGoal, publishedNotes, waitingForKickoff} from "./liga-match-sources";
+import {independentGoal, publishedNotes, reportedGoal, waitingForKickoff} from "./liga-match-sources";
 import { confirmedClips } from "./liga-goal-clips";
 import { intervalSummary } from "./liga-match-interval";
 import { bicycleGoals, confirmedAdvance, confirmedPeriod, confirmedReversal } from "./liga-live-confirmation";
@@ -354,9 +354,19 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
       const pair = key(match.home, match.away);
       let b = boards.get(pair);
       let r = reports.get(pair);
-      if (r && b?.live && (b.home>r.home || b.away>r.away)) {
-        const ahead=await confirmedAdvance(match,r,b,now,leagueRead);
+      if (r?.feed && b?.live && match.status==="live" && r.phase==="live" &&
+        r.home===match.home_score && r.away===match.away_score && b.home>=r.home && b.away>=r.away) {
+        const checks:Promise<Report|null>[]=[];
+        if (b.home>r.home || b.away>r.away) checks.push(confirmedAdvance(match,r,b,now,leagueRead));
+        if (match.coverage?.ready && b.url) checks.push(reportedGoal(match,r,b,now,leagueRead));
+        const ahead=await Promise.any(checks.map(async check=>{
+          const value=await check;
+          if (!value) throw Error("unconfirmed-advance");
+          return value;
+        })).catch(()=>null);
         if (ahead) {
+          b={...b,home:ahead.home,away:ahead.away};
+          boards.set(pair,b);
           reports.set(pair,ahead);
           r=ahead;
         }
@@ -371,6 +381,11 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
         if (review) {
           b={live:r.phase==="live",url:b?.url??null,home:r.home,away:r.away};
           boards.set(pair,b);
+        } else if (b?.live && match.coverage?.ready && b.home===r.home && b.away===r.away) {
+          // Both scoreboards can still be one event behind the two live
+          // reports on the next poll. This alone is not a VAR decision.
+          const held=await reportedGoal({...match,home_score:r.home,away_score:r.away},r,b,now,leagueRead).catch(()=>null);
+          if (held && held.home===match.home_score && held.away===match.away_score) return;
         }
       }
       if (match.status==="scheduled" && !b?.live && r?.phase==="live" && !r.feed && !r.home && !r.away && !b?.home && !b?.away) {

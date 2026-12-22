@@ -286,7 +286,8 @@ export function livePhotoProof(match: Fixture, source: PhotoSource, html: string
   return event && leadProof(match,source,event,$,html);
 }
 
-export type PhotoCandidate = { source: PhotoSource; proof: Evidence; record?: {caption:string;sha256?:string} };
+export type PhotoCandidate = { source: PhotoSource; proof: Evidence; record?: {caption:string;sha256?:string};
+  reviewed?: {caption:string;sha256:string} };
 // Delivery and publication can lag the shutter by minutes. Compare the
 // images themselves when both carry verified times. Legacy images without
 // a capture time keep the stricter publication cutoff.
@@ -302,6 +303,18 @@ export function photoCandidates(match: Fixture, card: PhotoPage, html: string, n
   if (!event || !article) return [];
   const found = new Map<string,PhotoCandidate>();
   const add = (source: PhotoSource, proof: Evidence | null) => {
+    // An individually reviewed original can replace an archive picture
+    // after automated metadata checks were inconclusive. Require this
+    // match's live page, exact asset and digest. Never replace a live image.
+    const approval=match.coverage?.approvedPhoto;
+    if (approval && !article.after && !article.stage && proof?.stage==="play" &&
+        (match.status==="live" || match.status==="halftime") && match.coverage?.article===article.id &&
+        approval.url===source.url && approval.page===source.page && proof.registered &&
+        proof.registered>=Date.parse(match.kickoff_at) && proof.registered<=now.getTime() &&
+        /^[0-9a-f]{64}$/.test(approval.sha256) && /^[^<>\r\n]{20,350}$/.test(approval.caption)) {
+      found.set(source.url,{source,proof,reviewed:{caption:approval.caption,sha256:approval.sha256}});
+      return;
+    }
     if (!proof || article.seen?.includes(mediaId(source.url))
       || (article.after && proof.registered && proof.registered<=previousCapture(match,article))
       || (proof.stage && !canAdvance(match,proof.stage,article.stage))) return;
@@ -339,7 +352,7 @@ export function photoCandidates(match: Fixture, card: PhotoPage, html: string, n
       add({page:card.page,url,alt:caption},{club,stage});
     });
   });
-  const priority = (c:PhotoCandidate) => c.proof.stage==="warmup" ? 4 : c.proof.registered && article.after ? 3 : c.proof.stage ? 2 : 1;
+  const priority = (c:PhotoCandidate) => c.reviewed ? 5 : c.proof.stage==="warmup" ? 4 : c.proof.registered && article.after ? 3 : c.proof.stage ? 2 : 1;
   return [...found.values()].sort((a,b)=>priority(b)-priority(a));
 }
 

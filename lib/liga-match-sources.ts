@@ -4,7 +4,9 @@ import {key, type Fixture, type Report} from "./liga-match-automation";
 import {normalizeAgendaTvText as norm} from "./matchday-agenda-tv-sync";
 import {eventPage, photoPages} from "./liga-match-photos";
 import {matchSheet} from "./liga-live-confirmation";
-import {videoScorerMatches} from "./liga-match-names";
+import {reportedShirt,videoScorerMatches} from "./liga-match-names";
+import {getPublicLiveMinute} from "./live-match-clock";
+import type {Goal} from "./liga-match-report";
 
 type Read=(url:string)=>Promise<string>;
 const zz="https://www.zerozero.pt";
@@ -73,17 +75,57 @@ export function agreesGoal(m:Fixture,r:Report,url:string,html:string) {
       (!/grande penalidade/i.test(line) || g.penalty));
   });
   if (hits.length!==1) return false;
-  const recent=$("td.col_evento").slice(0,8).toArray();
+  const recent=$("td.col_evento").toArray();
   for (const cell of recent) {
-    if ($(cell).find("b").toArray().includes(hits[0])) break;
-    if (signal.test(norm($(cell).text()))) return false;
+    const text=norm($(cell).text());
+    if (signal.test(text) || /\b(var|nao ha golo|revisao|em apreciacao)\b/.test(text)) return false;
+    if ($(cell).find("b").toArray().includes(hits[0])) return true;
   }
-  return true;
+  return false;
 }
 export async function independentGoal(m:Fixture,r:Report,read:Read) {
   const data=await sheet(m,read);
   if (!data || !agreesGoal(m,r,data.url,data.html)) throw new Error("unconfirmed-goal");
   return {url:data.url};
+}
+
+// On Sporting–Estoril both scoreboards still showed 0-0 after the two
+// match reports identified Begraoui and the 0-1. Read the actual scoring
+// action, not the page title. Never count the round card as another vote.
+export async function reportedGoal(m:Fixture,r:Report,board:{home:number;away:number;live:boolean;url:string|null},
+  now:Date,read:Read):Promise<Report|null> {
+  const f=r.feed, prior=f?.goals, running=getPublicLiveMinute(m,now);
+  if (!board.live || !board.url || !/^https:\/\/vsports\.pt\/(?:vsports|liga)\/jogo\/i-liga\/[a-z0-9-]+\/\d+\/?$/.test(board.url)
+    || !f || !prior || f.kickoff!==Date.parse(m.kickoff_at) || !m.is_clock_running || m.status!=="live" || r.phase!=="live"
+    || running===null || Math.abs(running-r.minute)>2 || prior.length!==r.home+r.away ||
+    prior.filter(g=>g.side==="home").length!==r.home || m.home_score!==r.home || m.away_score!==r.away) return null;
+  const $=load(await read(board.url));
+  const title=/^(.+?) (\d+)-(\d+) (.+)$/.exec(clean($("title").first().text()));
+  if (!title || key(title[1],title[4])!==key(m.home,m.away)) return null;
+  const line=$(".game-report__subtitle").filter((_,el)=>/^Golo!/.test(clean($(el).text()))).first();
+  const row=line.closest(".game-report"), stamp=clock(row.find(".game-report__time").text());
+  const action=/^Golo!+ (.+?) (\d+), (.+?) (\d+)\. ([\p{L}][\p{L}\p{M} .’'ʼ-]{1,69}?) (?:remate|cabeceamento)\b/u.exec(clean(line.text()));
+  if (!action || !stamp || stamp[2] || key(action[1],action[3])!==key(m.home,m.away)) return null;
+  const home=+action[2], away=+action[4], minute=+stamp[1];
+  const matches=(a:number,b:number)=>a===r.home && b===r.away || a===home && b===away;
+  if (!matches(+title[2],+title[3]) || !matches(board.home,board.away) ||
+      home<r.home || away<r.away || home+away!==prior.length+1 || minute<1 || minute>90 ||
+      (minute<=45)!==(r.minute<=45) || minute<r.minute-2 || minute>r.minute+1 || minute>running+1 ||
+      (prior.at(-1)?.minute??0)>=minute) return null;
+  const g:Goal={player:action[5],minute,added:0,penalty:false,side:home>r.home?"home":"away"};
+  const byline=row.find(".game-report__title");
+  g.shirt=reportedShirt(m,g,clean(byline.text()));
+  if (byline.length!==1 || !g.shirt) return null;
+  const events=$(".game-report").toArray(), index=events.findIndex(el=>el===row[0]);
+  if (index<0 || index>6 || events.slice(0,index+1).some(el=>{
+    const text=norm($(el).text());
+    return signal.test(text) || /\b(var|penalti|grande penalidade|nao ha golo|revisao|autogolo)\b/.test(text)
+      || (el!==row[0] && /\bgolo\b/.test(text));
+  })) return null;
+  const goals=[...prior,g], advanced={home,away,minute:Math.max(minute,r.minute),phase:r.phase,date:r.date,added:false};
+  const data=await sheet(m,read);
+  if (!data || !agreesGoal(m,{...advanced,feed:{...f,goals}},data.url,data.html)) return null;
+  return {...advanced,advance:{kickoff:f.kickoff,goals}};
 }
 
 // These notes can supply details of an already identified action. No imported
