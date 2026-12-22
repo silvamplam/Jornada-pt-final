@@ -72,6 +72,7 @@ type PublicLatestNewsBlockProps = {
   items: PublicLatestNewsItem[];
   title?: string;
   titleColor?: string | null;
+  showFirstThumbnail?: boolean;
   constrainToMainColumn?: boolean;
   fitLiveOpening?: boolean;
   constrainToFourNewsGrid?: boolean;
@@ -230,6 +231,7 @@ export default function PublicLatestNewsBlock({
   items,
   title,
   titleColor,
+  showFirstThumbnail = false,
   constrainToMainColumn = false,
   fitLiveOpening = false,
   constrainToFourNewsGrid = false,
@@ -436,19 +438,21 @@ export default function PublicLatestNewsBlock({
       ) : null}
 
       <ul className="public-news-list">
-        {visibleItems.map((item) => (
+        {visibleItems.map((item, index) => (
           <li
             className="public-news-item"
             key={item.id}
           >
-            {!fitLiveOpening && item.imageUrl ? (
-              <div className="public-news-thumb">
+            {showFirstThumbnail && index === 0 && item.imageUrl ? (
+              <picture className="public-news-thumb">
+                {/* The entire home list is hidden at this breakpoint. */}
+                <source media="(max-width: 760px)" srcSet="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
                 <PublicEditorialImage imageSize="latest"
                   {...editorialImageFramingProps("wide")}
                   alt=""
                   src={item.imageUrl}
                 />
-              </div>
+              </picture>
             ) : null}
 
             <div className="public-news-copy">

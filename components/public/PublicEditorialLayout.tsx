@@ -1200,6 +1200,7 @@ export function PublicEditorialLayout({
                 items={visibleLatestNews}
                 title={latestNewsTitle}
                 titleColor={latestNewsTitleColor}
+                showFirstThumbnail={scope === "home"}
                 constrainToMainColumn={scope === "matchday"}
                 fitLiveOpening={scope === "matchday" && topColumnCount === 3}
               />

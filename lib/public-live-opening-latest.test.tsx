@@ -70,8 +70,9 @@ test("os outros enquadramentos preservam os campos e a visibilidade anteriores",
   for (const $ of [opening("home"), opening("matchday", false)]) {
     assert.equal($(".public-news-meta").length, 0);
     assert.equal($(".public-news-subtitle").text(), "Entrada na lista");
-    assert.equal($(".public-news-thumb").length, 1);
   }
+  assert.equal(opening("home")(".public-news-thumb img").attr("src"), "/um.jpg");
+  assert.equal(opening("matchday", false)(".public-news-thumb").length, 0);
   assert.equal(opening("matchday", true, false)(".public-matchday-news").length, 0);
 });
 
@@ -166,4 +167,28 @@ test("na abertura cabem cinco Últimas completas depois de excluir a manchete e 
   assert.equal($(".public-news-meta time").length,5);
   assert.equal(draw(list.slice(0,5))(".public-news-title").length,3);
   assert.equal(load(renderToStaticMarkup(<PublicLatestNewsBlock title="Últimas" items={list}/>))(".public-news-title").length,9);
+});
+
+test("as Últimas de texto não carregam nem pré-carregam as fotografias ocultas", () => {
+  const items = Array.from({ length: 20 }, (_, i) => ({
+    id: String(i), title: "Notícia " + i, linkUrl: "/noticias/" + i, imageUrl: "/ensaio-" + i + ".jpg",
+  }));
+  for (const props of [
+    { constrainToMainColumn: true }, { constrainToFourNewsGrid: true },
+    { constrainToCompanionZone: true }, { sectionFlow: true }, { fitLiveOpening: true },
+  ]) {
+    const markup = renderToStaticMarkup(<PublicLatestNewsBlock items={items} {...props} />);
+    const $ = load(markup);
+    assert.equal($(".public-news-title").length, items.length);
+    assert.equal($("img, link[as=image]").length, 0);
+    assert.doesNotMatch(markup, /ensaio-/);
+  }
+
+  const home = load(renderToStaticMarkup(<PublicLatestNewsBlock items={items} showFirstThumbnail />));
+  assert.equal(home("img").length, 1);
+  assert.equal(home("img").attr("src"), "/ensaio-0.jpg");
+  assert.equal(home("link[as=image]").length, 0);
+  assert.match(home('picture source[media="(max-width: 760px)"]').attr("srcset") ?? "", /^data:image\//);
+  const noFirst = [{ ...items[0], imageUrl: null }, ...items.slice(1)];
+  assert.doesNotMatch(renderToStaticMarkup(<PublicLatestNewsBlock items={noFirst} showFirstThumbnail />), /ensaio-/);
 });

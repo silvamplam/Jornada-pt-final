@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   classifyPublicTeamBadgeShape,
   resolvePublicTeamBadgePresentation,
@@ -32,13 +32,18 @@ export default function PublicTeamBadge({
 }: PublicTeamBadgeProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [logoShape, setLogoShape] = useState<PublicTeamBadgeShape>("balanced");
-  const presentation = resolvePublicTeamBadgePresentation(logoUrl, slug);
+  const image = useRef<HTMLImageElement>(null);
+  const presentation = resolvePublicTeamBadgePresentation(logoUrl, slug, failedUrl);
   const exactAlt = altLabel?.trim() || fallbackLabel.trim();
   const showImage = presentation.kind === "image" && presentation.logoUrl !== failedUrl;
   const rootClassName = `${styles.root} ${styles[variant]}`;
 
   useEffect(() => {
-    setFailedUrl(null);
+    // A cached failure can predate hydration. Retry the original without looping.
+    const element = image.current;
+    setFailedUrl(element?.complete && element.currentSrc && !element.naturalWidth
+      ? element.getAttribute("src")
+      : null);
     setLogoShape("balanced");
   }, [logoUrl]);
 
@@ -52,6 +57,7 @@ export default function PublicTeamBadge({
     >
       {showImage ? (
         <img
+          ref={image}
           alt={exactAlt}
           title={exactAlt}
           className={`${styles.image} ${contrastClassName(presentation.contrastMode)}`}

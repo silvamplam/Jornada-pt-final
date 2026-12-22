@@ -6,6 +6,7 @@ import PublicMatchMeta from "@/components/public/PublicMatchMeta";
 import PublicMatchStripCarousel from "@/components/public/PublicMatchStripCarousel";
 import PublicMatchSummaryDialog from "@/components/public/PublicMatchSummaryDialog";
 import PublicTeamBadge from "@/components/public/PublicTeamBadge";
+import { publicTeamBadgeAsset } from "@/lib/public-team-badge-asset";
 import PublicMatchStripProvider, { useMatchStripSnapshot } from "./PublicMatchStripProvider";
 import { formatKickoffTime, getPublicMatchStripFocus, getPublicMatchStripLivePhase, getPublicMatchStripPresentation } from "@/lib/public-match-strip-presentation";
 import type { PublicMatchSummary } from "@/lib/public-match-summary-links";
@@ -233,7 +234,7 @@ type PublicMatchStripCardStyle = CSSProperties & {
 
 function matchBackdropImage(value?: string | null): string {
   const url = value?.trim();
-  return url ? `url(${JSON.stringify(url)})` : "none";
+  return url ? `url(${JSON.stringify(publicTeamBadgeAsset(url))})` : "none";
 }
 
 function MatchSummaryAction({ summary, label }: {
