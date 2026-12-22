@@ -44,40 +44,53 @@ div:has(> .board) > img {
 
 /* Keep the placard in its original column. Its backing only covers the
    lettering and fades out independently of the permanent headline paper. */
-@media (min-width: 761px) {
+[data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board {
+  /* The clock's ink starts a few pixels below the top of its line box. */
+  --score-top: 10px;
+  --score-ramp: 12%;
+}
+
+[data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board > .panel {
+  top: var(--score-top);
+  bottom: auto;
+  transform: none;
+}
+
+/* The side-by-side tablet layout has no top padding on the headline. */
+@media (min-width: 681px) and (max-width: 1050px) {
   [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board {
-    --score-ramp: 12%;
+    --score-top: 4px;
   }
+}
 
-  /* Without the live dot, the first letter of Início sits further left. */
-  [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board[data-live="false"] {
-    --score-ramp: 6%;
-  }
+/* Without the live dot, the first letter of Início sits further left. */
+[data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board[data-live="false"] {
+  --score-ramp: 6%;
+}
 
+[data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board::before {
+  /* A bright pitch needs more contrast behind the smaller clock than the goals. */
+  --score-body: rgb(0 0 0 / .86);
+  opacity: .7;
+  background: linear-gradient(90deg, transparent, rgb(var(--ink) / .14) calc(var(--score-ramp) * .18),
+    rgb(var(--ink) / .46) calc(var(--score-ramp) * .38),
+    rgb(var(--ink) / .84) calc(var(--score-ramp) * .69), rgb(var(--ink)) var(--score-ramp),
+    rgb(var(--ink)) 40.6%, rgb(var(--ink) / .71) 43%, rgb(var(--ink) / .19) 45.5%, transparent 48%);
+  mask-image: linear-gradient(180deg, black calc(var(--score-top) + 5.5cqw),
+    var(--score-body) calc(var(--score-top) + 9.5cqw),
+    var(--score-body) calc(var(--score-top) + 33.3cqw),
+    transparent calc(var(--score-top) + 43.9cqw));
+}
+
+@container (orientation: portrait) {
   [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board::before {
-    /* A bright pitch needs more contrast behind the smaller clock than the goals. */
-    --score-body: rgb(0 0 0 / .86);
-    opacity: .7;
-    background: linear-gradient(90deg, transparent, rgb(var(--ink) / .14) calc(var(--score-ramp) * .18),
-      rgb(var(--ink) / .46) calc(var(--score-ramp) * .38),
-      rgb(var(--ink) / .84) calc(var(--score-ramp) * .69), rgb(var(--ink)) var(--score-ramp),
-      rgb(var(--ink)) 40.6%, rgb(var(--ink) / .71) 43%, rgb(var(--ink) / .19) 45.5%, transparent 48%);
-    mask-image: linear-gradient(180deg, transparent calc(53.3% - 30cqw),
-      black calc(53.3% - 17.5cqw), black calc(53.3% - 12cqw),
-      var(--score-body) calc(53.3% - 8cqw), var(--score-body) calc(53.3% + 15.8cqw),
-      transparent calc(53.3% + 26.4cqw));
+    content: none;
   }
 
-  @container (orientation: portrait) {
-    [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board::before {
-      content: none;
-    }
-
-    [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) .panel::before {
-      left: -7cqw;
-      background: linear-gradient(transparent, rgb(var(--ink) / .72) 38%, rgb(var(--ink) / .62));
-      mask-image: linear-gradient(90deg, transparent, black 9%);
-    }
+  [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) .panel::before {
+    inset: -8cqw -30cqw -35cqw -7cqw;
+    background: linear-gradient(to top, transparent, rgb(var(--ink) / .72) 38%, rgb(var(--ink) / .62));
+    mask-image: linear-gradient(90deg, transparent, black 9%);
   }
 }
 
