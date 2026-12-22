@@ -123,7 +123,8 @@ export function pendingSummaryIds(matches: readonly (StripMatch & { summary?: un
 export function pendingPublicationIds(matches: readonly (StripMatch & {
   summary?: unknown; chronicleHref?: string; beforeEvent?: unknown; match_press_links?: unknown;
 })[], nowMs: number, phases?: ReadonlyMap<string,string>, visiblePhotos?: ReadonlyMap<string,number>,
-  bodyMatchId?: string, followReports?: readonly string[], completedReports?: ReadonlySet<string>) {
+  bodyMatchId?: string, followReports?: readonly string[], completedReports?: ReadonlySet<string>,
+  checkedFinals?: ReadonlySet<string>) {
   const pending = matches.filter(m => {
     const age = nowMs - Date.parse(m.kickoff_at ?? "");
     const watching = visiblePhotos?.has(m.id) === true;
@@ -139,6 +140,11 @@ export function pendingPublicationIds(matches: readonly (StripMatch & {
     }
     // A replay can precede the final text. Follow a visible provisional
     // chronicle in the same batch, without reactivating score polling.
+    // On a fresh live edition, recover pending clips once even after the
+    // polling window. Do not start a new timer or poll archived fixtures.
+    if (m.status==="finished" && age>=5*3600000)
+      return followReports!==undefined && !!checkedFinals && !checkedFinals.has(m.id) &&
+        !m.summary && Boolean(m.home_score || m.away_score);
     const revising = (followReports?.includes(m.id) || m.beforeEvent) && !completedReports?.has(m.id);
     return m.status === "finished" && age >= 0 && age < 5*3600000
       && (!m.summary || (m.beforeEvent && !m.chronicleHref) || revising);

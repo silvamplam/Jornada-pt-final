@@ -209,8 +209,9 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
   const [notices,setNotices] = useState<Record<string,Notice>>({});
   const [stamp, setStamp] = useState(0);
   const completedReports = useRef(new Set<string>());
+  const checkedFinals = useRef(new Set<string>());
   const missing = clockMs === null ? "" : pendingPublicationIds(currentMatches, nowMs, photoPhases.current, visiblePhotos.current, bodyMatchId,
-    followReports, completedReports.current);
+    followReports, completedReports.current, checkedFinals.current);
   // A goal requests a new shared edition immediately, even when a previous
   // edition remains in the CDN. Clock-only revisions never change the key.
   const ids = missing.split(",");
@@ -236,8 +237,11 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
         };
         if (controller.signal.aborted) return;
         if (waitingNotes) setNotices(waitingNotes);
-        if (clips) setGoalClips(clips);
+        // A batch can contain only the other games. Keep verified clips
+        // across the final whistle until their own summary reaches the strip.
+        if (clips) setGoalClips(previous=>({...previous,...clips}));
         for (const id of missing.split(",")) {
+          checkedFinals.current.add(id);
           if (Array.isArray(complete) && complete.includes(id)) completedReports.current.add(id);
           if (phases[id]) photoPhases.current.set(id,phases[id]);
           else if (changes[id]) photoPhases.current.set(id,"lineups");

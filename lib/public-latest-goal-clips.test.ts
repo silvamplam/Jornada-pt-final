@@ -21,9 +21,21 @@ test("mantém cinco Últimas durante o direto e o intervalo, mesmo com chegada f
   assert.deepEqual(rows({...game,status:"halftime"}),rows(game));
   assert.deepEqual(rows({...game,away_score:1}),["goal-2","n0","goal-1","n1","n2"]);
 });
-test("no fim ou com outra hora de jogo as notícias originais regressam",()=>{
+test("o apito e a crónica mantêm os vídeos. Só o resumo na barra devolve os lugares",()=>{
   const ids=news.map(n=>n.id);
-  assert.deepEqual(rows({...game,status:"finished"}),ids);
+  const finished={...game,status:"finished",chronicleHref:"/noticias/cronica"};
+  assert.deepEqual(rows(finished),rows(game));
+  const replay={...finished,summary:{title:"Resumo",embedUrl:"https://vsports.pt/liga/embd/resumo-jogo-900"}};
+  assert.deepEqual(rows(replay),ids);
   assert.deepEqual(rows({...game,kickoff_at:"2026-12-21T20:50:00Z"}),ids);
   assert.deepEqual(withLiveGoals(news,null),news);
+});
+test("mantém os golos do jogo sem resumo depois de cinco horas e retira apenas os do jogo com resumo",()=>{
+  const finished={...game,status:"finished"};
+  const other={...finished,id:"q",summary:{title:"Resumo",embedUrl:"https://vsports.pt/liga/embd/resumo-jogo-900"}};
+  const newer=news.map(n=>({...n,timeLabel:"01:50 | LIGA"}));
+  const list=withLiveGoals(newer,{currentMatches:[other,finished],nowMs:kickoff+6*3600000,watchPhoto:()=>()=>{},
+    goalClips:{p:clips,q:clips.map(c=>({...c,id:"other"+c.id}))}});
+  assert.deepEqual(list.map(i=>i.id),["n0","n1","goal-3","goal-2","goal-1"]);
+  assert.deepEqual(rows({...finished,away_score:1}),["goal-2","n0","goal-1","n1","n2"]);
 });

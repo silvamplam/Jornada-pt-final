@@ -106,20 +106,28 @@ export function withLiveGoals(items:PublicLatestNewsItem[],snapshot:ReturnType<t
   if (!snapshot) return items.slice(0,5);
   // Merge queues by time without reordering a game's score sequence or
   // displacing a later goal because a previous video arrived late.
-  const queues=games.filter(m=>m.status==="live" || m.status==="halftime").map(m=>
-    (snapshot.goalClips?.[m.id] ?? []).filter(c=>c.kickoff===Date.parse(m.kickoff_at??"")
+  const queues=games.filter(m=>m.status==="live" || m.status==="halftime" ||
+    (m.status==="finished" && !m.summary?.embedUrl)).map(m=>({
+    waiting:m.status==="finished",
+    clips:(snapshot.goalClips?.[m.id] ?? []).filter(c=>c.kickoff===Date.parse(m.kickoff_at??"")
       && c.home<=(m.home_score??-1) && c.away<=(m.away_score??-1)
-      && snapshot.nowMs-c.kickoff<5*3600000)
-      .sort((a,b)=>b.home+b.away-a.home-a.away));
+      && (m.status==="finished" || snapshot.nowMs-c.kickoff<5*3600000))
+      .sort((a,b)=>b.home+b.away-a.home-a.away)
+  }));
+  // Keep the five-row limit. Reserve room for goals awaiting the full
+  // replay, even when later news would otherwise push them out.
+  const reserved=queues.reduce((n,q)=>n+(q.waiting?q.clips.length:0),0);
+  let newsSlots=Math.max(0,5-reserved);
   const result: PublicLatestNewsItem[]=[];
   const now=clock.format(snapshot.nowMs);
   const recency=(hhmm:string)=>(hhmm>now?"0":"1")+hhmm;
   let index=0;
   while (result.length<5) {
-    const queue=queues.filter(q=>q.length).sort((a,b)=>b[0].published-a[0].published)[0];
+    const queue=queues.filter(q=>q.clips.length).sort((a,b)=>b.clips[0].published-a.clips[0].published)[0]?.clips;
     const label=items[index]?.timeLabel?.match(/^\d\d:\d\d/)?.[0];
-    if (!queue || (label && recency(label)>recency(clock.format(queue[0].published)))) {
+    if (!queue || (newsSlots>0 && label && recency(label)>recency(clock.format(queue[0].published)))) {
       if (!items[index]) break;
+      newsSlots--;
       result.push(items[index++]);
       continue;
     }

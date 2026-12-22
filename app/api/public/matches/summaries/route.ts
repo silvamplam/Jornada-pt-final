@@ -33,7 +33,7 @@ export async function GET(request: Request) {
     const notices: Record<string,Notice> = {};
     for (const row of rows) {
       if (!row.match_id || !ids.includes(row.match_id)) continue;
-      if (Array.isArray(row.goal_clips)) goalClips[row.match_id]=row.goal_clips.filter(c=>
+      if (!summaries[row.match_id] && Array.isArray(row.goal_clips)) goalClips[row.match_id]=row.goal_clips.filter(c=>
         /^\d+$/.test(c.id) && c.embedUrl?.startsWith("https://vsports.pt/liga/embd/golo-")
         && c.embedUrl.endsWith("-"+c.id+"?autostart=false") && !!vsportsEmbedUrl(c.embedUrl));
       if (row.chronicle && !/^[.]{1,2}$|[/?#\\]/.test(row.chronicle)) {

@@ -420,3 +420,35 @@ test("a crónica visível continua a ser verificada depois do resumo e para na e
   assert.equal(pendingPublicationIds([{...ready,beforeEvent:{status:"live"}}],at(120).getTime(),
     undefined,undefined,undefined,[],new Set([id])),"");
 });
+
+test("na edição viva a leitura tardia dos golos é única e exclui arquivo, 0-0 e jogos com resumo",()=>{
+  const finished={...game,status:"finished" as const,home_score:3,away_score:1};
+  const late=(m:typeof finished & {summary?:unknown},read:string[],live=true)=>
+    pendingPublicationIds([m],at(365).getTime(),undefined,undefined,undefined,live?[]:undefined,new Set(),new Set(read));
+  assert.equal(late(finished,[]),id);
+  assert.equal(late(finished,[id]),"");
+  assert.equal(late(finished,[],false),"");
+  assert.equal(late({...finished,home_score:0,away_score:0},[]),"");
+  assert.equal(late({...finished,summary:{embedUrl:"https://vsports.pt/liga/embd/resumo-1"}},[]),"");
+});
+
+test("a mesma leitura entrega golos até existir um resumo publicado, inequívoco e reproduzível",async t=>{
+  const previous=process.env;
+  process.env={...previous,NEXT_PUBLIC_SUPABASE_URL:"https://jornada.invalid",SUPABASE_SERVICE_ROLE_KEY:"test"};
+  t.after(()=>{process.env=previous;});
+  const clip={id:"123",embedUrl:"https://vsports.pt/liga/embd/golo-jogo-123?autostart=false"};
+  const row={match_id:id,chronicle:"cronica",type:"resumo",status:"published",is_embeddable:true,
+    video_url:"https://vsports.pt/liga/embd/resumo-jogo-456?autostart=false",goal_clips:[clip]};
+  let data=[row];
+  t.mock.method(globalThis,"fetch",async()=>Response.json(data));
+  for (const [index,example] of [[{...row,status:"draft"}],[{...row,is_embeddable:false}],
+    [{...row,video_url:""}],[row,{...row,video_url:row.video_url.replace("456","987")}],[row]].entries()) {
+    data=example;
+    const result=await GET(new Request("https://test.invalid/api/public/matches/summaries?ids="+id));
+    const links=await result.json();
+    assert.equal(links.chronicles[id],"/noticias/cronica");
+    assert.equal(!!links.summaries[id],index===4);
+    if(index<4) assert.deepEqual(links.goalClips[id],[clip]);
+    if(index===4) assert.deepEqual(links.goalClips,{});
+  }
+});
