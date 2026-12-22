@@ -310,10 +310,16 @@ export function withMatchLead(slots: PublicMatchdayPhysicalSpecialSlot[], rows: 
   const timed = new Map(rows.filter(r => r.liga_opening_time).map(r => [r.id,Date.parse(r.liga_opening_time!)]));
   if (!timed.size) return slots;
   const central = slots.slice(0,4).map(s => s.item);
-  const active = central.filter((i): i is PublicMatchdayPhysicalItem => !!i && Number.isFinite(timed.get(i.sourceId)))
+  const candidates = central.filter((i): i is PublicMatchdayPhysicalItem => !!i && Number.isFinite(timed.get(i.sourceId)))
     .sort((a,b) => timed.get(a.sourceId)! - timed.get(b.sourceId)!);
-  if (!active.length) return slots;
-  const order = [...active,...central.filter(i=>!i || !active.includes(i))];
+  if (!candidates.length) return slots;
+  // The desk query nominates only live coverage or its own linked chronicle.
+  // Keep the order of simultaneous games. Once all end, retain the latest
+  // fixture without promoting older reports out of their saved positions.
+  const active = candidates.filter(i => !i.label || /^(ONZES|DIRETO) [|] /.test(i.label));
+  const latest = timed.get(candidates[candidates.length - 1].sourceId);
+  const first = active.length ? active : [candidates.find(i => timed.get(i.sourceId) === latest)!];
+  const order = [...first,...central.filter(i=>!i || !first.includes(i))];
   return slots.map((s,i) => {
     if (i>=4 || s.item===order[i]) return s;
     const item = order[i];

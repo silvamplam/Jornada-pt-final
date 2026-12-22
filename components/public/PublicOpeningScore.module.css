@@ -45,8 +45,8 @@ div:has(> .board) > img {
 /* Keep the placard in its original column. Its backing only covers the
    lettering and fades out independently of the permanent headline paper. */
 [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board {
-  /* The clock's ink starts a few pixels below the top of its line box. */
-  --score-top: 10px;
+  /* Leave air above the clock, independent of the length of the copy. */
+  --score-top: clamp(18px, 6.5cqw, 26px);
   --score-ramp: 12%;
 }
 
@@ -59,7 +59,7 @@ div:has(> .board) > img {
 /* The side-by-side tablet layout has no top padding on the headline. */
 @media (min-width: 681px) and (max-width: 1050px) {
   [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board {
-    --score-top: 4px;
+    --score-top: 20px;
   }
 }
 
@@ -76,7 +76,8 @@ div:has(> .board) > img {
     rgb(var(--ink) / .46) calc(var(--score-ramp) * .38),
     rgb(var(--ink) / .84) calc(var(--score-ramp) * .69), rgb(var(--ink)) var(--score-ramp),
     rgb(var(--ink)) 40.6%, rgb(var(--ink) / .71) 43%, rgb(var(--ink) / .19) 45.5%, transparent 48%);
-  mask-image: linear-gradient(180deg, black calc(var(--score-top) + 5.5cqw),
+  mask-image: linear-gradient(180deg, transparent, black var(--score-top),
+    black calc(var(--score-top) + 5.5cqw),
     var(--score-body) calc(var(--score-top) + 9.5cqw),
     var(--score-body) calc(var(--score-top) + 33.3cqw),
     transparent calc(var(--score-top) + 43.9cqw));

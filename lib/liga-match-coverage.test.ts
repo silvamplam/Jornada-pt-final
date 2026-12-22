@@ -215,6 +215,30 @@ test("dois grandes continuam na abertura sem mexer na peça da direita nem na di
   assert.equal(withMatchLead(slots,[]),slots);
 });
 
+test("a crónica permanece na manchete e dá lugar aos onzes seguintes ou à escolha da redação",()=>{
+  const porto="Famalicão 3-4 Porto",sporting="Sporting 3-1 Estoril";
+  const slots=(labels:string[])=>labels.map((label,i)=>({position:i+1,role:i===0?"headline":i===4?"context":"highlight",
+    item:{sourceId:String(i),label,sortOrder:i+1}})) as PublicMatchdayPhysicalSpecialSlot[];
+  const order=(list:string[],active:number[])=>{
+    const saved=slots(list);
+    const result=withMatchLead(saved,active.map(i=>({id:String(i),liga_opening_time:"2026-12-"+(20+i)+"T20:45Z"})));
+    assert.equal(result[4],saved[4]);
+    assert.deepEqual(saved.map(s=>s.item?.label),list);
+    assert.deepEqual(result.map(s=>s.item?.sortOrder),[1,2,3,4,5]);
+    return result.map(s=>s.item?.label);
+  };
+  for (const story of ["ONZES | Sporting-Estoril","DIRETO | Sporting-Estoril",sporting]) {
+    assert.deepEqual(order(["Pote","Braga 3-2 A. de Viseu",story,"Bernardo","Nuno"],[2]),
+      [story,"Pote","Braga 3-2 A. de Viseu","Bernardo","Nuno"]);
+  }
+  const before=["Pote",porto,sporting,"Bernardo","Nuno"];
+  assert.equal(order(before,[1])[0],porto);
+  assert.equal(order(before,[1,2])[0],sporting);
+  assert.equal(order(["Pote","DIRETO | Famalicão-Porto",sporting,"Bernardo","Nuno"],[1,2])[0],"DIRETO | Famalicão-Porto");
+  assert.equal(order(["Pote",porto,"ONZES | Sporting-Estoril","Bernardo","Nuno"],[1,2])[0],"ONZES | Sporting-Estoril");
+  assert.deepEqual(order(before,[]),before);
+});
+
 test("a atualização de páginas abertas reúne os acessos sem antecipar o relógio",async t=>{
   const m={...game,match_press_links:[]};
   assert.equal(pendingPublicationIds([m],at(-91).getTime()),"");

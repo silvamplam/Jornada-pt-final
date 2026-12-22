@@ -150,6 +150,34 @@ export function corroboratedGoal(html:string,match:Fixture,r:Report) {
   return stamp===g.minute+(g.added?"+"+g.added:"")+"'";
 }
 
+// The round list can still say LIVE after the match report records the whistle.
+// Only the latest entry for this exact fixture may override that flag.
+export function corroboratedFullTime(html:string, url:string, match:Fixture, r:Report) {
+  const kickoff=Date.parse(match.kickoff_at);
+  if (r.phase!=="finished" || r.finalFeed?.kickoff!==kickoff ||
+      (match.coverage?.bodySource && match.coverage.bodySource!==r.finalFeed.event)) return false;
+  const $=load(html);
+  const pair=key(match.home,match.away);
+  const title=/^(.+?)\s+(\d{1,2})-(\d{1,2})\s+(.+)$/.exec($("title").first().text().trim());
+  if (!title || key(title[1],title[4])!==pair || +title[2]!==r.home || +title[3]!==r.away) return false;
+  const last=$(".game-report").first();
+  const stamp=last.find(".game-report__time").text().trim();
+  if (!/^90['’′](?:\+\d{1,2}['’′]?)?$/.test(stamp)) return false;
+  const line=/^Final segunda parte, (.+?) (\d{1,2}), (.+?) (\d{1,2})\.$/.exec(last.find(".game-report__title").text().trim());
+  if (!line || key(line[1],line[3])!==pair || +line[2]!==r.home || +line[4]!==r.away) return false;
+  const events=$('script[type="application/ld+json"]').toArray().flatMap(el=>{
+    try {
+      const event=JSON.parse($(el).text());
+      return event?.["@type"]==="SportsEvent" ? [event] : [];
+    } catch { return []; }
+  });
+  const event=events[0];
+  return events.length===1 && typeof event.startDate==="string" && Date.parse(event.startDate)===kickoff &&
+    typeof event.url==="string" && event.url.replace("https://www.vsports.pt/","https://vsports.pt/")===url &&
+    typeof event.homeTeam?.name==="string" && typeof event.awayTeam?.name==="string" &&
+    key(event.homeTeam.name,event.awayTeam.name)===pair;
+}
+
 export function clockChange(match: Fixture, reports: ReturnType<typeof liveReports>,
   boards: ReturnType<typeof vsportsBoard>, now: Date) {
   const pair = key(match.home,match.away);

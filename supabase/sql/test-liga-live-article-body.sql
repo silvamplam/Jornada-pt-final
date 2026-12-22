@@ -216,13 +216,26 @@ begin
   if not exists (select from public.liga_reader_links_v4(array[fixture]) r
       where r.match_id=fixture and r.report_at is not null and r.report_pending and r.live_copy is null)
     then raise exception 'not watching provisional report'; end if;
+  select * into strict article from public.editorial_articles where id=story;
+  if public.liga_opening_time(article) is not null then raise exception 'report overrode deliberate move'; end if;
+  -- Restore the saved third slot as it was before the nomination. At
+  -- full time the same article should remain the public lead.
+  reset role;
+  update public.matchday_live_layout_placements set slot_position=3,updated_at=now()-interval '1 minute'
+    where bank_item_id=bank;
+  set local role service_role;
+  if public.liga_opening_time(article) is distinct from start_at then raise exception 'whistle evicted lead'; end if;
   update public.editorial_articles set body='Crónica revista com as oportunidades de ambas as equipas.',
     updated_at=clock_timestamp() where id=story returning updated_at into prev_version;
   if not exists(select from public.liga_reader_links_v4(array[fixture]) r
       join public.editorial_articles a on a.id=story and a.slug=r.chronicle
       where r.report_pending is false and r.report_at=prev_version)
     then raise exception 'final report revision not delivered'; end if;
+  select * into strict article from public.editorial_articles where id=story;
+  if public.liga_opening_time(article) is distinct from start_at then raise exception 'revision evicted lead'; end if;
   update public.editorial_articles set status='draft' where id=story;
+  select * into strict article from public.editorial_articles where id=story;
+  if public.liga_opening_time(article) is not null then raise exception 'draft report retained lead'; end if;
   if exists(select from public.liga_reader_links_v4(array[fixture]) r
       where r.report_pending is not null or r.report_at is not null or r.chronicle is not null)
     then raise exception 'draft report disclosed'; end if;

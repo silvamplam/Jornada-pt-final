@@ -7,7 +7,7 @@ import { finalAccount, matchBody } from "./liga-match-body";
 import { checkFault } from "./liga-match-evidence";
 import { scorerName } from "./liga-match-names";
 import { liveCopy, livePair, publicClub, type DeskReference } from "./liga-match-copy";
-import { clockChange, corroboratedGoal, dailyReports, fullSummary, key, liveReports, vsportsBoard, type Fixture, type Report } from "./liga-match-automation";
+import { clockChange, corroboratedFullTime, corroboratedGoal, dailyReports, fullSummary, key, liveReports, vsportsBoard, type Fixture, type Report } from "./liga-match-automation";
 import { fixtureNumber, fixtureUrl, lineupCopy, officialSheet, previewFor } from "./liga-match-lineups";
 import { firstGoalCopy, provisionalReport, savedBicycle } from "./liga-match-report";
 import {
@@ -470,6 +470,13 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
         }
       }
       if (b && r && b.home === r.home && b.away === r.away) {
+        if (b.live && b.url && match.status==="live" && match.is_clock_running &&
+            r.phase==="finished" && r.finalFeed?.kickoff===Date.parse(match.kickoff_at) &&
+            corroboratedFullTime(await leagueRead(b.url).catch(()=>""),b.url,match,r)) {
+          // Reuse the same match page for the report and the video check.
+          b={...b,live:false};
+          boards.set(pair,b);
+        }
         if (await disputedGoal(match,r,leagueRead).catch(()=>false)) {
           // A disputed goal must not be offered as a replay either.
           reports.delete(pair);

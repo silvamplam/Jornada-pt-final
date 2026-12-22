@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {finalAccount,matchBody} from "./liga-match-body";
 import {matchNotes, type MatchNotes} from "./liga-match-sources";
 import {runLigaAutomation} from "./liga-match-runner";
-import type {Fixture,Report} from "./liga-match-automation";
+import {corroboratedFullTime,type Fixture,type Report} from "./liga-match-automation";
 
 const game:Fixture={home:"Sporting",away:"Estoril",kickoff_at:"2026-12-22T20:45:00Z",round_no:15,
   id:"scp-15",matchday_id:"round",season:"2026/27",status:"live",home_score:1,away_score:1,live_revision:4,
@@ -117,15 +117,31 @@ test("a crónica recupera os lances por ordem e valida o resultado de cada decis
   assert.equal(finalAccount({...closing,coverage:{...closing.coverage,bodySource:"5555"}},final,fullTime(),end),undefined);
   assert.equal(matchBody(closing,final,fullTime(),end),null);
 });
+const whistle='<script type="application/ld+json">'+JSON.stringify({"@type":"SportsEvent",startDate:game.kickoff_at,
+  url:url.replace("://","://www."),homeTeam:{name:"Sporting CP"},awayTeam:{name:"Estoril Praia"}})+'</script>'+
+  '<div class="game-report"><div class="game-report__time">90\x27+6\x27</div>'+
+  '<div class="game-report__title">Final segunda parte, Sporting 2, Estoril 1.</div></div>';
+test("só a indicação explícita de final da mesma partida pode superar o LIVE da lista",()=>{
+  const page='<title>Sporting CP 2-1 Estoril</title>'+whistle;
+  assert.ok(corroboratedFullTime(page,url,closing,final));
+  for(const other of [page.replace("segunda","primeira"),page.replace("90","45"),page.replace("Final","Fim"),
+    page.replace("2-1","1-1"),page.replace("Sporting 2,","Sporting 3,"),page.replace("Estoril 1","Braga 1"),
+    page.replace("30482","30483"),page.replace("20:45","21:45"),page.replace("Estoril Praia","Porto"),page+whistle,
+    '<div class="game-report">Revisão do VAR</div>'+page,""])
+    assert.equal(corroboratedFullTime(other,url,closing,final),false);
+  for(const report of [at(true),{...final,finalFeed:undefined},{...final,finalFeed:{...final.finalFeed!,event:"999999"}}])
+    assert.equal(corroboratedFullTime(page,url,closing,report),false);
+});
 test("o fecho publica uma vez, conserva o fora de jogo e tem uma alternativa sem o relato detalhado",async()=>{
-  for (const available of [true,false]) {
+  for (const [available,lag] of [[true,false],[false,false],[true,true]]) {
     const events=goals.map((g,i)=>({scoringPlay:true,scoreValue:1,athletesInvolved:[{displayName:g.player}],
       team:i===0?away:home,clock:{displayValue:g.minute+"'"}}));
     const gameData=sheet(true).header;
     const day=JSON.stringify({leagues:[gameData.league],events:[{...gameData,date:game.kickoff_at,status:done,
       competitions:[{...gameData.competitions[0],details:events,status:done}]}]});
     const card='<div class="gameDay"><a href="'+url+'"><div class="gameMatch"><div class="homeTeam"><p>Sporting</p></div>'+
-      '<div class="awayTeam"><p>Estoril</p></div><div class="gameTime"><h4>2-1</h4></div></div></a></div>';
+      '<div class="awayTeam"><p>Estoril</p></div><div class="gameTime"><h4>2-1</h4></div>'+
+      (lag?'<div class="gameInfo">LIVE</div>':'')+'</div></a></div>';
     const paths:string[]=[],reads:string[]=[];
     const articles:{p_label:string;p_title:string;p_report:string}[]=[];
     const receipt=await runLigaAutomation(async<T>(path:string,init:RequestInit)=>{
@@ -141,7 +157,8 @@ test("o fecho publica uma vez, conserva o fora de jogo e tem uma alternativa sem
       if(path.endsWith("/31/"))return '<select><option value="/liga/competicao/i-liga/31/jornadas">2026/27</option></select>';
       if(path.endsWith("/jornadas"))return '<a href="/liga/competicao/i-liga/31/jornadas/4118">15</a>';
       if(path.endsWith("/4118"))return card;
-      if(path===url)return '<title>Sporting CP 2-1 Estoril</title><div class="game-report"><div class="game-report__time">57\x27</div><div class="game-report__content">'+clip+'</div></div>';
+      if(path===url)return '<title>Sporting CP 2-1 Estoril</title>'+(lag?whistle:'')+
+        '<div class="game-report"><div class="game-report__time">57\x27</div><div class="game-report__content">'+clip+'</div></div>';
       return "";
     },end);
     assert.deepEqual(paths,["rpc/liga_desk_fixtures_v3","rpc/liga_event_v1"]);
