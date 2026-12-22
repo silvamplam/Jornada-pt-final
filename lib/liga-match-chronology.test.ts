@@ -268,6 +268,20 @@ test("o intervalo distingue os dois lances anulados e uma falta ofensiva com os 
   assert.equal(check([event,result],["Ferro"]),undefined);
 });
 
+test("a ficha e o vídeo identificam o cabeceamento anulado mesmo sem o terceiro relato",()=>{
+  const clip={source:"vsports" as const,minute:45,added:3,text:"",
+    cancelledPlay:"golo anulado ao sporting livre na esquerda batido por zalazar para a area onde surge goncalo inacio a cabecear para o fundo das redes no entanto o arbitro david silva consulta as imagens do var e acaba por invalidar o lance por falta ofensiva de altimira sobre ricard sanchez"};
+  const team=["Rodrigo Zalazar","Gonçalo Inácio","Sergi Altimira"];
+  const check=(note=clip,players=team,provider:string|null="Rodrigo Zalazar")=>
+    cancelledHeader([note],45,3,"Sporting","Gonçalo Inácio",players,["Ricard Sánchez"],provider);
+  assert.deepEqual(check(),{offender:"Sergi Altimira",victim:"Ricard Sánchez",provider:"Rodrigo Zalazar"});
+  assert.equal(check({...clip,added:4}),undefined);
+  assert.equal(check(clip,team,null),undefined);
+  assert.equal(check(clip,[...team,"Outro Altimira"]),undefined);
+  for (const word of ["sporting","zalazar","goncalo inacio","invalidar","ricard sanchez"])
+    assert.equal(check({...clip,cancelledPlay:clip.cancelledPlay.replace(word,"outro")}),undefined);
+});
+
 test("posse e remates à baliza têm de coincidir com os lances, mesmo quando todos os remates vêm de longe",()=>{
   const stats=[{shots:3,on:1,possession:79.6},{shots:5,on:3,possession:20.4}];
   const shots=Array.from({length:8},(_,i)=>({side:i<3?0:1,sort:10500+i*200,player:"Atleta",

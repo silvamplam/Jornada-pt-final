@@ -104,6 +104,23 @@ export function cancelledHeader(notes:MatchNotes,minute:number,added:number,club
   const names=(people:string[],who:string)=>people.filter(p=>norm(p)===who ||
     (who.length>=4 && norm(p).endsWith(" "+who)));
   const facts=rows.filter(x=>x.source==="zerozero").map(x=>x.cancelledPlay!);
+  // The event feed has already withdrawn this exact header. If the third
+  // report is missing, require the clip to match both players on the feed,
+  // the team and the minute, with a specific VAR decision and foul.
+  if (!facts.length && provider && provider!==player) {
+    const clips=rows.filter(x=>x.source==="vsports");
+    const taker=norm(provider).split(" ").at(-1)!, takers=names(team,taker);
+    if (clips.length!==1 || takers.length!==1 || takers[0]!==provider) return;
+    const text=clips[0].cancelledPlay!;
+    const kick=text.indexOf(" batido por "+taker+" "), header=text.indexOf(" "+norm(player)+" a cabecear ");
+    if (!text.startsWith("golo anulado ao "+norm(club)+" livre ") || kick<0 || header<=kick ||
+        /\b(?:nao|duvida|possivel|alegada|eventual)\b/.test(text)) return;
+    const foul=/\bvar\b.{0,65} (?:invalidar|invalida|anula|anular) (?:o lance|o golo) por falta ofensiva de ([a-z ]+) sobre ([a-z ]+)$/.exec(text.slice(header));
+    if (!foul) return;
+    const attackers=names(team,foul[1]), defenders=names(opponents,foul[2]);
+    if (attackers.length!==1 || attackers[0]===player || attackers[0]===provider || defenders.length!==1) return;
+    return {offender:attackers[0],victim:defenders[0],provider};
+  }
   const starts="golo invalidado "+norm(club)+" no seguimento de um livre ";
   const ends=" antes de "+norm(player)+" cabecear para o fundo das redes";
   const incidents=facts.filter(x=>x.startsWith(starts) && x.endsWith(ends));
