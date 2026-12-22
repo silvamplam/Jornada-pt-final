@@ -226,7 +226,7 @@ test("a atualização de páginas abertas reúne os acessos sem antecipar o rel�
   let calls=0;
   t.mock.method(globalThis,"fetch",async (url:string)=>{
     calls++;
-    assert.match(url,/rpc\/liga_reader_links_v5/);
+    assert.match(url,/rpc\/liga_reader_links_v6/);
     return Response.json([{match_id:id,chronicle:"cronica-jogo",report_pending:false,heading_at:"2026-12-21T22:43Z",body_at:"2026-12-21T22:45Z"},
       {match_id:"not-requested",chronicle:"outra"}]);
   });

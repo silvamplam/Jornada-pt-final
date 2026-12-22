@@ -1,3 +1,4 @@
+import type { Notice } from "@/lib/liga-kickoff";
 import type { GoalClip } from "@/lib/liga-goal-clips";
 import type { PublishedCopy } from "@/lib/liga-match-copy";
 import { NextResponse } from "next/server";
@@ -14,11 +15,11 @@ export async function GET(request: Request) {
   try {
     const rows = await fetchSupabaseAdminTable<Pick<SupabaseMatchdayRoundupItem,
       "match_id" | "title" | "video_url" | "is_embeddable" | "type" | "status"> & {
-        goal_clips?: GoalClip[]; chronicle: string | null; lineups_at: string | null; report_at: string | null; report_pending: boolean | null;
+        kickoff_notice?:Notice; goal_clips?: GoalClip[]; chronicle: string | null; lineups_at: string | null; report_at: string | null; report_pending: boolean | null;
         photo_at: string | null; photo_stage: string | null;
         heading_at: string | null; body_at: string | null; live_copy: PublishedCopy | null;
       }>(
-      "rpc/liga_reader_links_v5?p_ids=" + encodeURIComponent("{" + ids.join(",") + "}")
+      "rpc/liga_reader_links_v6?p_ids=" + encodeURIComponent("{" + ids.join(",") + "}")
     );
     const summaries = Object.fromEntries([...publicMatchSummariesByMatchId(rows)]
       .filter(([id, summary]) => ids.includes(id) && vsportsEmbedUrl(summary.embedUrl)));
@@ -29,6 +30,7 @@ export async function GET(request: Request) {
     const headlines: Record<string,PublishedCopy> = {};
     const changes: Record<string,string> = {};
     const phases: Record<string,string> = {};
+    const notices: Record<string,Notice> = {};
     for (const row of rows) {
       if (!row.match_id || !ids.includes(row.match_id)) continue;
       if (Array.isArray(row.goal_clips)) goalClips[row.match_id]=row.goal_clips.filter(c=>
@@ -38,6 +40,7 @@ export async function GET(request: Request) {
         chronicles[row.match_id] = "/noticias/" + encodeURIComponent(row.chronicle);
         if (row.report_pending === false) completedReports.add(row.match_id);
       }
+      if (row.kickoff_notice) notices[row.match_id]=row.kickoff_notice;
       if (row.photo_stage) phases[row.match_id] = row.photo_stage;
       if (row.live_copy && row.heading_at) headlines[row.match_id]=row.live_copy;
       if (row.body_at) bodyChanges[row.match_id] = row.body_at;
@@ -45,8 +48,8 @@ export async function GET(request: Request) {
         if (stamp && Date.parse(stamp) > (Date.parse(changes[row.match_id]) || 0)) changes[row.match_id] = stamp;
       }
     }
-    return NextResponse.json({ summaries, chronicles, changes, bodyChanges, headlines, goalClips, phases, completedReports: [...completedReports] },
-      { headers: { "Cache-Control": Object.keys(headlines).length ? "public, max-age=0, s-maxage=12" : "public, max-age=0, s-maxage=35" } });
+    return NextResponse.json({ summaries, chronicles, changes, bodyChanges, headlines, goalClips, phases, notices, completedReports: [...completedReports] },
+      { headers: { "Cache-Control": Object.keys(headlines).length || Object.keys(notices).length ? "public, max-age=0, s-maxage=12" : "public, max-age=0, s-maxage=35" } });
   } catch {
     return NextResponse.json({ summaries: {} }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }

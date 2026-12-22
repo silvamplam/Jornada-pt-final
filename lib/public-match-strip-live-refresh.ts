@@ -129,6 +129,7 @@ export function pendingPublicationIds(matches: readonly (StripMatch & {
     const watching = visiblePhotos?.has(m.id) === true;
     const phase = phases?.get(m.id);
     if (m.status === "scheduled") {
+      if (age>=30000 && age<10800000 && (m.id===bodyMatchId || watching)) return true;
       return m.match_press_links !== undefined && age >= -90 * 60000 && age < 0
         && (!phase || (watching && phase !== "warmup") || age >= -3 * 60000 || new Date(nowMs).getUTCMinutes() % 5 === 0);
     }

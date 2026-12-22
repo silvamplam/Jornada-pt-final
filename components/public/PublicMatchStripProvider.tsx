@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import type { Notice } from "@/lib/liga-kickoff";
 import type { GoalClip } from "@/lib/liga-goal-clips";
 import type { CopyState, PublishedCopy } from "@/lib/liga-match-copy";
 import type { PublicMatchSummary } from "@/lib/public-match-summary-links";
@@ -42,6 +43,7 @@ export function mergeVisibleMatches(current: VisibleMatch[], updates: PublicMatc
 }
 
 const MatchStripContext = createContext<{
+  notices?: Record<string,Notice>;
   goalClips: Record<string,GoalClip[]>;
   currentMatches: VisibleMatch[];
   nowMs: number;
@@ -178,6 +180,7 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
     };
   },[]);
   const [goalClips,setGoalClips] = useState<Record<string,GoalClip[]>>({});
+  const [notices,setNotices] = useState<Record<string,Notice>>({});
   const [stamp, setStamp] = useState(0);
   const completedReports = useRef(new Set<string>());
   const missing = pendingPublicationIds(currentMatches, nowMs, photoPhases.current, visiblePhotos.current, bodyMatchId,
@@ -187,7 +190,8 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
   const edition = currentMatches.filter(m=>missing.split(",").includes(m.id)
     && (m.status==="live" || m.status==="halftime"))
     .map(m=>m.id+"-"+m.status+"-"+m.home_score+"-"+m.away_score).sort().join(",");
-  const summaryMinute = Math.floor((nowMs - 10000) / (edition ? PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS : 60000));
+  const waiting=currentMatches.some(m=>m.status==="scheduled" && nowMs>=Date.parse(m.kickoff_at??"") && missing.split(",").includes(m.id));
+  const summaryMinute = Math.floor((nowMs - 10000) / (edition ? PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS : waiting ? 30000 : 60000));
   useEffect(() => {
     if (!missing || document.visibilityState !== "visible" || !navigator.onLine) return;
     const controller = new AbortController();
@@ -198,14 +202,15 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
           + (edition ? "&edition="+encodeURIComponent(edition) : ""),
           { credentials: "omit", signal: controller.signal });
         if (!response.ok) return;
-        const { goalClips: clips, summaries = {}, chronicles = {}, changes = {}, bodyChanges = {}, headlines = {}, phases = {}, completedReports: complete = [] } = await response.json() as {
-          goalClips?: Record<string,GoalClip[]>;
+        const { notices: waitingNotes, goalClips: clips, summaries = {}, chronicles = {}, changes = {}, bodyChanges = {}, headlines = {}, phases = {}, completedReports: complete = [] } = await response.json() as {
+          notices?: Record<string,Notice>; goalClips?: Record<string,GoalClip[]>;
           completedReports?: string[];
           summaries?: Record<string, PublicMatchSummary>; chronicles?: Record<string,string>;
           headlines?: Record<string,PublishedCopy>;
           changes?: Record<string,string>; bodyChanges?: Record<string,string>; phases?: Record<string,string>;
         };
         if (controller.signal.aborted) return;
+        if (waitingNotes) setNotices(waitingNotes);
         if (clips) setGoalClips(clips);
         for (const id of missing.split(",")) {
           if (Array.isArray(complete) && complete.includes(id)) completedReports.current.add(id);
@@ -238,7 +243,7 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
   }, [missing, summaryMinute, bodyMatchId, edition]);
 
   return (
-    <MatchStripContext.Provider value={{ currentMatches, nowMs, watchPhoto, goalClips }}>
+    <MatchStripContext.Provider value={{ currentMatches, nowMs, watchPhoto, goalClips, notices }}>
       {stamp > 0 ? <RefreshEdition stamp={stamp} /> : null}
       {children}
     </MatchStripContext.Provider>

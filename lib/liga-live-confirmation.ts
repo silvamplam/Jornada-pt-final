@@ -9,7 +9,7 @@ const local=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Lisbon",year:"nume
 const pair=/^\/jogos-em-direto\/(\d+)\/([a-z0-9-]+)-vs-([a-z0-9-]+)$/;
 type Player={id:number;name:string};
 type Team={id:number;name:string;goals:number;startingEleven:Player[];bench:Player[]};
-type Incident={extraTimeMinute?:number|null;eventType:number;eventPeriod:number;minute:number;teamId:number|null;text?:string;
+type Incident={occuredAt?:string;extraTimeMinute?:number|null;eventType:number;eventPeriod:number;minute:number;teamId:number|null;text?:string;
   playerId?:number;goal?:{playerId:number;playerName:string;goalType:number}};
 type Game={
   extraTimeMinutes?:number|null;matchId:number;date:string;period:number;currentPeriodStart:string;minutes:number;
@@ -130,7 +130,13 @@ function verifyPeriod(m:Fixture,r:Report,now:Date,sheet:NonNullable<Awaited<Retu
 }
 
 export async function confirmedPeriod(m:Fixture,r:Report,now:Date,read:(url:string)=>Promise<string>) {
-  if (!r.feed || r.feed.kickoff!==Date.parse(m.kickoff_at) || !["live","halftime"].includes(r.phase)) return null;
+  // A dated zerozero round can carry the first minute before ESPN does.
+  // Limit this fallback to a scoreless start and the explicit Record whistle.
+  if (!r.feed && m.status==="scheduled" && r.phase==="live" && !r.added &&
+      r.minute>=1 && r.minute<=10 && r.home===0 && r.away===0 &&
+      r.date===local.format(new Date(m.kickoff_at)).slice(0,10))
+    r={...r,advance:{kickoff:Date.parse(m.kickoff_at),goals:[]}};
+  else if (!r.feed || r.feed.kickoff!==Date.parse(m.kickoff_at) || !["live","halftime"].includes(r.phase)) return null;
   try {
     const sheet=await matchSheet(m,r,read);
     return sheet && verifyPeriod(m,r,now,sheet);

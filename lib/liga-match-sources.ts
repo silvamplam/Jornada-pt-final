@@ -1,3 +1,4 @@
+import type {Cause} from "./liga-kickoff";
 import {load} from "cheerio";
 import {key, type Fixture, type Report} from "./liga-match-automation";
 import {normalizeAgendaTvText as norm} from "./matchday-agenda-tv-sync";
@@ -14,7 +15,7 @@ const signal=/\b(anulado|invalidado|revertido|em analise|autogolo|fora de jogo|p
 const clean=(s:string)=>s.replace(/\s+/g," ").trim();
 const clock=(s:string)=>/^(\d{1,2})['’′]?(?:\+(\d{1,2})['’′]?)?$/.exec(s.trim().replace(/\s/g,""));
 type Channel="vsports"|"record"|"abola"|"zerozero";
-type Note={source:Channel; minute:number; added:number; text:string};
+type Note={source:Channel; minute:number; added:number; text:string; opening?:string};
 export type MatchNotes=Note[];
 
 // Cache a verified route, never the scoreboard. Always check date, canonical
@@ -89,6 +90,8 @@ export async function independentGoal(m:Fixture,r:Report,read:Read) {
 // prose is rendered, and a note cannot start the clock or change the score.
 export async function matchNotes(m:Fixture,r:Report,now:Date,read:Read,gameUrl?:string|null):Promise<MatchNotes> {
   const out:MatchNotes=[];
+  let start="",ceremony="";
+  const pregame:string[]=[];
   function add(source:Channel,stamp:string,copy:string) {
     const time=clock(stamp);
     if (!time || +time[1]<1 || +time[1]>r.minute+1 || copy.length>1200) return;
@@ -123,15 +126,39 @@ export async function matchNotes(m:Fixture,r:Report,now:Date,read:Read,gameUrl?:
       $("td.col_evento").each((_,el)=>{
         const td=$(el).siblings(".col_minuto").clone();
         td.find(".result").remove();
+        if (!td.text().trim()) {
+          const line=clean($(el).text());
+          const tribute=/^([\p{Lu}][\p{L}’-]+ [\p{Lu}][\p{L}’-]+) homenageado em /u.exec(line);
+          if (tribute) ceremony=tribute[1];
+        }
         add("zerozero",td.text(),clean($(el).text()));
       });
     })(),
     (async()=>{
       const data=await matchSheet(m,r,read);
+      const g=data?.g;
+      if (g) {
+        const events=g.events.filter(e=>e.eventPeriod===6 && e.eventType===0 && e.minute===1 &&
+          norm(e.text??"").startsWith("comeco da primeira parte"));
+        const whistle=events[0]?.occuredAt;
+        if(events.length===1 && whistle && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(whistle) &&
+            (g.period!==6 || g.currentPeriodStart===whistle)) {
+          const delay=Date.parse(whistle+"Z")-Date.parse(g.date+"Z");
+          if(delay>=120000 && delay<10800000 && Date.parse(m.kickoff_at)+delay<=now.getTime())
+            start="O jogo começou às "+whistle.slice(11,16).replace(":","h")+", com "+Math.floor(delay/60000)+" minutos de atraso.";
+        }
+        for(const e of g.events) if (e.minute===0 && e.eventPeriod===0 && e.text) pregame.push(norm(e.text));
+      }
       for(const row of data?.g.events??[]) if (row.text && [6,7].includes(row.eventPeriod))
         add("record",String(row.minute)+(row.extraTimeMinute?"+"+row.extraTimeMinute:""),row.text);
     })(),
   ]);
+  if(start && out.some(n=>n.source==="zerozero" && n.minute===1 && /^(?:comecou (?:o jogo|a partida)|inicio da primeira parte)/.test(n.text))) {
+    const name=norm(ceremony);
+    if(name && pregame.some(t=>(" "+t+" ").includes(" apos a homenagem a "+name+" ")))
+      start+=" Antes do apito inicial, "+ceremony+" foi homenageado no relvado.";
+    out.push({source:"record",minute:0,added:0,text:"",opening:start});
+  }
   return out.sort((a,b)=>a.minute-b.minute || a.source.localeCompare(b.source));
 }
 
@@ -147,4 +174,50 @@ export async function publishedNotes(m:Fixture,r:Report,now:Date,read:Read,url:s
   if (editions.size>32) editions.clear();
   editions.set(m.id,{key:version,at:stamp,notes});
   return notes;
+}
+
+const reasons:[Cause,RegExp][]=[
+  ["tribute",/\bhomenagem\b/],["fog",/\bnevoeiro\b/],
+  ["rain",/\b(?:chuva intensa|forte chuva|chuva forte)\b/],
+  ["light",/\b(?:falha|avaria|problema) (?:na|de|da) iluminacao\b/],
+  ["pitch",/\b(?:estado do relvado|relvado encharcado)\b/],
+  ["fans",/\bentrada dos adeptos\b/],["emergency",/\bemergencia medica\b/],
+  ["video",/\b(?:falha|avaria|problema) (?:no|do) (?:var|videoarbitro)\b/]
+];
+// Identify an explicit causal statement, never mere proximity in a live blog.
+// Match each publisher separately. Two mentions by one publisher are one vote.
+export function reasonForDelay(...groups:string[][]):Cause|"waiting" {
+  const votes=new Map<Cause,number>();
+  for (const lines of groups) {
+    const found=new Set<Cause>();
+    for (const line of lines) for (const part of line.split(/[.!;\n]+/)) {
+      const phrase=norm(part);
+      if (part.includes("?") || /\b(nao|talvez|parece|podera|pode|podia|seria|suspeita|provavelmente|ontem|segunda parte|recomeco|outro jogo|previsto)\b/.test(phrase)) continue;
+      const after=/\b(?:inicio|apito inicial|pontape de saida|jogo|partida)\b.{0,45}\b(?:atras\w*|retard\w*|mais tarde)\b.{0,35}\b(?:devido|por causa|por motivo|em virtude|por|para) (.+)/.exec(phrase);
+      const before=/^(.{1,100})\b(?:atrasou|atrasa|retardou|esta a atrasar) (?:o )?(?:inicio|apito inicial|pontape de saida|jogo)\b/.exec(phrase);
+      const subject=after?.[1]??before?.[1];
+      if (subject) for (const [cause,pattern] of reasons) if(pattern.test(subject)) found.add(cause);
+    }
+    if(found.size>1) return "waiting";
+    for(const c of found) votes.set(c,(votes.get(c)??0)+1);
+  }
+  for(const [cause,v] of votes) if (votes.size===1 && v>=2) return cause;
+  return "waiting";
+}
+
+export async function waitingForKickoff(m:Fixture,now:Date,read:Read) {
+  const age=now.getTime()-Date.parse(m.kickoff_at);
+  if (m.status!=="scheduled" || !m.coverage?.ready || !m.coverage.article || !(age>=30000 && age<10800000)) return null;
+  const [rec,zzPage]=await Promise.all([matchSheet(m,{home:0,away:0},read),sheet(m,read)]);
+  const g=rec?.g;
+  if(!g || g.period!==0 || g.currentPeriodStart || g.minutes!==0 || g.events.some(e=>e.minute>0 || e.eventPeriod>0) || !zzPage) return null;
+  const $=load(zzPage.html);
+  const title=/^(.+?) vs (.+?) ao Vivo :: Liga Portugal Betclic (\d{4}\/\d{2})$/i.exec(clean($("title").first().text()));
+  if (!title || key(title[1],title[2])!==key(m.home,m.away) || title[3]!==season(m) ||
+    $('link[rel="canonical"]').attr("href")!==zzPage.url || !new RegExp("Jornada\\s+"+m.round_no+"\\b").test($("body").text()) ||
+    $("td.col_minuto").toArray().some(el=>/[1-9]/.test($(el).text()))) return null;
+  const lines=$("td.col_evento").slice(0,12).toArray().map(el=>clean($(el).text()));
+  const notes=g.events.slice(0,15).map(e=>e.text??"");
+  if(!lines.length || !notes.length || [...lines,...notes].some(t=>/\b((?:jogo|encontro|partida) (?:foi |esta )?(?:adiad[oa]|cancelad[oa]|suspens[oa])|comecou (?:o jogo|a partida)|ja rola a bola)\b/.test(norm(t)))) return null;
+  return reasonForDelay(lines,notes);
 }

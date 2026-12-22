@@ -59,3 +59,42 @@ test("uma reação rápida exige a ordem, os minutos e adversários diferentes",
   assert.equal(openingShape(["A","B"],[{formation:"4-3-3",roster:[]}]),"");
   assert.equal(originalTime(Buffer.alloc(100)),undefined);
 });
+
+import {kickoffMessage} from "./liga-kickoff";
+import {reasonForDelay} from "./liga-match-sources";
+import {missedCrosses} from "./liga-match-reading";
+import {pendingPublicationIds} from "./public-match-strip-live-refresh";
+test("o aviso exige pré-jogo recente, expira e desaparece ao apito",()=>{
+  const kickoff="2026-12-22T20:45:00Z", checked="2026-12-22T20:49:45Z", now=Date.parse(checked);
+  const notice={kickoff,checked,reason:"waiting" as const};
+  const id="c13bb389-a66b-4527-bfc4-d5f1c8e890fc";
+  const match={id,kickoff_at:kickoff,status:"scheduled"};
+  assert.equal(pendingPublicationIds([match],now,undefined,undefined,id),id);
+  assert.equal(pendingPublicationIds([match],now),"");
+  assert.equal(kickoffMessage("scheduled",kickoff,Date.parse(kickoff),notice),null);
+  assert.equal(kickoffMessage("scheduled",kickoff,now,notice),"O jogo ainda não começou.");
+  assert.match(kickoffMessage("scheduled",kickoff,now,{...notice,reason:"fog"})!,/nevoeiro/);
+  assert.match(kickoffMessage("scheduled",kickoff,now+90000,notice)!,/confirmação/);
+  assert.equal(kickoffMessage("live",kickoff,now,notice),null);
+  assert.equal(kickoffMessage("postponed",kickoff,now,notice),null);
+});
+test("uma homenagem antes do jogo não prova por si que tenha causado o atraso",()=>{
+  const one="O jogo vai começar mais tarde devido ao nevoeiro.";
+  assert.equal(reasonForDelay([one,one],[]),"waiting");
+  assert.equal(reasonForDelay(["Após a homenagem, o jogo está prestes a começar."],["Homenagem ao capitão."]),"waiting");
+  assert.equal(reasonForDelay([one],["O nevoeiro não atrasou o início da partida."]),"waiting");
+  assert.equal(reasonForDelay([one],["A homenagem atrasou o pontapé de saída."]),"waiting");
+  assert.equal(reasonForDelay([one],["O nevoeiro atrasou o pontapé de saída."]),"fog");
+  assert.equal(reasonForDelay(["A homenagem atrasou o início do jogo."],["O início do jogo está atrasado devido à homenagem."]),"tribute");
+});
+test("posse sem remate, cruzamento sem finalização e homónimos",()=>{
+  const stats=[{shots:0,on:0,possession:88.2,passes:45,accurate:42},{shots:0,on:0,possession:11.8,passes:6,accurate:4}];
+  assert.match(reading(["Sporting","Estoril"],stats,[],[0,0],false,5),/88%.*42 dos 45.*não rematou/);
+  assert.equal(reading(["Sporting","Estoril"],stats,[],[0,0],false,1),"");
+  const notes=[{source:"zerozero" as const,minute:7,added:0,text:"suarez muito perto de chegar ao cruzamento de blopa"}];
+  const home=["Luis Suárez","Salvador Blopa"];
+  assert.equal(missedCrosses(notes,[home,[]],6).length,0);
+  assert.equal(missedCrosses(notes,[home,["Outro Suárez"]],7).length,0);
+  assert.equal(missedCrosses(notes,[[home[0]],[home[1]]],7).length,0);
+  assert.match(missedCrosses([...notes,...notes],[home,[]],7)[0].text,/Blopa cruzou, mas Luis Suárez/);
+});

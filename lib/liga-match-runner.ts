@@ -1,4 +1,4 @@
-import {independentGoal, publishedNotes} from "./liga-match-sources";
+import {independentGoal, publishedNotes, waitingForKickoff} from "./liga-match-sources";
 import { confirmedClips } from "./liga-goal-clips";
 import { intervalSummary } from "./liga-match-interval";
 import { bicycleGoals, confirmedAdvance, confirmedPeriod } from "./liga-live-confirmation";
@@ -359,6 +359,23 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
         }
       }
       let actualStart:number|undefined;
+      if (match.status==="scheduled" && !b?.live && r?.phase==="live" && !r.feed && !r.home && !r.away && !b?.home && !b?.away) {
+        const whistle=await confirmedPeriod(match,r,now,leagueRead);
+        if (whistle) {
+          actualStart=whistle.at;
+          b={live:true,url:whistle.url,home:0,away:0};
+          boards.set(pair,b);
+        }
+      }
+      if (!intermediate && !r && !b?.live && match.status==="scheduled" && match.coverage?.ready) {
+        details.push(async()=>{
+          const reason=await waitingForKickoff(match,now,leagueRead).catch(()=>null);
+          if (!reason) return;
+          await write("rpc/liga_kickoff_notice_v1",{method:"POST",body:JSON.stringify({
+            p_id:match.id,p_kickoff:match.kickoff_at,p_article:match.coverage?.article,p_code:reason,p_checked:now.toISOString()
+          })});
+        });
+      }
       if ((r?.phase==="live" || r?.phase==="halftime") && r.feed &&
         (!b || (r.phase==="live" && !b.live) || b.home!==r.home || b.away!==r.away)
         && r.home>=(match.home_score??0) && r.away>=(match.away_score??0)

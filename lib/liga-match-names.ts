@@ -68,6 +68,30 @@ export function videoScorerMatches(m:Fixture,g:Goal,byline:string) {
   return !team.some(p=>p!==shirt && compatible(plain(matchNames(p.name))));
 }
 
+// A shortened forename or reversed order in live commentary must also
+// match a unique official shirt and the same starter/substitute role.
+export function officialVariants(m:Fixture,rosters:RecordPlayer[][]) {
+  const squads=squad(m);
+  return rosters.map((players,i)=>{
+    const aliases=new Map<string,string>();
+    for (const p of players) {
+      const name=p.athlete?.displayName;
+      if (!name || !p.jersey || typeof p.starter!=="boolean" ||
+          players.filter(x=>x.jersey===p.jersey).length!==1) continue;
+      const strip=squads[i]?.find(x=>x.number===Number(p.jersey) && x.starter===p.starter);
+      if (!strip || squads[i].some(x=>x!==strip && plain(x.name)===plain(strip.name))) continue;
+      const full=plain(strip.name).split(" "), feed=plain(name).split(" ");
+      const compatible=feed.length===1 && feed[0].length>=4 && full.includes(feed[0]) ||
+        feed.length===2 && full.length===2 && full[1]===feed[1] && feed[0].length>=2 && full[0].startsWith(feed[0]);
+      if (compatible && full.length>=2) {
+        aliases.set(plain(strip.name),name);
+        if(feed.length===1 && full[0]===feed[0]) aliases.set([...full.slice(1),full[0]].join(" "),name);
+      }
+    }
+    return (s:string)=>aliases.get(plain(s));
+  });
+}
+
 // Substitute names only in the generated copy, after all evidence checks.
 export function matchBylines(m:Fixture,rosters:RecordPlayer[][]) {
   const lists=squad(m);

@@ -1,10 +1,10 @@
-import {reading, openingShape, evidenceAt, corroboratedDetail, type Action} from "./liga-match-reading";
+import {reading, openingShape, missedCrosses, evidenceAt, corroboratedDetail, type Action} from "./liga-match-reading";
 import type {MatchNotes} from "./liga-match-sources";
 import { bicycleKey, savedBicycle, goalTime } from "./liga-match-report";
 import { intervalSummary, type BreakGoal } from "./liga-match-interval";
 import type { Fault, GoalEvidence } from "./liga-match-evidence";
 import { key, type Fixture, type Report } from "./liga-match-automation";
-import { matchBylines } from "./liga-match-names";
+import { matchBylines, officialVariants } from "./liga-match-names";
 import { publicClub } from "./liga-match-copy";
 import { normalizeAgendaTvText as norm } from "./matchday-agenda-tv-sync";
 
@@ -127,10 +127,13 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
 
   const sheets=ids.map(id=>data.rosters?.find(t=>t.team?.id===id)?.roster??[]);
   const rosters=sheets.map(roster=>roster.map(who).filter(validName));
+  const aliases=officialVariants(m,sheets);
   const member=(i:number,name?:string)=>{
     if (!validName(name)) return null;
     const matches=rosters[i].filter(n=>nameKey(n)===nameKey(name));
-    return matches.length===1 ? matches[0] : null;
+    if(matches.length) return matches.length===1 ? matches[0] : null;
+    const alias=aliases[i](name);
+    return alias && rosters[i].filter(n=>n===alias).length===1 ? alias : null;
   };
   const stats=ids.map(id=>{
     const values=data.boxscore?.teams?.find(t=>t.team?.id===id)?.statistics;
@@ -139,7 +142,11 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
       return v && /^\d{1,2}$/.test(v) ? Number(v) : null;
     };
     const possession=Number(values?.find(s=>s.name==="possessionPct")?.displayValue);
-    return {shots:get("totalShots"),on:get("shotsOnTarget"),reds:get("redCards"),yellows:get("yellowCards"),possession};
+    const passes=(k:string)=>{
+      const v=values?.find(s=>s.name===k)?.displayValue;
+      return v && /^\d{1,4}$/.test(v)?Number(v):null;
+    };
+    return {passes:passes("totalPasses"),accurate:passes("accuratePasses"),shots:get("totalShots"),on:get("shotsOnTarget"),reds:get("redCards"),yellows:get("yellowCards"),possession};
   });
   const carryingFirstHalf=part===2 && !!f.goals?.length && f.goals.every(g=>g.minute<=45);
   const reviewHalf=half || carryingFirstHalf;
@@ -167,7 +174,11 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
     if (i<0 || (p.team.id && p.team.id!==ids[i]) || seen.has(id)) continue;
     const club=clubs[i], player=member(i,who(p.participants?.[0]));
     const subject=text.split(/Assisted by| is saved| replaces /i)[0];
-    const named=player && (" "+nameKey(subject)+" ").includes(" "+nameKey(player)+" ") ? player : null;
+    const explicit=/^Attempt (?:blocked|missed|saved)\. ([^()]{1,65}) \(([^()]{1,65})\) /i.exec(text);
+    const injury=/^Delay in match because of an injury ([^()]{1,65}) \(([^()]{1,65})\)\.?$/i.exec(text);
+    const named=player && ((" "+nameKey(subject)+" ").includes(" "+nameKey(player)+" ") ||
+      (explicit && key(explicit[2],"")===key(team,"") && member(i,explicit[1])===player)) ? player :
+      !player && kind==="start-delay" && injury && key(injury[2],"")===key(team,"") ? member(i,injury[1]) : null;
     const sort=p.period!.number!*10000+time.sort;
     if (sort<=intro && !reviewHalf) continue;
     const lower=text.toLowerCase(), {when}=time;
@@ -179,7 +190,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
     const {how,where}=shot(text);
     const second=member(i,who(p.participants?.[1]));
     const notesHere=named?evidenceAt(notes,time.minute,time.added,named):[];
-    const attempt={sort,side:i,player:named??"",box:/centre of the box|side of the box|six yard box|very close range/i.test(text)};
+    const attempt={sort,side:i,player:named??"",outside:/outside the box/i.test(text),box:/centre of the box|side of the box|six yard box|very close range/i.test(text)};
     const setup=shotContext(text,second===named?null:second);
     const action=how==="cabeceamento"?"cabeceou":how.replace("remate","rematou");
     const timed=when.charAt(0).toUpperCase()+when.slice(1)+", ";
@@ -372,7 +383,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
       add(close?2:1,introShot+". A bola saiu "+result+".",
         close?named+" fica perto de marcar para o "+club:undefined);
     } else if (kind==="shot-blocked" && named && /^Attempt blocked\./i.test(text)) {
-      actions.push(attempt);
+      actions.push({...attempt,blocked:true});
       add(1,introShot+", mas a bola foi intercetada.");
     } else if (kind==="start-delay" && named && /because of an injury/i.test(text)) {
       add(2,"O jogo foi interrompido "+when+" para prestar assistência a "+named+", do "+club+".");
@@ -387,7 +398,9 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
       add(4,(named??"O "+club)+" falhou um penálti "+when+(/saved/i.test(text)?". O guarda-redes do "+clubs[1-i]+" defendeu.":"."),(named??club)+" falha penálti frente ao "+clubs[1-i]);
     } else if (kind==="substitution" && /^Substitution,/i.test(text)) {
       const off=member(i,who(p.participants?.[1]));
-      if (named && off && named!==off && (nameKey(text)+" ").includes(nameKey(named)+" replaces "+nameKey(off)+" ")) {
+      const change=/^Substitution, (.+?)\. (.+?) replaces (.+?)(?: because of an injury)?\.$/i.exec(text);
+      if (named && off && named!==off && change && key(change[1],"")===key(team,"") &&
+          member(i,change[2])===named && member(i,change[3])===off) {
         actions.push({sort,side:i,player:named,entry:true});
         if (/because of an injury/i.test(text))
           add(3,off+" saiu lesionado "+when+". "+named+" entrou para o seu lugar no "+club+".");
@@ -406,7 +419,14 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
     || goals.size!==(reviewHalf?f.goals.length:f.goals.filter(g=>((g.minute>45?20000:10000)+g.minute*100+g.added)>intro).length))) return null;
   const used=new Set([...combined.values()].flat());
   const selected=selection(facts.filter(x=>!used.has(x.id)));
+  const additions=missedCrosses(notes,sheets.map(s=>s.filter(x=>x.starter).map(who).filter(validName)),minute)
+    .filter(x=>x.sort>intro && !actions.some(a=>a.sort===x.sort && a.goal));
   const lines:string[]=[], sources=selected.flatMap(x=>[x.id,...(combined.get(x.id)??[])]);
+  if (additions.length && (sources.length || m.coverage?.ready)) {
+    for(const a of additions) selected.push({...a,id:"",weight:1});
+    selected.sort((a,b)=>b.sort-a.sort || b.weight-a.weight);
+    if (!sources.length) sources.push("shape");
+  }
   for (let n=0;n<selected.length;n++) {
     const current=saves.get(selected[n].id), prior=saves.get(selected[n+1]?.id);
     if (current && prior && prior.keeper===current.keeper && prior.side===current.side
@@ -475,8 +495,13 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
   }
   if ((heading.title?.length??0)>145 || (heading.subtitle?.length??0)>320) heading={};
   if (!intro) {
-    const overview=reading(clubs,stats,actions,[r.home,r.away],half);
-    if (overview) lines.splice(half?1:0,0,overview);
+    const overview=reading(clubs,stats,actions,[r.home,r.away],half,minute);
+    if (overview) { lines.splice(half?1:0,0,overview); if (!sources.length) sources.push("shots"); }
+    const start=notes.find(x=>x.opening)?.opening;
+    if (start && (sources.length || m.coverage?.ready)) {
+      lines.push(start);
+      if(!sources.length) sources.push("shape");
+    }
     const shape=openingShape(clubs,ids.map(id=>data.rosters?.find(t=>t.team?.id===id)));
     if (shape && (sources.length || m.coverage?.ready)) {
       lines.push(shape);

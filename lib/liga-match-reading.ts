@@ -1,8 +1,8 @@
 import type {MatchNotes} from "./liga-match-sources";
 import {normalizeAgendaTvText as norm} from "./matchday-agenda-tv-sync";
 
-type Sides={shots:number|null;on:number|null;possession:number};
-export type Action={sort:number;side:number;player:string;keeper?:string;save?:boolean;goal?:boolean;on?:boolean;entry?:boolean;box?:boolean};
+type Sides={shots:number|null;on:number|null;possession:number;passes?:number|null;accurate?:number|null};
+export type Action={sort:number;side:number;player:string;keeper?:string;save?:boolean;goal?:boolean;on?:boolean;entry?:boolean;box?:boolean;outside?:boolean;blocked?:boolean};
 const list=(names:string[])=>names.length<2?names.join(""):names.slice(0,-1).join(", ")+" e "+names.at(-1);
 const numbers=["nenhum","um","dois","três","quatro","cinco","seis","sete","oito","nove","dez"];
 const count=(n:number,s:string)=>n===1?"um "+s:(numbers[n]??n)+" "+s+"s";
@@ -10,7 +10,7 @@ const at=(s:number)=>Math.floor(s%10000/100)+(s%100?"+"+s%100:"");
 
 // Separate what the numbers prove from tactical interpretation. No inferred
 // control from possession alone or inference of a formation from a change.
-export function reading(clubs:string[],stats:Sides[],actions:Action[],score:number[],half:boolean) {
+export function reading(clubs:string[],stats:Sides[],actions:Action[],score:number[],half:boolean,minute=0) {
   const events=[...actions].sort((a,b)=>a.sort-b.sort);
   const recent=events.filter(x=>x.goal).at(-1);
   const lines:string[]=[];
@@ -45,8 +45,21 @@ export function reading(clubs:string[],stats:Sides[],actions:Action[],score:numb
       a.shots>=0 && b.shots>=0 && a.on!==null && b.on!==null && a.on<=a.shots && b.on<=b.shots &&
       a.on>=score[0] && b.on>=score[1] && Math.abs(a.possession+b.possession-100)<1) {
     const side=a.possession>b.possession?0:1, focus=stats[side], rival=stats[1-side];
-    const inside=shots.filter(e=>e.side===side && e.box).length;
-    if (focus.possession>=55 && focus.possession<=95 && focus.shots!>=3 &&
+    const ours=shots.filter(e=>e.side===side), inside=ours.filter(e=>e.box).length;
+    if (minute>=4 && minute<=20 && !recent && shots.length===0 && focus.possession>=60 && focus.possession<100 &&
+        focus.passes && rival.passes && focus.passes>=25 && focus.passes>rival.passes && focus.accurate && focus.accurate<=focus.passes) {
+      lines.push("O "+clubs[side]+" teve "+Math.round(focus.possession)+"% de posse de bola e acertou "+focus.accurate+
+        " dos "+focus.passes+" passes, mas ainda não rematou. O "+clubs[1-side]+" também não chegou ao remate.");
+    } else if (ours.length===focus.shots && ours.length>=3 && ours.every(e=>e.outside) && focus.on===0) {
+      const blocks=ours.filter(e=>e.blocked).length;
+      lines.push("O "+clubs[side]+" só rematou de fora da área. "+(blocks>=2?"A defesa do "+clubs[1-side]+
+        " bloqueou "+(blocks===ours.length?"todos os remates":(numbers[blocks]??blocks)+" dos "+ours.length+" remates")+".":"Nenhuma das tentativas foi à baliza."));
+    } else if (ours.length===focus.shots && shots.length>=3 && !recent && shots.slice(-3).every(e=>e.side===side && e.box) &&
+        focus.possession<55 && shots.at(-3)!.sort<shots.at(-1)!.sort) {
+      lines.push("O "+clubs[side]+" fez os últimos três remates do jogo, todos dentro da área, entre os "+
+        at(shots.at(-3)!.sort)+" e os "+at(shots.at(-1)!.sort)+" minutos.");
+    }
+    if (focus.possession>=55 && focus.possession<=95 && !ours.every(e=>e.outside) && focus.shots!>=3 &&
         shots.filter(e=>e.side===side).length===focus.shots) {
       const contrast=focus.on!<rival.on!?", mas o "+clubs[1-side]+" fez mais remates à baliza ("+rival.on+" contra "+focus.on+")":
         inside>=3?" e rematou "+(inside===3?"três":inside)+" vezes dentro da área":"";
@@ -77,10 +90,33 @@ export function openingShape(clubs:string[],rows:(Lineup|undefined)[]) {
     const strikers=group(/^(?:Center Left |Center Right |Center )?Forward$/);
     const attacking=group(/^Attacking Midfielder$/);
     const backs=group(/^Left Back$/);
-    const front=strikers.length===1 && attacking.length===1?attacking[0]+" jogou nas costas de "+strikers[0]+"."
-      :strikers.length===2?list(strikers)+" formaram a dupla de ataque.":"";
+    const front=strikers.length===1 && attacking.length===1 && row.formation.endsWith("-1")?attacking[0]+" jogou nas costas de "+strikers[0]+"."
+      :strikers.length===2 && row.formation.endsWith("-2")?list(strikers)+" formaram a dupla de ataque.":"";
     const left=backs.length===1?backs[0]+" ocupou o lado esquerdo da defesa.":"";
     lines.push(["O "+clubs[side]+" começou em "+row.formation+".",front,left].filter(Boolean).join(" "));
   }
   return lines.join(" ");
+}
+
+// A dangerous cross can beat the defence without registering as a shot.
+// Require two different, unambiguous starters on the same side and an
+// explicit missed connection. This never contributes to shot or goal totals.
+export function missedCrosses(notes:MatchNotes,starters:string[][],minute:number) {
+  const players=starters.flatMap((team,side)=>team.map(name=>({name,side,key:norm(name)})));
+  const find=(s:string)=>{
+    const matches=players.filter(x=>x.key===s || (s.length>=4 && x.key.endsWith(" "+s)));
+    return matches.length===1 ? matches[0] : null;
+  };
+  const crosses=new Map<string,{sort:number;text:string}>();
+  for (const note of notes) {
+    if (note.minute<1 || note.minute>minute || note.minute>=45 || note.added) continue;
+    const line=/^([a-z ]{3,42}?) (?:muito perto de chegar|por pouco nao chegou|nao chegou|nao conseguiu chegar) ao cruzamento (?:[a-z]+ )?de ([a-z]{3,30})(?: (?:o primeiro|a primeira|na area|e a bola|mas|com|para)\b|$)/.exec(note.text);
+    if (!line) continue;
+    const target=find(line[1]),pass=find(line[2]);
+    if (!target || !pass || pass===target || target.side!==pass.side) continue;
+    const when=note.minute===1?"No primeiro minuto":"Aos "+note.minute+" minutos";
+    crosses.set([note.minute,target.name,pass.name].join("/"),{sort:10000+note.minute*100,
+      text:when+", "+pass.name+" cruzou, mas "+target.name+" não chegou à bola."});
+  }
+  return [...crosses.values()];
 }
