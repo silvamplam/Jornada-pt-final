@@ -1,3 +1,4 @@
+import { abolaPath } from "./article-paths";
 import { load } from "cheerio";
 
 import { parseAbolaArticle } from "@/lib/redacao-automatica/adapters/abola-article-parser";
@@ -13,7 +14,6 @@ import type {
 const ABOLA_SOURCE_CODE = "abola";
 const ABOLA_HOSTNAME = "www.abola.pt";
 const ABOLA_LISTING_PATH = "/ultimas-noticias/";
-const ABOLA_ARTICLE_PATH_PATTERN = /^\/noticias\/[^/]+-(\d{19})\/?$/;
 const IGNORED_HREF_SCHEMES = /^(?:javascript|mailto|tel|data):/i;
 
 function adapterError<T>({
@@ -70,7 +70,7 @@ function hasAbolaHostname(url: URL): boolean {
 }
 
 function getAbolaArticleId(url: URL): string | null {
-  return ABOLA_ARTICLE_PATH_PATTERN.exec(url.pathname)?.[1] ?? null;
+  return abolaPath.exec(url.pathname)?.[1] ?? null;
 }
 
 export const abolaAdapter: SourceAdapter = {

@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 import { abolaAdapter } from "@/lib/redacao-automatica/adapters/abola";
+import { maisfutebolAdapter } from "@/lib/redacao-automatica/adapters/maisfutebol";
+import { findRegisteredSource } from "@/lib/redacao-automatica/source-registry";
 import { recordAdapter } from "@/lib/redacao-automatica/adapters/record";
 import type { SourceAdapter } from "@/lib/redacao-automatica/adapters/source-adapter";
 import type {
@@ -704,13 +706,17 @@ for (const [label, marker, replacement, code] of [
   });
 }
 
-test("Record mantém as regras de descoberta e normalização anteriores", () => {
+test("Record aceita Mercado e Internacional diretos e mantém a exclusão de multimédia", () => {
   const baseUrl = RECORD_SOURCE.homepage;
-  const excluded = ["/internacional/detalhe/exemplo", "/multimedia/videos/detalhe/exemplo"];
-  const links = [RECORD_MINIMAL_URL, ...excluded].map((url) => `<a href="${url}">Exemplo</a>`).join("");
+  const allowed = [RECORD_MINIMAL_URL, "/mercado/detalhe/mercado-a-mexer", "/internacional/detalhe/reforco"];
+  const excluded = ["/mercado/", "/mercado/detalhe/", "/multimedia/videos/detalhe/exemplo", "/internacional/detalhe/a/b", "https://outra.pt/mercado/detalhe/transferencia"];
+  const links = [...allowed, ...excluded].map((url) => `<a href="${url}">Exemplo</a>`).join("");
   const found = recordAdapter.discoverArticleLinks({ source: RECORD_SOURCE, page: loadedPage(links, baseUrl) });
   assert.ok(found.ok);
-  assert.deepEqual(found.value.map((link) => link.originalUrl), [RECORD_MINIMAL_URL]);
+  assert.deepEqual(found.value.map((link) => link.originalUrl), allowed);
+  for (const url of allowed) {
+    assert.equal(recordAdapter.normalizeArticleUrl({ source: RECORD_SOURCE, url, baseUrl }).ok, true);
+  }
   for (const url of excluded) {
     assert.equal(recordAdapter.normalizeArticleUrl({ source: RECORD_SOURCE, url, baseUrl }).ok, false);
   }
@@ -876,4 +882,29 @@ test("A Bola rejeita URL final pertencente a outra fonte", async () => {
     recoverable: false,
     detail: /url final/i,
   });
+});
+
+test("Maisfutebol em arquivo junta destaques às últimas sem repetir URLs ou incluir ecrãs de vídeo", () => {
+  const source = findRegisteredSource("maisfutebol");
+  assert.ok(source);
+  const html = `
+    <div class="manchete">
+      <a href="/liga/porto/noticia-de-teste">Porto em destaque na capa</a>
+      <a href="/videos/porto/video-do-jogo">Vídeo do jogo</a>
+    </div>
+    <div class="destaqueDiv">
+      <a href="/liga/porto/noticia-de-teste?ref=hp">Outra apresentação da mesma notícia</a>
+      <a href="https://outro.example/liga/porto/noticia-de-teste">Outro jornal</a>
+    </div>
+    <div class="cronicaDiv"><a href="/liga/braga/golo-na-compensacao">Crónica do Braga</a></div>
+    <div class="titleNews"><div class="smallNewsList">
+      <a onclick="eventLabel: 'ultimas_artigo_1'" href="/liga/aves/ultima-hora">Última hora</a>
+    </div></div>`;
+  const result = maisfutebolAdapter.discoverArticleLinks({ source, page: loadedPage(html, source.homepage) });
+  assert.ok(result.ok);
+  assert.deepEqual(result.value.map((item) => item.originalUrl), [
+    "/liga/porto/noticia-de-teste",
+    "/liga/braga/golo-na-compensacao",
+    "/liga/aves/ultima-hora",
+  ]);
 });

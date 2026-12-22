@@ -84,7 +84,7 @@ export const media = {
   ...groups.official,
 };
 export type Medium = keyof typeof media;
-export type Feed = Exclude<Medium, "abola" | "record">;
+export type Feed = Exclude<Medium, "record">;
 
 export const byName = (a: Medium, b: Medium) => media[a].localeCompare(media[b], "pt");
 export const groupIds = Object.keys(groups) as Group[];

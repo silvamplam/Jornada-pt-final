@@ -1,3 +1,4 @@
+import { recordPath } from "./article-paths";
 import { load } from "cheerio";
 
 import { parseRecordArticle } from "@/lib/redacao-automatica/adapters/record-article-parser";
@@ -12,8 +13,6 @@ import type {
 
 const RECORD_SOURCE_CODE = "record";
 const RECORD_HOSTNAME = "www.record.pt";
-const RECORD_ARTICLE_PATHNAME =
-  /^\/(?:(?:futebol|internacional|modalidades)\/.+\/detalhe|modalidades\/detalhe)\/[^/]+\/?$/;
 const RECORD_HOMEPAGE_REFERENCE = /^HP_/i;
 const IGNORED_HREF_SCHEMES = /^(?:javascript|mailto|tel|data):/i;
 
@@ -67,7 +66,7 @@ function hasRecordHostname(url: URL): boolean {
 }
 
 function hasRecordArticlePathname(url: URL): boolean {
-  return RECORD_ARTICLE_PATHNAME.test(url.pathname);
+  return recordPath.test(url.pathname);
 }
 
 function removeHomepageReference(url: URL): URL {

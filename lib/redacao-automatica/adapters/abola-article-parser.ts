@@ -1,3 +1,4 @@
+import { abolaPath } from "./article-paths";
 import { load } from "cheerio";
 
 import type { AdapterArticleInput } from "@/lib/redacao-automatica/adapters/source-adapter";
@@ -37,7 +38,6 @@ type ParsedPublishedAt = Readonly<{
 const ABOLA_SOURCE_CODE = "abola";
 const ABOLA_DOMAIN = "abola.pt";
 const ABOLA_HOSTNAME = "www.abola.pt";
-const ABOLA_ARTICLE_PATH_PATTERN = /^\/noticias\/[^/]+-(\d{19})\/?$/;
 // This threshold rejects descriptions masquerading as bodies while allowing short news updates.
 const MINIMUM_BODY_TEXT_LENGTH = 120;
 const MAX_JSON_LD_DEPTH = 12;
@@ -162,7 +162,7 @@ function normalizeAbolaArticleUrl(value: unknown): ValidatedArticleUrl | null {
     return null;
   }
 
-  const articleMatch = ABOLA_ARTICLE_PATH_PATTERN.exec(normalizedParsedUrl.pathname);
+  const articleMatch = abolaPath.exec(normalizedParsedUrl.pathname);
   if (!articleMatch) {
     return null;
   }

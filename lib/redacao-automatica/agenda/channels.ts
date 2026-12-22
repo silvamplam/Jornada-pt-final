@@ -9,6 +9,7 @@ export type Channel = {
 };
 
 export const channels: Record<Feed, Channel> = {
+  abola: { url: "https://www.abola.pt/sitemap-news.xml", format: "news", minutes: 10 },
   zerozero: { url: "https://www.zerozero.pt/rss/noticias.php", minutes: 5 },
   maisfutebol: { url: "https://maisfutebol.iol.pt/rss.xml", minutes: 5 },
   bolanarede: { url: "https://bolanarede.pt/feed/", minutes: 5 },

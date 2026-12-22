@@ -22,10 +22,11 @@ import {
   isOfficial,
   scopeMembers,
 } from "@/lib/redacao-automatica/agenda/catalog";
+import { CoverBoard } from "./CoverBoard";
 import styles from "./agenda.module.css";
 
 const endpoint = "/api/admin/editorial/redacao-automatica/mesa/agenda";
-const titles = { current: "Atualidade", edits: "Atualizações", context: "Contexto" };
+const titles = { current: "Atualidade", edits: "Atualizações", context: "Contexto", covers: "Capas" };
 const defaults: AgendaFilter = { query: "", source: "", sector: "", order: "recent" };
 const formats = {
   day: new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", day: "2-digit", month: "2-digit" }),
@@ -43,8 +44,8 @@ function time(date: string | number, day = false) {
 function count(n: number, singular: string, plural: string) {
   return n + " " + (n === 1 ? singular : plural);
 }
-const feeds = (Object.keys(media) as Medium[]).filter((k): k is Feed => k !== "abola" && k !== "record");
-type Action = "read" | "enable" | "pause" | "collect";
+const feeds = (Object.keys(media) as Medium[]).filter((k): k is Feed => k !== "record");
+type Action = "read" | "enable" | "pause" | "collect" | "record";
 type Selection = Pick<AgendaSnapshot, "view" | "minutes" | "scope">;
 const shortcuts = [
   ["", "Todos os meios"],
@@ -86,10 +87,14 @@ export default function Agenda() {
             }),
       });
       if (!response.ok) throw new Error();
-      const { snapshot, busy } = await response.json();
+      const { snapshot, busy, skipped } = await response.json();
       selection.current = next;
       setSnapshot(snapshot);
       if (busy) setMessage("Há uma recolha em curso. A lista mostra o último resultado guardado.");
+      else if (action === "record" && skipped)
+        setMessage("A consulta do Record está indisponível neste momento. Mantém-se a última leitura guardada.");
+      else if (action === "record" && !snapshot.status.cover_record?.error)
+        setMessage("Capa do Record consultada. A atualização é manual.");
       else if (action === "collect")
         setMessage("Consulta concluída. Cada canal respeita o seu intervalo de atualização.");
     } catch {
@@ -208,7 +213,7 @@ export function AgendaBoard({ data, load, pending = false, message, offline = fa
   const scope = filter.source || data.scope || "";
   const official = isOfficial(scope);
   const available = scopeMembers(scope);
-  const active = feeds.filter((f) => available.includes(f));
+  const active = feeds.filter((f) => available.includes(f) && (f !== "abola" || data.coversEnabled));
   const { topics, total, outlets, edits, since } = useMemo(() => agendaView(data, filter), [data, filter]);
   const names = useMemo(() => (!filter.query ? frequentNames(topics) : []), [topics, filter.query]);
   const max = Math.max(1, ...topics.map((t) => t.items.length));
@@ -220,6 +225,7 @@ export function AgendaBoard({ data, load, pending = false, message, offline = fa
   const good = active.filter((f) => status[f]?.okAt && !status[f]?.error);
   const late = active.filter((f) => status[f] && Date.parse(status[f]!.due) < Date.parse(at) - 6 * 60000);
   const context = view === "context";
+  const covers = view === "covers";
   const multiple = official ? "em várias fontes" : "em vários meios";
   function change(patch: Partial<AgendaFilter>) {
     setFilter({ ...filter, ...patch });
@@ -230,6 +236,12 @@ export function AgendaBoard({ data, load, pending = false, message, offline = fa
     setPage(0);
     setSelected("");
     load({ scope, ...target });
+  }
+  function switchView(target: View) {
+    if (target === "covers" || covers) {
+      change(defaults);
+      navigate({ view: target, minutes, scope: "" });
+    } else navigate({ view: target, minutes });
   }
   function choose(topic: AgendaTopic) {
     setSelected(topic.items[0].url);
@@ -243,7 +255,7 @@ export function AgendaBoard({ data, load, pending = false, message, offline = fa
     }
     navigate({ view, minutes, scope: next });
   }
-  const action = (name: Action) => load({ view, minutes, scope }, name);
+  const action = (name: Action) => load({ view, minutes, scope: covers ? "" : scope }, name);
   const metric = (n: number, one: string, many: string) => (
     <div>
       <b>{n}</b>
@@ -286,17 +298,24 @@ export function AgendaBoard({ data, load, pending = false, message, offline = fa
           )}
         </section>
         <nav className={styles.tabs} aria-label="Tipo de consulta">
-          {(Object.keys(titles) as View[]).map((k) => (
+          {(Object.keys(titles) as View[]).filter(k=> k!=="covers" || data.coversEnabled).map((k) => (
             <button
               key={k}
               disabled={pending}
               aria-pressed={k === view}
-              onClick={() => navigate({ minutes, view: k })}
+              onClick={() => switchView(k)}
             >
               {titles[k]}
             </button>
           ))}
         </nav>
+        {covers ? (
+          <>
+            {message && <p role="status" className={styles.note}>{message}</p>}
+            <CoverBoard data={data} busy={pending} consultRecord={offline ? undefined : () => action("record")} time={time} />
+          </>
+        ) : (
+          <>
         <nav className={styles.scopes} aria-label="Cobertura">
           {shortcuts.map(([id, label]) => (
             <button
@@ -490,7 +509,7 @@ export function AgendaBoard({ data, load, pending = false, message, offline = fa
                 </h2>
                 <p>
                   {!Object.keys(status).length
-                    ? "Ainda não houve recolhas RSS. Usa Atualizar para a primeira consulta."
+                    ? "Ainda não houve recolhas. Usa Atualizar para a primeira consulta."
                     : "Podes mudar o período ou limpar os filtros."}
                 </p>
               </div>
@@ -523,6 +542,8 @@ export function AgendaBoard({ data, load, pending = false, message, offline = fa
             </aside>
           )}
         </div>
+          </>
+        )}
         <footer>
           {offline
             ? "Amostra fixa. Cada ligação abre a publicação original."
@@ -574,7 +595,7 @@ export function AgendaBoard({ data, load, pending = false, message, offline = fa
                 {groupLabels[id]} · {groupMembers(id).length}
               </summary>
               {groupMembers(id).map((code) => {
-                if (code === "record" || code === "abola")
+                if (code === "record" || (code === "abola" && !data.coversEnabled))
                   return (
                     <div key={code}>
                       <strong>{media[code]}</strong>
@@ -594,8 +615,10 @@ export function AgendaBoard({ data, load, pending = false, message, offline = fa
           ))}
           <p>
             {offline
-              ? "A amostra usa apenas os canais automáticos."
-              : "A BOLA e Record entram através das peças já recolhidas manualmente na Mesa."}
+              ? "Amostra de leituras guardadas."
+              : data.coversEnabled
+                ? "A Agenda lê o mapa XML de A BOLA e o RSS do Maisfutebol. A importação de artigos de A BOLA e do Record na Mesa continua manual. A consulta de capas não importa artigos."
+                : "A BOLA e Record entram através das peças já recolhidas manualmente na Mesa."}
           </p>
           <h3>O que entra em cada contagem</h3>
           <p>

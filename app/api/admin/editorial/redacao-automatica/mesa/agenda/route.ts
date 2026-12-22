@@ -5,20 +5,24 @@ import { configureAgenda, readAgenda, runAgenda } from "@/lib/redacao-automatica
 export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store" };
 
-async function respond(request: Request, action: "read" | "collect" | "enable" | "pause") {
+async function respond(request: Request, action: "read" | "collect" | "enable" | "pause" | "record") {
   const params = new URL(request.url).searchParams;
   const view = (params.get("view") ?? "current") as View;
   const minutes = Number(params.get("minutes") ?? "60");
   const scope = params.get("scope") ?? "";
-  if (!scopeMembers(scope).length) return new Response(null, { status: 400, headers });
-  if (!["current", "context", "edits"].includes(view) || !periods.some((n) => n === minutes)) {
+  if (!scopeMembers(scope).length || (action === "record" && view !== "covers"))
+    return new Response(null, { status: 400, headers });
+  if (!["current", "context", "edits", "covers"].includes(view) || !periods.some((n) => n === minutes)) {
     return new Response(null, { status: 400, headers });
   }
   try {
     if (action === "enable" || action === "pause") await configureAgenda(action === "enable");
-    const result = action === "collect" || action === "enable" ? await runAgenda(null) : null;
+    const result =
+      action === "collect" || action === "enable" || action === "record"
+        ? await runAgenda(null, action === "record")
+        : null;
     const snapshot = await readAgenda(view, minutes, scope);
-    return Response.json({ snapshot, busy: result === "busy" }, { headers });
+    return Response.json({ snapshot, busy: result === "busy", skipped: result === "skipped" }, { headers });
   } catch {
     return Response.json({ error: "agenda_unavailable" }, { status: 503, headers });
   }
@@ -42,7 +46,7 @@ export async function POST(request: Request) {
     return new Response(null, { status: 403, headers });
   }
   const action: unknown = (await request.json().catch(() => null))?.action;
-  if (action !== "collect" && action !== "enable" && action !== "pause") {
+  if (action !== "collect" && action !== "enable" && action !== "pause" && action !== "record") {
     return new Response(null, { status: 400, headers });
   }
   return respond(request, action);

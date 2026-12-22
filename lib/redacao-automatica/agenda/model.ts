@@ -1,3 +1,4 @@
+import type { CoverCode, Placement } from "./covers";
 import { normalizeNewsroomTopicText as normalize } from "../newsroom-topic-search";
 
 import { groups, media, scopeMembers, type Feed, type Medium } from "./catalog";
@@ -25,20 +26,23 @@ export type AgendaSnapshot = {
   scope?: string;
   at: string;
   enabled: boolean;
-  status: Partial<Record<Feed, Health>>;
+  status: Partial<Record<Feed | CoverCode, Health>>;
+  coversEnabled?: boolean;
+  placements?: Placement[];
   articles: Mention[];
   truncated: boolean;
   view: View;
   minutes: number;
 };
 
-export type View = "current" | "edits" | "context";
+export type View = "current" | "edits" | "context" | "covers";
 export const periods = [15, 60, 180, 360] as const;
 export function occurrence(item: Mention, view: View): number {
   return Date.parse((view === "edits" ? item.revised : item.published) ?? "");
 }
 
 export function inWindow(item: Mention, view: View, minutes: number, now: number) {
+  if (view === "covers") return false;
   const cutoff = now - minutes * 60000;
   const time = occurrence(item, view);
   return view === "context"

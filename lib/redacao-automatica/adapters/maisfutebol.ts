@@ -12,6 +12,8 @@ import type {
 const MAISFUTEBOL_SOURCE_CODE = "maisfutebol";
 const MAISFUTEBOL_HOSTNAME = "maisfutebol.iol.pt";
 const MAISFUTEBOL_LATEST_NEWS_SELECTOR = ".titleNews .smallNewsList";
+// Saved HTML only. The live Agenda continues to consult the RSS channel exclusively.
+const ARCHIVE_FEATURES = ".manchete, .destaqueDiv, .cronicaDiv";
 const MAISFUTEBOL_ARTICLE_EVENT_LABEL_PATTERN = /^ultimas_artigo_\d+$/i;
 const MAISFUTEBOL_EVENT_LABEL_VALUE_PATTERN =
   /["']?eventLabel["']?\s*:\s*["']([^"']+)["']/i;
@@ -205,7 +207,7 @@ export const maisfutebolAdapter: SourceAdapter = {
 
     try {
       const $ = load(page.body);
-      const latestNewsZones = $(MAISFUTEBOL_LATEST_NEWS_SELECTOR);
+      const latestNewsZones = $(MAISFUTEBOL_LATEST_NEWS_SELECTOR + ", " + ARCHIVE_FEATURES);
 
       if (latestNewsZones.length === 0) {
         return adapterError({
@@ -231,6 +233,7 @@ export const maisfutebolAdapter: SourceAdapter = {
       }
 
       const links: DiscoveredArticleLink[] = [];
+      const seen = new Set<string>();
 
       anchors.each((_index, element) => {
         const href = $(element).attr("href")?.trim() ?? "";
@@ -240,7 +243,9 @@ export const maisfutebolAdapter: SourceAdapter = {
         }
 
         const eventLabel = extractEventLabel($(element).attr("onclick"));
-        if (!eventLabel) {
+        const highlighted = $(element).closest(ARCHIVE_FEATURES).length > 0;
+        const anchorText = $(element).text().replace(/\s+/gu, " ").trim();
+        if (!eventLabel && !(highlighted && anchorText.length >= 10)) {
           return;
         }
 
@@ -253,12 +258,16 @@ export const maisfutebolAdapter: SourceAdapter = {
           return;
         }
 
+        const path = resolvedUrl.pathname.replace(/\/$/, "");
+        if (seen.has(path)) return;
+        seen.add(path);
         links.push({
           originalUrl: href,
           sourceMetadata: {
             discoveryMethod: "anchor",
             listingPath,
-            eventLabel,
+            ...(eventLabel ? { eventLabel } : {}),
+            ...(anchorText ? { anchorText: anchorText.slice(0, 420) } : {}),
           },
         });
       });

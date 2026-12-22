@@ -141,8 +141,8 @@ test("o relógio de cada fonte, os pedidos condicionais e os erros são independ
     },
   };
   const one = await collectAgenda({}, now, opts);
-  assert.equal(calls.length, Object.keys(channels).length);
-  assert.ok(calls.every((link) => !/(record\.pt|abola\.pt|ojogo\.pt)/.test(link)));
+  assert.equal(calls.length, Object.keys(channels).length + 2);
+  assert.ok(calls.every((link) => !/(record\.pt|ojogo\.pt)/.test(link)));
   assert.deepEqual(
     calls.filter((link) => link.includes("maisfutebol")),
     ["https://maisfutebol.iol.pt/rss.xml"],
@@ -185,7 +185,7 @@ test("duas histórias de Amorim dão duas menções ao nome, sem fundir as hist�
 test("só a primeira expiração sem leitura anterior permite uma nova tentativa no ciclo seguinte", async () => {
   const state = { checked: at(0), due: at(-120), okAt: null, error: "timeout", failures: 1, count: 0 };
   const progress: Progress = Object.fromEntries(
-    Object.keys(channels).map((id) => [id, { ...state, error: "HTTP 429" }]),
+    [...Object.keys(channels), "cover_abola", "cover_zerozero"].map((id) => [id, { ...state, error: "HTTP 429" }]),
   );
   progress.fifa = state;
   progress.uefa = { ...state, failures: 2 };
@@ -221,7 +221,7 @@ test("catálogo e canais concordam, sem duplicação de meios ou acesso a artigo
   const sources = groupIds.flatMap(groupMembers);
   assert.equal(new Set(sources).size, sources.length);
   assert.deepEqual(
-    sources.filter((x) => x !== "record" && x !== "abola").sort(),
+    sources.filter((x) => x !== "record").sort(),
     Object.keys(channels).sort(),
   );
   assert.equal(new Set(Object.values(channels).map((c) => c.url)).size, Object.keys(channels).length);
@@ -375,7 +375,7 @@ test("no máximo oito pedidos simultâneos, sem seguir redirecionamentos para ar
     },
   });
   assert.equal(peak, 8);
-  assert.equal(calls.length, Object.keys(channels).length);
+  assert.equal(calls.length, Object.keys(channels).length + 2);
   assert.ok(!calls.includes("https://maisfutebol.iol.pt/noticia"));
   assert.equal(batch.headlines.length, 0);
 });

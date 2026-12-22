@@ -1,3 +1,4 @@
+import { recordPath } from "./article-paths";
 import { load } from "cheerio";
 
 import type { AdapterArticleInput } from "@/lib/redacao-automatica/adapters/source-adapter";
@@ -32,8 +33,6 @@ type ParsedPublishedAt = Readonly<{
 const RECORD_SOURCE_CODE = "record";
 const RECORD_DOMAIN = "record.pt";
 const RECORD_HOSTNAME = "www.record.pt";
-const RECORD_ARTICLE_PATH_PATTERN =
-  /^\/(?:(?:futebol|internacional|modalidades)\/.+\/detalhe|modalidades\/detalhe)\/[^/]+\/?$/;
 const MINIMUM_BODY_TEXT_LENGTH = 120;
 const MINIMUM_WORD_COUNT_RATIO = 0.8;
 const MAX_JSON_LD_DEPTH = 12;
@@ -166,7 +165,7 @@ function parseStrictRecordUrl(value: unknown): URL | null {
 }
 
 function hasSupportedArticlePathname(url: URL): boolean {
-  return RECORD_ARTICLE_PATH_PATTERN.test(url.pathname);
+  return recordPath.test(url.pathname);
 }
 
 function normalizeRecordArticleUrl(value: unknown): string | null {

@@ -6,8 +6,8 @@ import type { AgendaSnapshot, View } from "./model";
 import { scopeMembers } from "./catalog";
 import { editorialTitle } from "./quality";
 
-function rpc<T>(action: "claim" | "finish" | "configure", params: object) {
-  return writeSupabaseAdminReturning<T>("rpc/newsroom_agenda_" + action + "_v1", {
+function rpc<T>(action: "claim" | "finish" | "configure", params: object, version = 1) {
+  return writeSupabaseAdminReturning<T>("rpc/newsroom_agenda_" + action + "_v" + version, {
     method: "POST",
     body: JSON.stringify(params),
   });
@@ -40,16 +40,34 @@ export async function configureAgenda(enabled: boolean) {
   if (result?.enabled !== enabled) throw new Error("configuration_failed");
 }
 
-export async function runAgenda(token: string | null) {
-  const [claim] = await rpc<{ lease: string | null; progress: Progress }>("claim", { p_token: token });
+export async function runAgenda(token: string | null, manualRecord = false) {
+  if (manualRecord && token !== null) return "denied";
+  const [claim] = await rpc<{ lease: string | null; progress: Progress & { coversVersion?: number } }>(
+    "claim",
+    { p_token: token },
+  );
   if (!claim) return "denied";
   if (!claim.lease) return "busy";
-  const batch = await collectAgenda(claim.progress);
-  const [result] = await rpc<{ changed: number }>("finish", {
-    p_lease: claim.lease,
-    p_progress: batch.progress,
-    p_rows: batch.headlines,
-  });
+  // An older database must never receive new media or cover payloads.
+  const { coversVersion, ...previous } = claim.progress;
+  const upgraded = coversVersion === 1;
+  const batch =
+    manualRecord && !upgraded
+      ? { progress: previous, headlines: [], editions: [] }
+      : await collectAgenda(previous, Date.now(), {
+          mode: !upgraded ? "legacy" : manualRecord ? "record" : undefined,
+        });
+  const [result] = await rpc<{ changed: number }>(
+    "finish",
+    {
+      p_lease: claim.lease,
+      p_progress: batch.progress,
+      p_rows: batch.headlines,
+      ...(upgraded ? { p_covers: batch.editions } : {}),
+    },
+    upgraded ? 2 : 1,
+  );
   if (!result) throw new Error("lease_lost");
+  if (manualRecord && batch.progress.cover_record === previous.cover_record) return "skipped";
   return "finished";
 }
