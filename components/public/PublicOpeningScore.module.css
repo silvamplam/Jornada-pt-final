@@ -42,24 +42,28 @@ div:has(> .board) > img {
   mask-image: radial-gradient(ellipse 15% 23% at 36% 9%, #0001 16%, black 97%);
 }
 
-/* Keep the placard in its original column. Its backing only covers the
-   lettering and fades out independently of the permanent headline paper. */
+/* Only move the lead copy while its own photo actually has a placard.
+   When the placard unmounts the normal headline positioning takes over. */
+[data-live-edition] [data-live-opening] :global(.public-cover-headline):has(> :global(.public-editorial-main-image) > .board) > :global(.public-cover-headline-copy) {
+  translate: 0 5px;
+}
+
 [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board {
   /* Leave air above the clock, independent of the length of the copy. */
-  --score-top: clamp(18px, 6.5cqw, 26px);
+  --score-top: calc(clamp(18px, 6.5cqw, 26px) - 5px);
   --score-ramp: 12%;
 }
 
 [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board > .panel {
   top: var(--score-top);
   bottom: auto;
-  transform: none;
+  transform: translateX(5px);
 }
 
 /* The side-by-side tablet layout has no top padding on the headline. */
 @media (min-width: 681px) and (max-width: 1050px) {
   [data-live-edition] [data-live-opening] :global(.public-editorial-main-image) > .board {
-    --score-top: 20px;
+    --score-top: 15px;
   }
 }
 
