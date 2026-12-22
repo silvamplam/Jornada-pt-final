@@ -113,6 +113,22 @@ test("a barra e a foto partilham a revisão e os emblemas sem alterar os dados o
   assert.equal(render({ ...live, status: "finished" })(selector).length, 0);
 });
 
+test("a barra e a fotografia usam o instante da página até o navegador acertar o relógio", () => {
+  const game = {...live,live_base_minute:1,live_started_at:match.kickoff_at,is_clock_running:true};
+  for (const minute of [32,36]) {
+    const instant = Date.parse(game.live_started_at!) + (minute-1)*60_000;
+    const html = load(renderToStaticMarkup(
+      <Provider initialNowMs={instant} matches={[game]}>
+        <Strip variant="clean" /><Board fixture={fixture} />
+      </Provider>
+    ));
+    assert.equal(html('[aria-label^="Minuto '+minute+'."]').length,1);
+    assert.equal(html("[data-match-score]").attr("aria-label"),"Em direto "+minute+"′ Benfica 1 SC Braga 0");
+    const strip = load(renderToStaticMarkup(<Strip variant="clean" initialNowMs={instant} matches={[game]} />));
+    assert.equal(strip('[aria-label^="Minuto '+minute+'."]').length,1);
+  }
+});
+
 test("três chamadas mostram em simultâneo o minuto ou o intervalo do respetivo jogo", () => {
   const games = [
     { ...live, id: "a", minute: 39 },

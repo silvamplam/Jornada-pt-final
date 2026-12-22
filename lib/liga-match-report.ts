@@ -51,7 +51,7 @@ export function confirmedGoals(events: ScoringPlay[] | undefined, homeId: string
   return hosts === home && goals.length - hosts === away ? goals : undefined;
 }
 
-export const goalTime = (g:Goal) => g.minute===1 ? "no primeiro minuto"
+export const goalTime = (g:Pick<Goal,"minute"|"added">) => g.minute===1 ? "no primeiro minuto"
   : "aos "+g.minute+(g.added?"+"+g.added:"")+" minutos";
 
 function sequence(m:Fixture,h:number,a:number,goals?:Goal[]) {

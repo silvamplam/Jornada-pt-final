@@ -1,4 +1,4 @@
-import {disputedGoal, independentGoal, publishedNotes, reportedGoal, waitingForKickoff} from "./liga-match-sources";
+import {disputedGoal, goalStillReported, independentGoal, publishedNotes, reportedCancellation, reportedGoal, waitingForKickoff} from "./liga-match-sources";
 import { confirmedClips } from "./liga-goal-clips";
 import { intervalSummary } from "./liga-match-interval";
 import { bicycleGoals, confirmedAdvance, confirmedPeriod, confirmedReversal } from "./liga-live-confirmation";
@@ -278,7 +278,8 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
     if (!navigation.has(url)) navigation.set(url,read(url,true));
     return navigation.get(url)!;
   };
-  const first=await processFixtures(fixtures,write,shared,now,photos,false);
+  const earlyGoals=new Map<string,number>();
+  const first=await processFixtures(fixtures,write,shared,now,photos,false,earlyGoals);
   const active=fixtures.filter(m=>{
     const age=(now.getTime()-Date.parse(m.kickoff_at))/60000;
     if (m.status==="halftime") return age>=55 && age<=90;
@@ -288,7 +289,7 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
     || ("photos" in first && "changed" in first.photos && first.photos.changed)) return first;
   const again=await next(now);
   if (!again) return first;
-  const second=await processFixtures(active,write,shared,again,undefined,true);
+  const second=await processFixtures(active,write,shared,again,undefined,true,earlyGoals);
   for (const k of ["reports","boards","confirmed","clocks","headlines","editorialConflicts","chronicles","failedCount"] as const)
     first[k]+=second[k];
   for (const k of ["checked","changed","headings","failed"] as const) first.bodies[k]+=second.bodies[k];
@@ -296,7 +297,8 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
 }
 
 async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Date,
-  photos:typeof import("./liga-match-photos.server").publishLivePhotos|undefined,intermediate:boolean) {
+  photos:typeof import("./liga-match-photos.server").publishLivePhotos|undefined,intermediate:boolean,
+  earlyGoals:Map<string,number>) {
   const result = { consideredCount: fixtures.length, bodies:{checked:0,changed:0,headings:0,failed:0}, reports: 0, boards: 0, confirmed: 0,
     clocks: 0, headlines: 0, editorialConflicts: 0, summaries: 0, failedCount: 0, lineups:0, chronicles:0 };
   const groups = new Map<string, Fixture[]>();
@@ -354,6 +356,20 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
       const pair = key(match.home, match.away);
       let b = boards.get(pair);
       let r = reports.get(pair);
+      let review:{title:string;subtitle:string}|null=null;
+      if (r?.feed && b?.live && b.home<=r.home && b.away<=r.away &&
+          ((r.home===match.home_score && r.away===match.away_score) || !r.feed.goals)) {
+        const withdrawn=await reportedCancellation(match,r,b,now,leagueRead).catch(()=>null);
+        if (withdrawn) {
+          // Neither the old narrative nor its clips describe this score.
+          const {home,away}=withdrawn;
+          review=withdrawn;
+          r={phase:r.phase,minute:r.minute,added:r.added,date:r.date,home,away};
+          b={...b,home,away};
+          reports.set(pair,r);
+          boards.set(pair,b);
+        }
+      }
       if (r?.feed && b?.live && match.status==="live" && r.phase==="live" &&
         r.home===match.home_score && r.away===match.away_score && b.home>=r.home && b.away>=r.away) {
         const checks:Promise<Report|null>[]=[];
@@ -372,20 +388,22 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
         }
       }
       let actualStart:number|undefined;
-      let review=null;
       if (r?.feed && (r.phase==="live" || r.phase==="halftime") && match.status==="live" &&
           r.home+r.away+1===(match.home_score??0)+(match.away_score??0)) {
         const raw=await leagueRead(espn+"apis/site/v2/sports/soccer/por.1/summary?event="+r.feed.event).catch(()=>"");
         const body=matchBody({...match,status:r.phase,home_score:r.home,away_score:r.away},r,raw,now);
-        review=await confirmedReversal(match,r,now,body?.reversal,b?.url??null,leagueRead);
+        const early=earlyGoals.get(match.id);
+        const decision=body?.reversal;
+        if (decision && (early===undefined || decision.minute>=early))
+          review=await confirmedReversal(match,r,now,decision,b?.url??null,leagueRead);
         if (review) {
           b={live:r.phase==="live",url:b?.url??null,home:r.home,away:r.away};
           boards.set(pair,b);
-        } else if (b?.live && match.coverage?.ready && b.home===r.home && b.away===r.away) {
-          // Both scoreboards can still be one event behind the two live
-          // reports on the next poll. This alone is not a VAR decision.
-          const held=await reportedGoal({...match,home_score:r.home,away_score:r.away},r,b,now,leagueRead).catch(()=>null);
-          if (held && held.home===match.home_score && held.away===match.away_score) return;
+        } else if (r.phase==="live" && b?.live && b.home===r.home && b.away===r.away &&
+          (early!==undefined || (match.coverage?.ready && await goalStillReported(match,r,b,now,leagueRead)))) {
+          // Don't use a stale report for the article or the goal videos either.
+          reports.delete(pair);
+          return;
         }
       }
       if (match.status==="scheduled" && !b?.live && r?.phase==="live" && !r.feed && !r.home && !r.away && !b?.home && !b?.away) {
@@ -457,6 +475,8 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
         const { row, missed } = await publishUpdate(write,match,change,liveStory(match,all),r,review);
         if (missed) result.editorialConflicts++;
         if (!row) return;
+        const early=r?.advance?.goals?.at(-1);
+        if (early && !intermediate) earlyGoals.set(match.id,early.minute);
         if (row.edited) result.headlines++;
         if (row.linked) result.chronicles++;
         result.clocks++;

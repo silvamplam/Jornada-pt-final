@@ -604,12 +604,13 @@ function CompactMatchCard({
 }
 
 // Standalone strips (articles and home) still own a single local clock.
-export default function PublicMatchStrip({ matches, ...options }: StripOptions & {
+export default function PublicMatchStrip({ matches, initialNowMs, ...options }: StripOptions & {
+  initialNowMs?: number;
   matches?: PublicMatchStripMatch[];
 }) {
   const panel = <MatchStripPanel {...options} />;
   return matches
-    ? <PublicMatchStripProvider matches={matches}>{panel}</PublicMatchStripProvider>
+    ? <PublicMatchStripProvider initialNowMs={initialNowMs} matches={matches}>{panel}</PublicMatchStripProvider>
     : panel;
 }
 

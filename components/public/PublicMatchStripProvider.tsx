@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useRouter } from "next/navigation";
 import type { Notice } from "@/lib/liga-kickoff";
 import type { GoalClip } from "@/lib/liga-goal-clips";
-import type { CopyState, PublishedCopy } from "@/lib/liga-match-copy";
+import { currentHeadline, type CopyState, type PublishedCopy } from "@/lib/liga-match-copy";
 import type { PublicMatchSummary } from "@/lib/public-match-summary-links";
 import type { PublicMatchStripMatch } from "./PublicMatchStrip";
 import {
@@ -16,7 +16,12 @@ import {
   type PublicMatchStripLiveUpdate
 } from "@/lib/public-match-strip-live-refresh";
 
-type VisibleMatch = PublicMatchStripMatch & { headline?: PublishedCopy; beforeEvent?: CopyState; chronicleHref?: string };
+type VisibleMatch = PublicMatchStripMatch & {
+  headline?: PublishedCopy;
+  beforeEvent?: CopyState;
+  eventRevision?: number;
+  chronicleHref?: string;
+};
 
 // Refresh server-rendered copy once per actual publication, never on a clock tick.
 function RefreshEdition({ stamp }: { stamp: number }) {
@@ -36,10 +41,25 @@ export function mergeVisibleMatches(current: VisibleMatch[], updates: PublicMatc
   const merged = mergePublicMatchStripLiveUpdates(current, updates);
   if (merged === current) return current;
   return merged.map((match, index) => {
-    const { status, home_score, away_score } = current[index];
-    if (match.status === status && match.home_score === home_score && match.away_score === away_score) return match;
-    return { ...match, headline:undefined, beforeEvent: { status, home_score, away_score } };
+    const old = current[index];
+    if (match === old) return old;
+    const { status, home_score, away_score } = old;
+    if (match.status === status && match.home_score === home_score && match.away_score === away_score) {
+      // A missed pair of revisions can hide both a goal and its reversal.
+      if (old.live_revision != null && match.live_revision! > old.live_revision + 1)
+        return { ...match, headline:undefined, eventRevision:match.live_revision };
+      return { ...match, eventRevision: old.eventRevision ?? old.live_revision };
+    }
+    return { ...match, headline:undefined, eventRevision:match.live_revision, beforeEvent: { status, home_score, away_score } };
   });
+}
+
+// A return to 0-0 after review is a different edition from the opening 0-0.
+// Clock adjustments keep using the same cache entry and the same headline.
+export function liveEdition(matches: VisibleMatch[], ids: string[]) {
+  return matches.filter(m => ids.includes(m.id) && (m.status === "live" || m.status === "halftime"))
+    .map(m => [m.id, m.status, m.home_score, m.away_score, m.eventRevision ?? m.live_revision ?? 0].join("-"))
+    .sort().join(",");
 }
 
 const MatchStripContext = createContext<{
@@ -55,15 +75,19 @@ export function useMatchStripSnapshot() {
 }
 
 // The strip and opening photographs must use the same revision and clock tick.
-export default function PublicMatchStripProvider({ matches, children, bodyMatchId, followReports }: {
+export default function PublicMatchStripProvider({ matches, children, bodyMatchId, followReports, initialNowMs }: {
+  initialNowMs?: number;
   bodyMatchId?: string;
   followReports?: readonly string[];
   matches: PublicMatchStripMatch[];
   children: ReactNode;
 }) {
   const [currentMatches, setCurrentMatches] = useState<VisibleMatch[]>(matches);
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  const matchIdsKey = publicLiveMatchIds(currentMatches, nowMs);
+  // Use exactly the server's instant for hydration, even across a minute
+  // boundary. Start both listeners together after the first visible tick.
+  const [clockMs, setNowMs] = useState<number | null>(null);
+  const nowMs = clockMs ?? initialNowMs ?? Date.now();
+  const matchIdsKey = clockMs === null ? "" : publicLiveMatchIds(currentMatches, nowMs);
   useEffect(() => {
     // Replace static data and order from the server, retaining newer live states.
     setCurrentMatches((current) => {
@@ -74,11 +98,13 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
         // those already received for this same fixture until the props arrive.
         const keepLinks = old?.status === "finished" && m.status === "finished"
           && old.live_revision === m.live_revision && (old.chronicleHref || old.summary);
-        const headline = old?.status === m.status && old?.home_score === m.home_score
-          && old?.away_score === m.away_score ? old?.headline : undefined;
-        if (m === matches[i] && !keepLinks && !headline) return m;
+        const sameRevision = old && old.status === m.status && old.home_score === m.home_score
+          && old.away_score === m.away_score && old.live_revision === m.live_revision;
+        const headline = sameRevision ? old.headline : undefined;
+        const eventRevision = sameRevision ? old.eventRevision : undefined;
+        if (m === matches[i] && !keepLinks && !headline && eventRevision === undefined) return m;
         return {
-          ...m,headline,
+          ...m,headline,eventRevision,
           ...(m !== matches[i] ? {beforeEvent:old?.beforeEvent ?? matches[i]} : {}),
           ...(keepLinks ? {chronicleHref:old.chronicleHref,summary:m.summary ?? old.summary} : {})
         };
@@ -183,14 +209,13 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
   const [notices,setNotices] = useState<Record<string,Notice>>({});
   const [stamp, setStamp] = useState(0);
   const completedReports = useRef(new Set<string>());
-  const missing = pendingPublicationIds(currentMatches, nowMs, photoPhases.current, visiblePhotos.current, bodyMatchId,
+  const missing = clockMs === null ? "" : pendingPublicationIds(currentMatches, nowMs, photoPhases.current, visiblePhotos.current, bodyMatchId,
     followReports, completedReports.current);
   // A goal requests a new shared edition immediately, even when a previous
   // edition remains in the CDN. Clock-only revisions never change the key.
-  const edition = currentMatches.filter(m=>missing.split(",").includes(m.id)
-    && (m.status==="live" || m.status==="halftime"))
-    .map(m=>m.id+"-"+m.status+"-"+m.home_score+"-"+m.away_score).sort().join(",");
-  const waiting=currentMatches.some(m=>m.status==="scheduled" && nowMs>=Date.parse(m.kickoff_at??"") && missing.split(",").includes(m.id));
+  const ids = missing.split(",");
+  const edition = liveEdition(currentMatches, ids);
+  const waiting=currentMatches.some(m=>m.status==="scheduled" && nowMs>=Date.parse(m.kickoff_at??"") && ids.includes(m.id));
   const summaryMinute = Math.floor((nowMs - 10000) / (edition ? PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS : waiting ? 30000 : 60000));
   useEffect(() => {
     if (!missing || document.visibilityState !== "visible" || !navigator.onLine) return;
@@ -223,8 +248,7 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
         if (!Object.keys(summaries).length && !Object.keys(chronicles).length && !Object.keys(headlines).length) return;
         setCurrentMatches(current => current.map(m => {
           const headline = headlines[m.id];
-          if (headline && (m.status==="live" || m.status==="halftime") &&
-              headline.home_score===m.home_score && headline.away_score===m.away_score && headline.status===m.status
+          if (headline && currentHeadline(m,headline)
               && headline.live_revision >= (m.headline?.live_revision??0)) return {...m,headline};
           if (m.status !== "finished") return m;
           const summary = summaries[m.id];

@@ -572,6 +572,7 @@ export default async function HomePage() {
 
       <div className={`public-home-match-strip-static ${editionStyles.matchStrip}`}>
         <PublicMatchStrip
+          initialNowMs={Date.now()}
           carouselLayout="fluid-peek"
           chronicleLinks={chronicleLinks}
           matches={featuredMatches.map(match => ({ ...match, summary: matchSummaries.get(match.id) ?? null }))}

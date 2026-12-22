@@ -2587,6 +2587,7 @@ function LogoDiagnosticPanel({ context }: { context: PublicMatchdayContext }) {
 }
 
 export default async function PublicMatchdayPage({ params, searchParams }: PublicMatchdayPageProps) {
+  const initialNowMs = Date.now();
   const { competitionSlug, seasonLabel, matchdayNumber } = await params;
   const query = searchParams ? await searchParams : {};
 
@@ -4117,7 +4118,7 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
     </main>
   );
   return (
-    <PublicMatchStripProvider
+    <PublicMatchStripProvider initialNowMs={initialNowMs}
       followReports={previews ? Object.keys(chronicleLinks).filter(id =>
         previews.layout.opening.slots.some(s => s.item?.linkUrl === chronicleLinks[id])) : undefined}
       matches={context.matchesForMatchday.map((match) => ({

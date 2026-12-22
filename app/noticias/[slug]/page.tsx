@@ -235,6 +235,7 @@ async function readArticle(slug: string) {
 }
 
 export default async function NewsArticlePage({ params }: PageProps) {
+  const initialNowMs = Date.now();
   const { slug } = await params;
   const article = await readArticle(slug);
 
@@ -337,7 +338,7 @@ export default async function NewsArticlePage({ params }: PageProps) {
     </div>
   );
   return (
-    <PublicMatchStripProvider bodyMatchId={fixture?.id}
+    <PublicMatchStripProvider initialNowMs={initialNowMs} bodyMatchId={fixture?.id}
       followReports={article.body?.includes("Crónica provisória em atualização.") ? Object.keys(chronicleLinks)
         .filter(id => chronicleLinks[id] === "/noticias/" + encodeURIComponent(article.slug)) : undefined}
       matches={articleMatches.map((match) => ({

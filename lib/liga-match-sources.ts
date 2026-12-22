@@ -6,14 +6,15 @@ import {eventPage, photoPages} from "./liga-match-photos";
 import {matchSheet} from "./liga-live-confirmation";
 import {reportedShirt,videoScorerMatches} from "./liga-match-names";
 import {getPublicLiveMinute} from "./live-match-clock";
-import type {Goal} from "./liga-match-report";
+import {goalTime,type Goal} from "./liga-match-report";
+import {publicClub} from "./liga-match-copy";
 
 type Read=(url:string)=>Promise<string>;
 const zz="https://www.zerozero.pt";
 const date=(m:Fixture)=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Lisbon"}).format(new Date(m.kickoff_at));
 const season=(m:Fixture)=>m.season.replace(/\/20(\d\d)$/,"/$1");
 const round=(m:Fixture)=>zz+"/competicao/liga-portuguesa?jornada_in="+m.round_no;
-const signal=/\b(anulado|invalidado|revertido|em analise|autogolo|fora de jogo|por confirmar|em revisao)\b/;
+const signal=/\b(anula|anulou|anulado|invalidado|revertido|em analise|autogolo|fora de jogo|por confirmar|em revisao|em verificacao|em validacao|aguarda confirmacao)\b/;
 const clean=(s:string)=>s.replace(/\s+/g," ").trim();
 const clock=(s:string)=>/^(\d{1,2})['’′]?(?:\+(\d{1,2})['’′]?)?$/.exec(s.trim().replace(/\s/g,""));
 type Channel="vsports"|"record"|"abola"|"zerozero";
@@ -47,7 +48,7 @@ async function sheet(m:Fixture,read:Read) {
   paths.set(id,url);
   return {url,html};
 }
-function verified(m:Fixture,r:Report,url:string,html:string) {
+function verified(m:Fixture,r:Pick<Report,"home"|"away">,url:string,html:string) {
   const $=load(html);
   const t=/^(.+?) (\d+)-(\d+) (.+?) ao Vivo :: Liga Portugal Betclic (\d{4}\/\d{2})$/i.exec(clean($("title").first().text()));
   const h=clean($("h1").first().text());
@@ -57,11 +58,8 @@ function verified(m:Fixture,r:Report,url:string,html:string) {
       !h.includes(r.home+"-"+r.away)) return;
   return $;
 }
-export function agreesGoal(m:Fixture,r:Report,url:string,html:string) {
-  const g=r.feed?.goals?.at(-1);
-  if (r.phase!=="live" || !g || g.minute>r.minute || r.feed?.kickoff!==Date.parse(m.kickoff_at) ||
-      r.home+r.away!==r.feed.goals?.length || m.status!=="live" || !m.is_clock_running ||
-      r.home!==(m.home_score??0)+Number(g.side==="home") || r.away!==(m.away_score??0)+Number(g.side==="away")) return false;
+function goalOnSheet(m:Fixture,r:Pick<Report,"home"|"away">,url:string,html:string,
+  accept:(minute:number,added:number,club:string,player:string,penalty:boolean)=>boolean) {
   const $=verified(m,r,url,html);
   if (!$) return false;
   const hits=$("td.col_evento b").filter((_,el)=>{
@@ -70,9 +68,7 @@ export function agreesGoal(m:Fixture,r:Report,url:string,html:string) {
     const time=clock(td.clone().find(".result").remove().end().text());
     const line=clean($(el).clone().find("br").replaceWith(" ").end().text());
     const a=/^GOLO (.+?)[!:] (.+?) marca(?: de grande penalidade)?!?$/i.exec(line);
-    return !!(time && +time[1]===g.minute && Number(time[2]??0)===g.added && a &&
-      key(a[1],"")===key(m[g.side],"") && videoScorerMatches(m,g,a[2]) &&
-      (!/grande penalidade/i.test(line) || g.penalty));
+    return !!(time && a && accept(+time[1],Number(time[2]??0),a[1],a[2],/grande penalidade/i.test(line)));
   });
   if (hits.length!==1) return false;
   const recent=$("td.col_evento").toArray();
@@ -82,6 +78,15 @@ export function agreesGoal(m:Fixture,r:Report,url:string,html:string) {
     if ($(cell).find("b").toArray().includes(hits[0])) return true;
   }
   return false;
+}
+export function agreesGoal(m:Fixture,r:Report,url:string,html:string) {
+  const g=r.feed?.goals?.at(-1);
+  if (r.phase!=="live" || !g || g.minute>r.minute || r.feed?.kickoff!==Date.parse(m.kickoff_at) ||
+      r.home+r.away!==r.feed.goals?.length || m.status!=="live" || !m.is_clock_running ||
+      r.home!==(m.home_score??0)+Number(g.side==="home") || r.away!==(m.away_score??0)+Number(g.side==="away")) return false;
+  return goalOnSheet(m,r,url,html,(minute,added,club,player,penalty)=>
+    minute===g.minute && added===g.added && key(club,"")===key(m[g.side],"") &&
+    videoScorerMatches(m,g,player) && (!penalty || g.penalty));
 }
 export async function independentGoal(m:Fixture,r:Report,read:Read) {
   const data=await sheet(m,read);
@@ -96,9 +101,13 @@ export async function disputedGoal(m:Fixture,r:Report,read:Read) {
   if (!g || m.status!=="live" || !m.is_clock_running || !["live","halftime"].includes(r.phase) ||
       m.home_score==null || m.away_score==null || r.feed?.kickoff!==Date.parse(m.kickoff_at) ||
       r.home!==m.home_score+Number(g.side==="home") || r.away!==m.away_score+Number(g.side==="away")) return false;
+  return cancelledOnSheet(m,g,m.home_score,m.away_score,read);
+}
+
+async function cancelledOnSheet(m:Fixture,g:Goal,home:number,away:number,read:Read) {
   const data=await sheet(m,read);
   if (!data) return false;
-  const $=verified(m,{...r,home:m.home_score,away:m.away_score},data.url,data.html);
+  const $=verified(m,{home,away},data.url,data.html);
   if (!$) return false;
   return $("td.col_evento").toArray().some(el=>{
     const time=clock($(el).siblings(".col_minuto").clone().find(".result").remove().end().text());
@@ -108,10 +117,56 @@ export async function disputedGoal(m:Fixture,r:Report,read:Read) {
   });
 }
 
+// A VAR decision and the cancelled action can appear in the two reports
+// while both scoreboards still include the goal. The decision alone is
+// insufficient. Require the exact action and the corrected score on both.
+export async function reportedCancellation(m:Fixture,r:Report,board:Board,now:Date,read:Read) {
+  const url=board.url, running=getPublicLiveMinute(m,now);
+  if (!url || !/^https:\/\/vsports\.pt\/(?:vsports|liga)\/jogo\/i-liga\/[a-z0-9-]+\/\d+\/?$/.test(url) ||
+      m.status!=="live" || !m.is_clock_running || !m.coverage?.ready || running===null || r.phase!=="live" ||
+      !board.live || !r.feed || r.feed.kickoff!==Date.parse(m.kickoff_at) || !r.home && !r.away ||
+      m.home_score===null || m.away_score===null || ![r.home+r.away,r.home+r.away-1].includes(m.home_score+m.away_score)) return;
+  const html=await read(url);
+  if (!/GOLO CANCELADO PELO VAR/i.test(html)) return;
+  const $=load(html), head=/^(.+?) (\d+)-(\d+) (.+)$/.exec(clean($("title").first().text()));
+  if (!head || key(head[1],head[4])!==key(m.home,m.away)) return;
+  const rows=$(".game-report").slice(0,12).toArray().map(el=>({
+    at:clock($(el).find(".game-report__time").text()),text:clean($(el).find(".game-report__title").text()),
+    scored:/^Golo!/i.test(clean($(el).find(".game-report__subtitle").text()))
+  }));
+  const idx=rows.findIndex(x=>/^Decisão do VAR:/i.test(x.text));
+  if (idx<0 || rows.slice(0,idx).some(x=>x.scored || /golo validado/i.test(x.text))) return;
+  const decision=/^Decisão do VAR:\s*Não Há Golo (.+?) (\d+)-(\d+) (.+?)\.?$/i.exec(rows[idx].text);
+  const at=rows[idx].at;
+  if (!at || !decision || key(decision[1],decision[4])!==key(m.home,m.away)) return;
+  const home=+decision[2], away=+decision[3], minute=+at[1], added=Number(at[2]??0);
+  const supported=(h:number,a:number)=>h===r.home && a===r.away || h===home && a===away;
+  if (home>r.home || away>r.away || home+away+1!==r.home+r.away ||
+      !supported(m.home_score,m.away_score) || !supported(board.home,board.away) || !supported(+head[2],+head[3]) ||
+      minute<1 || minute>90 || (added && minute!==45 && minute!==90) || (minute<=45)!==(r.minute<=45) ||
+      minute+added>running+1 || minute+added<running-8) return;
+  const withdrawn=rows.filter(x=>x.at && +x.at[1]===minute && Number(x.at[2]??0)===added)
+    .map(x=>/^GOLO CANCELADO PELO VAR: ([\p{L}][\p{L}\p{M} .’'ʼ-]{1,69}) marcou mas o golo é invalidado após revisão do VAR\.?$/iu.exec(x.text))
+    .filter(x=>x!==null);
+  if (withdrawn.length!==1) return;
+  const g:Goal={player:withdrawn[0][1],side:home<r.home?"home":"away",minute,added,penalty:false};
+  const last=r.feed.goals?.at(-1);
+  if (!reportedShirt(m,g,g.player) || (last && (last.side!==g.side || last.minute!==minute ||
+      last.added!==added || norm(last.player)!==norm(g.player)))) return;
+  if (!await cancelledOnSheet(m,g,home,away,read)) return;
+  const winner=publicClub(home>away?m.home:m.away), club=publicClub(m[g.side]);
+  const score=home+"-"+away;
+  const title="Golo de "+g.player+" anulado"+(home===away?"":", "+winner+" mantém a vantagem");
+  const subtitle="Após intervenção do VAR, o árbitro anulou o golo do "+club+" "+goalTime(g)+
+    ". O marcador voltou a "+score+".";
+  return {home,away,title,subtitle};
+}
+
 // On Sporting–Estoril both scoreboards still showed 0-0 after the two
 // match reports identified Begraoui and the 0-1. Read the actual scoring
 // action, not the page title. Never count the round card as another vote.
-export async function reportedGoal(m:Fixture,r:Report,board:{home:number;away:number;live:boolean;url:string|null},
+type Board={home:number;away:number;live:boolean;url:string|null};
+async function vsportsAction(m:Fixture,r:Report,board:Board,
   now:Date,read:Read):Promise<Report|null> {
   const f=r.feed, prior=f?.goals, running=getPublicLiveMinute(m,now);
   if (!board.live || !board.url || !/^https:\/\/vsports\.pt\/(?:vsports|liga)\/jogo\/i-liga\/[a-z0-9-]+\/\d+\/?$/.test(board.url)
@@ -141,10 +196,33 @@ export async function reportedGoal(m:Fixture,r:Report,board:{home:number;away:nu
     return signal.test(text) || /\b(var|penalti|grande penalidade|nao ha golo|revisao|autogolo)\b/.test(text)
       || (el!==row[0] && /\bgolo\b/.test(text));
   })) return null;
-  const goals=[...prior,g], advanced={home,away,minute:Math.max(minute,r.minute),phase:r.phase,date:r.date,added:false};
+  return {home,away,minute:Math.max(minute,r.minute),phase:r.phase,date:r.date,added:false,
+    advance:{kickoff:f.kickoff,goals:[...prior,g]}};
+}
+
+export async function reportedGoal(m:Fixture,r:Report,board:Board,now:Date,read:Read):Promise<Report|null> {
+  const action=await vsportsAction(m,r,board,now,read);
+  if (!action || !r.feed) return null;
   const data=await sheet(m,read);
-  if (!data || !agreesGoal(m,{...advanced,feed:{...f,goals}},data.url,data.html)) return null;
-  return {...advanced,advance:{kickoff:f.kickoff,goals}};
+  if (!data || !agreesGoal(m,{...action,feed:{...r.feed,goals:action.advance?.goals}},data.url,data.html)) return null;
+  return action;
+}
+
+// Two reports are needed to add a goal. One current report still showing
+// that goal is enough to dispute a rollback from lagging scoreboards.
+// This guard never publishes a score or overrides a confirmed VAR decision.
+export async function goalStillReported(m:Fixture,r:Report,board:Board,now:Date,read:Read) {
+  const home=m.home_score, away=m.away_score;
+  if (home===null || away===null || home<r.home || away<r.away || home+away!==r.home+r.away+1 ||
+      m.status!=="live" || !m.is_clock_running || r.phase!=="live" || !board.live ||
+      board.home!==r.home || board.away!==r.away || r.feed?.kickoff!==Date.parse(m.kickoff_at)) return false;
+  const previous={...m,home_score:r.home,away_score:r.away};
+  const action=await vsportsAction(previous,r,board,now,read).catch(()=>null);
+  if (action?.home===home && action.away===away) return true;
+  const data=await sheet(m,read).catch(()=>null);
+  const side=home>r.home?m.home:m.away;
+  return !!data && goalOnSheet(m,{home,away},data.url,data.html,(minute,added,club)=>
+    !added && minute>=r.minute-2 && minute<=r.minute+1 && key(club,"")===key(side,""));
 }
 
 // These notes can supply details of an already identified action. No imported

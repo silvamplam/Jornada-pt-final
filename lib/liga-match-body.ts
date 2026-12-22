@@ -300,9 +300,11 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
         (save.keeper??"o guarda-redes do "+clubs[1-i])+" defender "+(save.player===named?"o primeiro remate":"o remate de "+save.player)+"." : "";
       if (reviewHalf) {
         const way=directKick?"de livre direto":rebound?"na recarga":bicycle?"de bicicleta":volley?"de primeira":fromPenalty?"de penálti":mistake?"após erro de "+mistake.split(" ").at(-1):
+          cross && how==="cabeceamento"?"de cabeça":
           start?start.replace("na sequência de um canto","após um canto"):how==="cabeceamento"?"de cabeça":
           where?where.trim():how.includes("pé")?how.slice(7):"";
-        recap.set(idx,{...f.goals[idx],way});
+        const provider=credited && !mistake && !rebound && !directKick && !fromPenalty ? credited : undefined;
+        recap.set(idx,{...f.goals[idx],way,assist:provider,cross:!!cross});
         if (sort<=intro) continue;
       }
       if (mistake) fault={id,name:mistake};

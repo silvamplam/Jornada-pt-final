@@ -296,6 +296,7 @@ export default async function EditorialDaJornadaPage({
       />
       <div className={`public-league-match-strip-scroll ${editionStyles.articleStrip}`}>
         <PublicMatchStrip
+          initialNowMs={Date.now()}
           carouselLayout="fluid-peek"
           chronicleLinks={chronicleLinks}
           matches={context.matchesForMatchday.map((match) => ({

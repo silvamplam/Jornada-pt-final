@@ -8,6 +8,22 @@ const numbers=["nenhum","um","dois","três","quatro","cinco","seis","sete","oito
 const count=(n:number,s:string)=>n===1?"um "+s:(numbers[n]??n)+" "+s+"s";
 const at=(s:number)=>Math.floor(s%10000/100)+(s%100?"+"+s%100:"");
 
+// Quote the percentage once the half is over. While play continues a
+// one-point fluctuation alone must not trigger another article write.
+export function possessionContrast(clubs:string[],stats:{shots:number|null;on:number|null;possession?:number}[],
+  scores:number[],half:boolean) {
+  const [a,b]=stats;
+  if (a.possession==null || b.possession==null || !(Math.abs(a.possession+b.possession-100)<1)) return "";
+  const i=a.possession>b.possession?0:1, focus=stats[i], other=stats[1-i];
+  if (stats.some((s,k)=>s.shots===null || s.on===null || !Number.isInteger(s.shots) || !Number.isInteger(s.on) ||
+      s.shots<s.on || s.shots>55 || s.on<scores[k]) ||
+      focus.possession!<55 || focus.possession!>95 || focus.shots!<3 || focus.on!>=other.on!) return "";
+  const possession=half?Math.round(focus.possession!)+"% de posse de bola":"mais bola";
+  const theirs=numbers[other.on!]??other.on;
+  const ours=focus.on ? "fez "+count(focus.on,"remate")+" à baliza" : "não fez um único remate à baliza";
+  return "O "+clubs[i]+" teve "+possession+", mas "+ours+", contra "+theirs+" do "+clubs[1-i]+".";
+}
+
 // Separate what the numbers prove from tactical interpretation. No inferred
 // control from possession alone or inference of a formation from a change.
 export function reading(clubs:string[],stats:Sides[],actions:Action[],score:number[],half:boolean,minute=0) {
@@ -59,11 +75,13 @@ export function reading(clubs:string[],stats:Sides[],actions:Action[],score:numb
       lines.push("O "+clubs[side]+" fez os últimos três remates do jogo, todos dentro da área, entre os "+
         at(shots.at(-3)!.sort)+" e os "+at(shots.at(-1)!.sort)+" minutos.");
     }
-    if (focus.possession>=55 && focus.possession<=95 && !ours.every(e=>e.outside) && focus.shots!>=3 &&
-        shots.filter(e=>e.side===side).length===focus.shots) {
-      const contrast=focus.on!<rival.on!?", mas o "+clubs[1-side]+" fez mais remates à baliza ("+rival.on+" contra "+focus.on+")":
-        inside>=3?" e rematou "+(inside===3?"três":inside)+" vezes dentro da área":"";
-      if (contrast) lines.push("O "+clubs[side]+" teve "+Math.round(focus.possession)+"% de posse de bola"+contrast+".");
+    if (focus.possession>=55 && focus.possession<=95 && focus.shots!>=3 && ours.length===focus.shots &&
+        stats.every((s,i)=>shots.filter(e=>e.side===i && e.on).length===s.on)) {
+      const contrast=possessionContrast(clubs,stats,score,false);
+      if (contrast && !(ours.every(e=>e.outside) && !focus.on) &&
+          !(rival.shots!-focus.shots!>=4 && rival.on!-focus.on!>=2)) lines.push(contrast);
+      else if (!contrast && inside>=3) lines.push("O "+clubs[side]+" teve "+Math.round(focus.possession)+
+        "% de posse de bola e rematou "+(inside===3?"três":inside)+" vezes dentro da área.");
     }
   }
   return lines.slice(0,3).join(" ");

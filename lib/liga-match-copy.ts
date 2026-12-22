@@ -7,11 +7,17 @@ export type CopyState = {
 };
 export type LiveCopy = { label: string; title: string; subtitle: string };
 export type PublishedCopy = LiveCopy & CopyState & { live_revision:number };
-export function publishedCopyFor(label:string, match:CopyState & {live_revision?:number|null}, copy?:PublishedCopy) {
-  if (!copy || !copy.title || !copy.subtitle || copy.status!==match.status
-    || (copy.status!=="live" && copy.status!=="halftime")
-    || copy.home_score!==match.home_score || copy.away_score!==match.away_score
-    || !Number.isSafeInteger(copy.live_revision) || copy.live_revision>(match.live_revision??-1)) return null;
+type VisibleState = CopyState & {live_revision?:number|null; eventRevision?:number};
+export function currentHeadline(match:VisibleState, copy:PublishedCopy) {
+  return !!copy.title && !!copy.subtitle && copy.status===match.status
+    && (copy.status==="live" || copy.status==="halftime")
+    && copy.home_score===match.home_score && copy.away_score===match.away_score
+    && Number.isSafeInteger(copy.live_revision)
+    && copy.live_revision >= (match.eventRevision ?? match.live_revision ?? 0)
+    && copy.live_revision <= (match.live_revision ?? -1);
+}
+export function publishedCopyFor(label:string, match:VisibleState, copy?:PublishedCopy) {
+  if (!copy || !currentHeadline(match,copy)) return null;
   const before=livePair(label), after=livePair(copy.label);
   return before && after && before.home===after.home && before.away===after.away ? copy : null;
 }

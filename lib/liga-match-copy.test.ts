@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { createElement, type ElementType } from "react";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { liveCopy, livePair } from "./liga-match-copy";
+import { liveCopy, livePair, publishedCopyFor } from "./liga-match-copy";
 import type { Fixture } from "./liga-match-automation";
 import { liveStory, runLigaAutomation } from "./liga-match-runner";
-import Provider, { mergeVisibleMatches } from "../components/public/PublicMatchStripProvider";
+import Provider, { liveEdition, mergeVisibleMatches } from "../components/public/PublicMatchStripProvider";
 import PublicLiveCopy, { LiveHeadline } from "../components/public/PublicLiveCopy";
 
 const label = "DIRETO | S. Clara-Vitória SC";
@@ -79,6 +79,31 @@ test("a página aberta atualiza manchete, chamada e artigo no mesmo render do pl
   const cancel = mergeVisibleMatches(tick,[{...base,id:fixture.id,live_revision:6}]);
   assert.match(render(cancel),/sem golos/);
   assert.equal(mergeVisibleMatches(cancel,[{...goal,id:fixture.id}]),cancel);
+});
+
+test("cada resultado tem a sua edição, mesmo quando o VAR repõe o 0-0", () => {
+  const id = match.id;
+  const prior = {...base,label,title:"Primeira oportunidade",subtitle:"Remate à barra."};
+  const fixture = {...base,id,scheduled_date:"2026-12-20",matchdayNumber:15,headline:prior,
+    homeTeam:{name:match.home},awayTeam:{name:match.away}};
+  const other = {...fixture,id:"outro"};
+  const initial = [fixture,other];
+  const scored = mergeVisibleMatches(initial,[{...goal,id}]);
+  const tick = mergeVisibleMatches(scored,[{...goal,id,minute:49,live_revision:5}]);
+  const cancelled = mergeVisibleMatches(tick,[{...base,id,live_revision:6}]);
+  assert.notEqual(liveEdition(initial,[id]),liveEdition(cancelled,[id]));
+  assert.equal(liveEdition(scored,[id]),liveEdition(tick,[id]));
+  assert.equal(liveEdition(initial,[other.id]),liveEdition(cancelled,[other.id]));
+  assert.equal(liveEdition(initial,[other.id,id]),liveEdition([other,fixture],[id,other.id]));
+  assert.equal(publishedCopyFor(label,cancelled[0],prior),null);
+  const corrected = {...prior,live_revision:6,title:"Golo anulado"};
+  assert.equal(publishedCopyFor(label,cancelled[0],corrected),corrected);
+  assert.equal(publishedCopyFor(label,cancelled[0],{...corrected,live_revision:7}),null);
+  const after = mergeVisibleMatches(cancelled,[{...base,id,minute:50,live_revision:7}]);
+  assert.equal(publishedCopyFor(label,after[0],corrected),corrected);
+  const missed = mergeVisibleMatches(initial,[{...base,id,live_revision:6}]);
+  assert.equal(missed[0].headline,undefined);
+  assert.equal(publishedCopyFor(label,missed[0],prior),null);
 });
 
 test("o golo confirmado exige uma só escrita com a versão do jogo e a versão da peça", async () => {

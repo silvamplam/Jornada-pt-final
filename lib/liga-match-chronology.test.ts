@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import {corroboratedGoal,key,type Fixture,type Report} from "./liga-match-automation";
 import {confirmedReversal} from "./liga-live-confirmation";
 import {matchBody} from "./liga-match-body";
-import {agreesGoal,disputedGoal,reportedGoal} from "./liga-match-sources";
+import {agreesGoal,disputedGoal,goalStillReported,reportedCancellation,reportedGoal} from "./liga-match-sources";
 import {reading,openingShape,cancelledHeader} from "./liga-match-reading";
 import {intervalSummary} from "./liga-match-interval";
+import {runLigaAutomation} from "./liga-match-runner";
 import {originalTime} from "./liga-photo-time";
 
 const m:Fixture={home:"Braga",away:"Académico de Viseu",kickoff_at:"2026-12-22T18:45Z",round_no:15,
@@ -166,10 +167,51 @@ test("Sporting–Estoril: dois relatos com o 0-1 adiantam-se aos placares, sem i
     assert.equal(await check(vs),null);
   for(const zz of ["",report.replace("36'","35'"),report.replace("Yanis Begraoui","João Carvalho"),report.replace("0-1","1-0"),
     report.replace("<tr>",'<tr><td class="col_evento">Golo anulado</td></tr><tr>'),
+    report.replace("<tr>",'<tr><td class="col_evento">Lance em verificação</td></tr><tr>'),
     report.replace("<tr>",'<tr><td class="col_evento">VAR verifica o lance</td></tr><tr>')])
     assert.equal(await check(page,zz),null);
   assert.equal(await check(page,report,{...fixture,is_clock_running:false}),null);
   assert.equal(await check(page,report,{...fixture,coverage:{ready:true,squad:squad.replace("14. Begraoui","14. Alberto")}}),null);
+
+  const now=new Date("2026-12-22T21:26:13Z");
+  const held=(vs:string,zz:string)=>goalStillReported({...fixture,away_score:1},stale,board,now,
+    async path=>path===game?vs:path===url?zz:path.includes("?jornada_in=15")?round:"");
+  assert.equal(await held(page,""),true);
+  assert.equal(await held("",report),true);
+  assert.equal(await held("",""),false);
+  assert.equal(await held("",report.replace("36'","16'")),false);
+  assert.equal(await held("",report.replace("GOLO Estoril Praia","GOLO Sporting")),false);
+  assert.equal(await held("",report.replace("<tr>",'<tr><td class="col_evento">Golo anulado</td></tr><tr>')),false);
+
+  // Both reports go offline immediately after the first write. The
+  // intermediate poll still sees the same two old 0-0 scoreboards.
+  const day=JSON.stringify({leagues:[{slug:"por.1"}],events:[{id:feed.event,season:{year:2026},date:fixture.kickoff_at,
+    status:{type:{name:"STATUS_FIRST_HALF"},displayClock:"36'"},
+    competitions:[{id:feed.event,details:[],competitors:[{homeAway:"home",team:{id:"10",displayName:"Sporting"},score:"0"},
+      {homeAway:"away",team:{id:"20",displayName:"Estoril"},score:"0"}]}]}]});
+  const card='<div class="gameDay"><a href="'+game.slice("https://vsports.pt".length)+'"><div class="gameMatch">'+
+    '<div class="homeTeam"><p>Sporting</p></div><div class="awayTeam"><p>Estoril</p></div>'+
+    '<div class="gameTime"><h4>0-0</h4></div><div class="gameInfo">LIVE</div></div></a></div>';
+  const desk={...fixture,stories:[{id:"story",label:"DIRETO | Sporting-Estoril",version:"a"}],
+    coverage:{...fixture.coverage,article:"story"}};
+  let outage=false;
+  const writes:string[]=[];
+  const result2=await runLigaAutomation(async<T>(path:string,init:RequestInit)=>{
+    if (path.includes("fixtures")) return [desk] as T[];
+    const data=JSON.parse(String(init.body));
+    writes.push(path+" "+data.p_change?.home_score+"-"+data.p_change?.away_score);
+    return [{live_revision:5,edited:"b"}] as T[];
+  },async path=>{
+    if (path.includes("scoreboard")) return day;
+    if (path==="https://vsports.pt/") return '<a href="/vsports/competicao/i-liga/31/">Liga</a>';
+    if (path.endsWith("/31/")) return '<select><option value="/liga/competicao/i-liga/31/jornadas">2026/27</option></select>';
+    if (path.endsWith("/jornadas")) return '<a href="/liga/competicao/i-liga/31/jornadas/4118">15</a>';
+    if (path.endsWith("/4118")) return card;
+    if (outage) return "";
+    return path===game?page:path===url?report:path.includes("?jornada_in=15")?round:"";
+  },now,undefined,async()=>{outage=true;return new Date(+now+15000)});
+  assert.equal(result2.confirmed,1);
+  assert.deepEqual(writes,["rpc/liga_score_copy_v1 0-1"]);
   const matchAtBreak={...fixture,away_score:1};
   const goal={player:"Gonçalo Inácio",side:"home" as const,minute:45,added:3,penalty:false};
   const ahead={...stale,minute:45,added:true,home:1,away:1,feed:{...stale.feed,goals:[...result!.advance!.goals!,goal]}};
@@ -188,6 +230,26 @@ test("Sporting–Estoril: dois relatos com o 0-1 adiantam-se aos placares, sem i
     review,board.url,async u=>u===board.url?source:"");
   assert.ok(await confirm(decision));
   assert.equal(await confirm(decision.replace("+3","+4")),null);
+  const cancelled=decision+'<div class="game-report"><div class="game-report__time">45\x27+3\x27</div>'+
+    '<div class="game-report__title">GOLO CANCELADO PELO VAR: Gonçalo Inácio marcou mas o golo é invalidado após revisão do VAR.</div></div>';
+  const tied={...matchAtBreak,home_score:1,coverage:{ready:true,squad:squad.replace("14. Manuel","25. Gonçalo Inácio")}};
+  const checkReview=(vs:string,zz:string,r:Report=ahead,when="21:42:09")=>reportedCancellation(tied,r,{...board,home:1,away:1},
+    new Date("2026-12-22T"+when+"Z"),async path=>path===game?vs:path===url?zz:round);
+  const correction=await checkReview(cancelled,denied);
+  assert.ok(correction);
+  assert.deepEqual([correction.home,correction.away],[0,1]);
+  assert.match(correction.title,/Gonçalo Inácio anulado, Estoril mantém/);
+  assert.match(correction.subtitle,/45\+3 minutos.*0-1/);
+  assert.doesNotMatch(correction.subtitle,/falta|mão|fora de jogo/);
+  assert.ok(await checkReview(cancelled,denied,{...ahead,feed:{...ahead.feed,goals:undefined}}));
+  for (const other of ["",decision,cancelled.replace("Inácio","Silva"),cancelled.replace("+3","+4"),
+    cancelled.replace("Sporting 0-1","Porto 0-1"),cancelled.replace("Não Há Golo","Golo validado"),
+    cancelled.replace("Sporting 0-1","Sporting 1-0"),cancelled.replace("Sporting CP","Porto")])
+    assert.equal(await checkReview(other,denied),undefined);
+  for (const other of ["",denied.replace("45'+3","45'+2"),denied.replace("Inácio","Silva"),
+    denied.replace("Jornada 15","Jornada 14"),denied.replaceAll("0-1","1-1"),denied.replace("INVALIDADO","VALIDADO")])
+    assert.equal(await checkReview(cancelled,other),undefined);
+  assert.equal(await checkReview(cancelled,denied,ahead,"21:53:00"),undefined);
 });
 
 test("o intervalo distingue os dois lances anulados e uma falta ofensiva com os intervenientes identificados",()=>{
@@ -204,4 +266,22 @@ test("o intervalo distingue os dois lances anulados e uma falta ofensiva com os 
   assert.deepEqual(check([event,result],["Ricard Sánchez"]),{offender:"Sergi Altimira",victim:"Ricard Sánchez",provider:null});
   assert.equal(check([event],["Ricard Sánchez"]),undefined);
   assert.equal(check([event,result],["Ferro"]),undefined);
+});
+
+test("posse e remates à baliza têm de coincidir com os lances, mesmo quando todos os remates vêm de longe",()=>{
+  const stats=[{shots:3,on:1,possession:79.6},{shots:5,on:3,possession:20.4}];
+  const shots=Array.from({length:8},(_,i)=>({side:i<3?0:1,sort:10500+i*200,player:"Atleta",
+    on:[0,3,4,5].includes(i),outside:i<3}));
+  const clubs=["Sporting","Estoril"];
+  const live=reading(clubs,stats,shots,[0,1],false,43);
+  assert.match(live,/Sporting teve mais bola.*um remate à baliza, contra três do Estoril/);
+  assert.equal(reading(clubs,[{...stats[0],possession:78.5},{...stats[1],possession:21.5}],shots,[0,1],false,44),live);
+  assert.equal(reading(clubs,stats,shots.slice(1),[0,1],false,43),"");
+  assert.equal(reading(clubs,stats,shots.map(x=>({...x,on:false})),[0,1],false,43),"");
+  const goals=[{side:"away" as const,minute:36,added:0,player:"Begraoui",assist:"João Carvalho",way:"no centro da área"}];
+  const half=intervalSummary(clubs,[0,1],goals,stats,[])!;
+  assert.match(half.subtitle,/Begraoui adiantou o Estoril aos 36 minutos, após passe de João Carvalho/);
+  assert.match(half.balance,/80% de posse de bola.*um remate à baliza, contra três do Estoril/);
+  assert.doesNotMatch(intervalSummary(clubs,[0,1],goals,[{...stats[0],possession:35},stats[1]],[])!.balance,/posse/);
+  assert.equal(intervalSummary(clubs,[0,1],goals,stats,[],true)!.balance,"");
 });
