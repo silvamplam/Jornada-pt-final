@@ -23,6 +23,7 @@ function team(name: string) {
   // Only in the Liga feed. "Viseu" is also a city and must not affect
   // general editorial searches or other competitions.
   if (key === "sporting braga" || key === "sporting de braga") return "braga";
+  if (key === "sporting lisbon") return "sporting";
   if (key === "gd estoril praia") return "estoril";
   if (key === "viseu" || key === "ac viseu" || key === "a de viseu" || key === "academico de viseu fc") return "academico";
   if (key === "c d nacional") return "nacional";

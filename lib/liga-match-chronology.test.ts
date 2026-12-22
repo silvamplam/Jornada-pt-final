@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {corroboratedGoal,key,type Fixture,type Report} from "./liga-match-automation";
+import {confirmedReversal} from "./liga-live-confirmation";
 import {matchBody} from "./liga-match-body";
 import {agreesGoal} from "./liga-match-sources";
 import {reading,openingShape} from "./liga-match-reading";
@@ -97,4 +98,38 @@ test("posse sem remate, cruzamento sem finalização e homónimos",()=>{
   assert.equal(missedCrosses(notes,[home,["Outro Suárez"]],7).length,0);
   assert.equal(missedCrosses(notes,[[home[0]],[home[1]]],7).length,0);
   assert.match(missedCrosses([...notes,...notes],[home,[]],7)[0].text,/Blopa cruzou, mas Luis Suárez/);
+});
+test("anulação em Alvalade: exige confirmação explícita, mesmo com 1-0 no cabeçalho",async()=>{
+  const game={...m,home:"Sporting",away:"Estoril",minute:1,live_base_minute:1,live_started_at:m.kickoff_at};
+  const report:Report={...r,home:0,away:0,minute:18,feed:{...feed,goals:[]}};
+  const a={id:"10",displayName:"Sporting CP"},b={id:"20",displayName:"Estoril"};
+  const scorer={athlete:{displayName:"Silas Andersen"}},now=new Date("2026-12-22T19:02:25Z");
+  const incident=(id:string,min:number,type:string,stamp:string,text:string)=>{
+    const time={displayValue:min+"'"};
+    return {text,time,play:{id,team:a,period:{number:1},type:{type},clock:time,participants:[scorer],
+      text:min===17?"Silas Andersen (Sporting CP) VAR - Referee decision cancelled at 17'":text,wallclock:"2026-12-22T"+stamp+"Z"}};
+  };
+  const data={header:{id:feed.event,season:{year:2026},league:{slug:"por.1"},
+    competitions:[{id:feed.event,date:m.kickoff_at,commentaryAvailable:true,
+      status:{type:{name:"STATUS_FIRST_HALF"},displayClock:"18'",period:1},
+      competitors:[{team:a,homeAway:"home",score:"0"},{team:b,homeAway:"away",score:"0"}]}]},
+    rosters:[{team:a,roster:[scorer]},{team:b,roster:[{athlete:{displayName:"Martin Turk"}}]}],
+    commentary:[incident("11",14,"handball","18:58:33","Handball by Silas Andersen (Sporting Lisbon)."),
+      incident("12",14,"deleted-after-review","18:58:34","GOAL OVERTURNED BY VAR: Silas Andersen (Sporting Lisbon) scores but the goal is ruled out after a VAR review."),
+      incident("13",17,"var---referee-decision-cancelled","19:01:36","VAR Decision: No Goal Sporting Lisbon 0-0 Estoril.")]};
+  const read=()=>matchBody({...game,home_score:0},report,JSON.stringify(data),now);
+  const decision=read()?.reversal;
+  assert.ok(decision);
+  assert.match(decision.subtitle,/Silas Andersen marcou aos 14 minutos.*anulou o golo do Sporting aos 17 minutos.*mão/);
+  const url="https://vsports.pt/liga/jogo/i-liga/sporting-cp-estoril-praia/30482";
+  const html='<title>Sporting CP 1-0 Estoril</title><div class="game-report"><div class="game-report__time">17\x27</div><div class="game-report__title">Decisão do VAR: Não Há Golo Sporting 0-0 Estoril.</div></div>';
+  const confirm=(page:string,at=now)=>confirmedReversal(game,report,at,decision,url,async u=>u===url?page:"");
+  assert.ok(await confirm(html));
+  for (const other of ["",html.replace("17'","14'"),html.replace("0-0","1-0"),html.replaceAll("Estoril","Porto"),html.replace("Não Há","Há")])
+    assert.equal(await confirm(other),null);
+  assert.equal(await confirm(html,new Date("2026-12-22T19:11:25Z")),null);
+  data.commentary.shift();
+  assert.doesNotMatch(read()?.reversal?.subtitle??"",/mão/);
+  data.commentary.shift();
+  assert.equal(read()?.reversal,undefined);
 });

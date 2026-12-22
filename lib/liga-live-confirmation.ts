@@ -1,4 +1,5 @@
 import type { Goal } from "./liga-match-report";
+import type { LiveBody } from "./liga-match-body";
 import { load } from "cheerio";
 import { key, type Fixture, type Report } from "./liga-match-automation";
 import { normalizeAgendaTvText as norm } from "./matchday-agenda-tv-sync";
@@ -141,6 +142,40 @@ export async function confirmedPeriod(m:Fixture,r:Report,now:Date,read:(url:stri
     const sheet=await matchSheet(m,r,read);
     return sheet && verifyPeriod(m,r,now,sheet);
   } catch { return null; }
+}
+
+// The list of fixtures and even the game heading may trail a VAR decision.
+// Only an explicit no-goal decision with the new score can override them.
+export async function confirmedReversal(m:Fixture,r:Report,now:Date,decision:LiveBody["reversal"],
+  url:string|null,read:(url:string)=>Promise<string>) {
+  if (!decision || !m.is_clock_running || m.status!=="live" || !["live","halftime"].includes(r.phase)
+      || r.feed?.kickoff!==Date.parse(m.kickoff_at) || r.feed.goals?.length!==r.home+r.away ||
+      m.home_score==null || m.away_score==null || decision.stamp>now.getTime()+15000 ||
+      now.getTime()-decision.stamp>8*60000 || decision.minute>r.minute+1 ||
+      m.home_score-r.home!==(decision.side===0?1:0) || m.away_score-r.away!==(decision.side===1?1:0)) return null;
+  const agrees=(s:string)=>{
+    const line=/^Decisão do VAR:\s*Não Há Golo (.+?) (\d+)-(\d+) (.+?)\.?$/i.exec(s.trim());
+    return !!line && key(line[1],line[4])===key(m.home,m.away) && +line[2]===r.home && +line[3]===r.away;
+  };
+  const checks=[matchSheet(m,r,read).then(sheet=>{
+    if (sheet && verifyPeriod({...m,home_score:r.home,away_score:r.away},r,now,sheet) &&
+      sheet.g.events.some(e=>e.eventPeriod===(decision.minute<=45?6:7) && e.eventType===52 &&
+        e.minute===decision.minute && (e.extraTimeMinute??0)===decision.added &&
+        (agrees(e.text??"") || e.teamId===(decision.side?sheet.g.awayTeam:sheet.g.homeTeam).id &&
+          norm(e.text??"")==="o lance e revisto pelo var que anula o golo ao "+norm(decision.side?m.away:m.home))))
+      return decision;
+    throw Error("unconfirmed-review");
+  })];
+  if (url && /^https:\/\/vsports\.pt\/(?:vsports|liga)\/jogo\/i-liga\/[a-z0-9-]+\/\d+\/?$/.test(url))
+    checks.push(read(url).then(html=>{
+      const $=load(html), head=/^(.+?) (\d+)-(\d+) (.+)$/.exec($("title").first().text().trim());
+      const stamp=decision.minute+(decision.added?"+"+decision.added:"")+"'";
+      if (head && key(head[1],head[4])===key(m.home,m.away) &&
+          $(".game-report").toArray().some(el=>$(el).find(".game-report__time").text().replace(/\s/g,"")===stamp &&
+            agrees($(el).find(".game-report__title").text()))) return decision;
+      throw Error("unconfirmed-review");
+    }));
+  return Promise.any(checks).catch(()=>null);
 }
 
 // An explicit live score on VSPORTS can precede the daily scoreboard.

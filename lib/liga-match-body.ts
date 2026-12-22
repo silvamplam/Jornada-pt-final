@@ -27,6 +27,7 @@ type Feed = {
 type Fact = { id:string; sort:number; weight:number; text:string; title?:string };
 type Chance = {id:string;side:number;sort:number;player:string;kind:string;detail:string;stamp:number;keeper:string|null;index:number};
 export type LiveBody = { text:string; cursor:number; sources:string[]; title?:string; subtitle?:string;
+  reversal?:{minute:number;added:number;side:number;stamp:number;title:string;subtitle:string};
   fault?: Fault; check?:GoalEvidence; volleys?:number[] };
 const numeric = (id?:string) => typeof id==="string" && /^\d{1,15}$/.test(id);
 const validName = (s?:string):s is string => !!s && /^[\p{L}][\p{L}\p{M} .’'ʼ-]{0,64}$/u.test(s);
@@ -66,6 +67,14 @@ function playText(p:Play, detail?:string) {
   const k=p.type?.type, pair=k && Object.hasOwn(types,k) ? types[k] : null;
   if (!validName(player) || !team || !p.clock?.displayValue) return null;
   const subject=player+" ("+team+") ";
+  const same=(line:string)=>{
+    const actor=/^([^()]+) \(([^()]+)\) /.exec(line);
+    return actor && nameKey(actor[1])===nameKey(player) && key(actor[2],"")===key(team,"");
+  };
+  if (k==="yellow-card" && p.text===subject+"Yellow Card at "+p.clock.displayValue &&
+      same(detail) && / is shown the yellow card\b/.test(detail)) return detail;
+  if (k==="var---referee-decision-cancelled" && p.text===subject+"VAR - Referee decision cancelled at "+p.clock.displayValue
+      && /^VAR Decision: No Goal /.test(detail)) return detail;
   if (k==="goal" && p.text===subject+"Goal at "+p.clock.displayValue && /^Goal! /.test(detail)) return detail;
   if (k==="substitution" && p.text===subject+"Substitution at "+p.clock.displayValue) {
     const swap=/^Substitution, (.+?)\. (.+?) replaces (.+?)( because of an injury)?\.$/i.exec(detail);
@@ -74,7 +83,7 @@ function playText(p:Play, detail?:string) {
         && nameKey(swap[3])===nameKey(off)) return detail;
   }
   if (!pair) return null;
-  return p.text===subject+pair[0]+" at "+p.clock.displayValue && detail.startsWith(pair[1]+" "+subject)
+  return p.text===subject+pair[0]+" at "+p.clock.displayValue && detail.startsWith(pair[1]+" ") && same(detail.slice(pair[1].length+1))
     ? detail : null;
 }
 
@@ -160,6 +169,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
   const attempts:Chance[]=[], combined=new Map<string,string[]>();
   const penaltyFouls=new Map<string,{sort:number;side:number;offender:string;victim?:string}>();
   let heading:Pick<LiveBody,"title"|"subtitle">={};
+  let reversal:LiveBody["reversal"];
   for (const [index,row] of data.commentary.entries()) {
     const p=row.play, kind=p?.type?.type, text=p && playText(p,row.text), id=p?.id;
     if (!p || !kind || !text || !id || !numeric(id) || !p.team?.displayName
@@ -378,7 +388,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
     } else if (kind==="shot-off-target" && named && /^Attempt missed\./i.test(text)) {
       actions.push(attempt);
       const close=/very close range|just a bit too high|close, but misses|just wide/i.test(text);
-      const result=/too high|over the bar/i.test(text)?"por cima da barra"
+      const result=/high and wide/i.test(text)?"alta e ao lado":/too high|over the bar/i.test(text)?"por cima da barra"
         :/to the (?:left|right)/i.test(text) && close?"junto ao poste":"ao lado";
       add(close?2:1,introShot+". A bola saiu "+result+".",
         close?named+" fica perto de marcar para o "+club:undefined);
@@ -388,7 +398,15 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
     } else if (kind==="start-delay" && named && /because of an injury/i.test(text)) {
       add(2,"O jogo foi interrompido "+when+" para prestar assistência a "+named+", do "+club+".");
     } else if (kind==="yellow-card" && named && (stats[i].yellows??0)>0 && /shown the yellow card/i.test(text)) {
-      add(1,named+" viu o cartão amarelo "+when+(/for a bad foul/i.test(text)?", por falta":"")+".");
+      const fouls=data.commentary.filter(x=>{
+        const q=x.play, delay=stamp-Date.parse(q?.wallclock??"");
+        return q?.type?.type==="foul" && q.team?.displayName===team && q.period?.number===p.period?.number &&
+          q.clock?.displayValue===p.clock?.displayValue && delay>=0 && delay<=45000 &&
+          member(i,who(q.participants?.[0]))===named && x.text===q.text && / wins a free kick\b/.test(x.text??"");
+      });
+      const victim=fouls.length===1 && member(1-i,who(fouls[0].play?.participants?.[1]));
+      const target=victim && nameKey(fouls[0].text??"").startsWith(nameKey(victim)+" ")? " sobre "+victim:"";
+      add(1,named+" viu o cartão amarelo "+when+(/for a bad foul/i.test(text)?", por falta"+target:"")+".");
     } else if (/^(red-card|second-yellow-card|yellow-red-card|second-yellow|yellow---red-card)$/.test(kind)
         && (stats[i].reds??0)>0 && /red card|second yellow/i.test(text)) {
       add(4,named ? named+" foi expulso "+when+(/second yellow/i.test(text)?", por acumulação de amarelos":"")+"."
@@ -407,7 +425,41 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
         else add(1,"O "+club+" trocou "+off+" por "+named+" "+when+".");
       }
     } else if (kind.startsWith("var-") && /^VAR Decision:/i.test(text)) {
-      if (/\b(no goal|goal disallowed)\b/.test(lower)) add(4,"O árbitro anulou um golo após intervenção do VAR "+when+".");
+      if (/\b(no goal|goal disallowed)\b/.test(lower)) {
+        const score=/^VAR Decision: No Goal (.+?) (\d+)-(\d+) (.+?)\.?$/.exec(text);
+        const samePlay=(x:NonNullable<Feed["commentary"]>[number],type:string)=>{
+          const q=x.play;
+          return !!player && q?.type?.type===type && q.team?.displayName===team && q.period?.number===p.period?.number &&
+            x.time?.displayValue===q.clock?.displayValue && member(i,who(q.participants?.[0]))===player;
+        };
+        const past=data.commentary.filter(x=>{
+          const delta=stamp-Date.parse(x.play?.wallclock??"");
+          return samePlay(x,"deleted-after-review") && delta>=0 && delta<12*60000 &&
+            nameKey(x.text??"").startsWith("goal overturned by var "+nameKey(player!)+" ");
+        });
+        const goal=past.length===1?past[0].play:null;
+        const moment=clock(goal?.clock?.displayValue);
+        const at=Date.parse(goal?.wallclock??"");
+        const scorer=moment && moment.sort<=time.sort ? player:null;
+        const hand=scorer && data.commentary.some(x=>{
+          const delta=at-Date.parse(x.play?.wallclock??"");
+          return samePlay(x,"handball") && x.time?.displayValue===goal?.clock?.displayValue &&
+            delta>=0 && delta<=5000 && nameKey(x.text??"").startsWith("handball by "+nameKey(scorer)+" ");
+        });
+        const shots=attempts.filter(x=>x.side===i && x.kind==="shot-on-target" && x.keeper && x.player!==scorer &&
+          moment && x.sort===p.period!.number!*10000+moment.sort && at>x.stamp && at-x.stamp<=6000);
+        const stop=shots.length===1?shots[0]:null;
+        const finish=scorer && moment ? stop?stop.keeper+" defendeu o remate de "+stop.player+" e "+scorer+
+          " marcou na recarga, "+moment.when+". ":scorer+" marcou "+moment.when+". ":"";
+        const reason=hand?". A bola tocou na mão de "+scorer+" antes de entrar":"";
+        const title="Golo "+(scorer?"de "+scorer:"do "+club)+" anulado"+(hand?" por mão":" após intervenção do VAR");
+        const subtitle=finish+"Após intervenção do VAR, o árbitro anulou o golo do "+club+" "+when+reason+".";
+        add(4,subtitle,title);
+        if (stop && scorer) combined.set(id,[stop.id]);
+        if (scorer && kind==="var---referee-decision-cancelled" && score && key(score[1],score[4])===key(m.home,m.away) &&
+            +score[2]===r.home && +score[3]===r.away && (!reversal || stamp>reversal.stamp))
+          reversal={minute:time.minute,added:time.added,side:i,stamp,title,subtitle};
+      }
       else if (/^VAR Decision: No Penalty\b/i.test(text)) add(3,"Após a revisão do lance "+when+", o árbitro decidiu que não havia penálti.");
       else if (/^VAR Decision: Penalty /i.test(text) && key(text.slice("VAR Decision: Penalty ".length),team)===key(club,club))
         add(3,"O árbitro assinalou penálti a favor do "+club+" "+when+", após intervenção do VAR.");
@@ -419,7 +471,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
     || goals.size!==(reviewHalf?f.goals.length:f.goals.filter(g=>((g.minute>45?20000:10000)+g.minute*100+g.added)>intro).length))) return null;
   const used=new Set([...combined.values()].flat());
   const selected=selection(facts.filter(x=>!used.has(x.id)));
-  const additions=missedCrosses(notes,sheets.map(s=>s.filter(x=>x.starter).map(who).filter(validName)),minute)
+  const additions=missedCrosses(notes,sheets.map(s=>s.filter(x=>x.starter).map(who).filter(validName)),minute,actions)
     .filter(x=>x.sort>intro && !actions.some(a=>a.sort===x.sort && a.goal));
   const lines:string[]=[], sources=selected.flatMap(x=>[x.id,...(combined.get(x.id)??[])]);
   if (additions.length && (sources.length || m.coverage?.ready)) {
@@ -509,7 +561,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
     }
   }
   const matchNames=matchBylines(m,sheets);
-  return lines.length ? {text:matchNames(lines.join("\n\n")),cursor,sources:[...new Set([...techniques,...sources])],
+  return lines.length ? {text:matchNames(lines.join("\n\n")),cursor,sources:[...new Set([...techniques,...sources])],...(reversal?{reversal}:{}),
     ...(heading.title && heading.subtitle?{title:matchNames(heading.title),subtitle:matchNames(heading.subtitle)}:{}),
     ...(volleys.length?{volleys}:{}),...(fault?{fault}:{}),...(check?{check}:{})} : null;
 }

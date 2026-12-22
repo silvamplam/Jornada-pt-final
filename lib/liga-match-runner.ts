@@ -1,7 +1,7 @@
 import {independentGoal, publishedNotes, waitingForKickoff} from "./liga-match-sources";
 import { confirmedClips } from "./liga-goal-clips";
 import { intervalSummary } from "./liga-match-interval";
-import { bicycleGoals, confirmedAdvance, confirmedPeriod } from "./liga-live-confirmation";
+import { bicycleGoals, confirmedAdvance, confirmedPeriod, confirmedReversal } from "./liga-live-confirmation";
 import { createHash } from "node:crypto";
 import { matchBody } from "./liga-match-body";
 import { checkFault } from "./liga-match-evidence";
@@ -151,7 +151,7 @@ async function checkLineups(match: Fixture, group: Fixture[], read: Read, write:
 
 type ScoreReceipt = { live_revision: number; edited?: string | null; linked?: boolean };
 async function publishUpdate(write: Write, match: Fixture, change: NonNullable<ReturnType<typeof clockChange>>,
-  current: DeskReference | null, report?: Report | null) {
+  current: DeskReference | null, report?: Report | null, review?:{title:string;subtitle:string}|null) {
   const final = change.status === "finished";
   const retry = match.status === "finished";
   const preview = !current && !retry && !match.coverage?.article ? previewFor(match) : null;
@@ -160,7 +160,10 @@ async function publishUpdate(write: Write, match: Fixture, change: NonNullable<R
   const copy = sourceLabel && liveCopy(sourceLabel,retry ? {} : match,change);
   const instant=copy && report && report.home===change.home_score && report.away===change.away_score
     ? firstGoalCopy(match,report) : null;
-  if (copy && instant) {
+  if (copy && review) {
+    copy.title=review.title;
+    copy.subtitle=review.subtitle;
+  } else if (copy && instant) {
     copy.title=instant.title ?? copy.title;
     copy.subtitle=instant.subtitle;
   }
@@ -359,6 +362,17 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
         }
       }
       let actualStart:number|undefined;
+      let review=null;
+      if (r?.feed && (r.phase==="live" || r.phase==="halftime") && match.status==="live" &&
+          r.home+r.away+1===(match.home_score??0)+(match.away_score??0)) {
+        const raw=await leagueRead(espn+"apis/site/v2/sports/soccer/por.1/summary?event="+r.feed.event).catch(()=>"");
+        const body=matchBody({...match,status:r.phase,home_score:r.home,away_score:r.away},r,raw,now);
+        review=await confirmedReversal(match,r,now,body?.reversal,b?.url??null,leagueRead);
+        if (review) {
+          b={live:r.phase==="live",url:b?.url??null,home:r.home,away:r.away};
+          boards.set(pair,b);
+        }
+      }
       if (match.status==="scheduled" && !b?.live && r?.phase==="live" && !r.feed && !r.home && !r.away && !b?.home && !b?.away) {
         const whistle=await confirmedPeriod(match,r,now,leagueRead);
         if (whistle) {
@@ -418,7 +432,7 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
           change.live_started_at=new Date(minuteStart).toISOString();
       }
       try {
-        const { row, missed } = await publishUpdate(write,match,change,liveStory(match,all),r);
+        const { row, missed } = await publishUpdate(write,match,change,liveStory(match,all),r,review);
         if (missed) result.editorialConflicts++;
         if (!row) return;
         if (row.edited) result.headlines++;

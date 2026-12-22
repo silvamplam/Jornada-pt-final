@@ -106,7 +106,12 @@ export async function matchNotes(m:Fixture,r:Report,now:Date,read:Read,gameUrl?:
       if (!title || key(title[1],title[4])!==key(m.home,m.away) || +title[2]!==r.home || +title[3]!==r.away) return;
       $(".game-report").each((_,el)=>{
         const row=$(el);
-        add("vsports",row.find(".game-report__time").text(),clean(row.find(".game-report__content").text()));
+        const stamp=row.find(".game-report__time").text(),copy=clean(row.find(".game-report__content").text());
+        if (clock(stamp)?.[1]==="0") {
+          const tribute=/^([\p{Lu}][\p{L}’-]+ [\p{Lu}][\p{L}’-]+), [^,]+, é homenageado no /u.exec(copy);
+          if (tribute) ceremony=tribute[1];
+        }
+        add("vsports",stamp,copy);
       });
     })(),
     (async()=>{
@@ -153,7 +158,7 @@ export async function matchNotes(m:Fixture,r:Report,now:Date,read:Read,gameUrl?:
         add("record",String(row.minute)+(row.extraTimeMinute?"+"+row.extraTimeMinute:""),row.text);
     })(),
   ]);
-  if(start && out.some(n=>n.source==="zerozero" && n.minute===1 && /^(?:comecou (?:o jogo|a partida)|inicio da primeira parte)/.test(n.text))) {
+  if(start && out.some(n=>n.source!=="record" && n.minute===1 && /^(?:comecou (?:o jogo|a partida)|inicio da primeira parte|inicio da partida|pontape de saida)\b/.test(n.text))) {
     const name=norm(ceremony);
     if(name && pregame.some(t=>(" "+t+" ").includes(" apos a homenagem a "+name+" ")))
       start+=" Antes do apito inicial, "+ceremony+" foi homenageado no relvado.";

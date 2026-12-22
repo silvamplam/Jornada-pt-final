@@ -46,7 +46,7 @@ export function reading(clubs:string[],stats:Sides[],actions:Action[],score:numb
       a.on>=score[0] && b.on>=score[1] && Math.abs(a.possession+b.possession-100)<1) {
     const side=a.possession>b.possession?0:1, focus=stats[side], rival=stats[1-side];
     const ours=shots.filter(e=>e.side===side), inside=ours.filter(e=>e.box).length;
-    if (minute>=4 && minute<=20 && !recent && shots.length===0 && focus.possession>=60 && focus.possession<100 &&
+    if (minute>=4 && minute<=7 && !recent && shots.length===0 && focus.possession>=60 && focus.possession<100 &&
         focus.passes && rival.passes && focus.passes>=25 && focus.passes>rival.passes && focus.accurate && focus.accurate<=focus.passes) {
       lines.push("O "+clubs[side]+" teve "+Math.round(focus.possession)+"% de posse de bola e acertou "+focus.accurate+
         " dos "+focus.passes+" passes, mas ainda não rematou. O "+clubs[1-side]+" também não chegou ao remate.");
@@ -101,19 +101,41 @@ export function openingShape(clubs:string[],rows:(Lineup|undefined)[]) {
 // A dangerous cross can beat the defence without registering as a shot.
 // Require two different, unambiguous starters on the same side and an
 // explicit missed connection. This never contributes to shot or goal totals.
-export function missedCrosses(notes:MatchNotes,starters:string[][],minute:number) {
+export function missedCrosses(notes:MatchNotes,starters:string[][],minute:number,actions:Action[]=[]) {
   const players=starters.flatMap((team,side)=>team.map(name=>({name,side,key:norm(name)})));
   const find=(s:string)=>{
     const matches=players.filter(x=>x.key===s || (s.length>=4 && x.key.endsWith(" "+s)));
     return matches.length===1 ? matches[0] : null;
   };
   const crosses=new Map<string,{sort:number;text:string}>();
+  const kicks=new Map<string,Set<string>>();
   for (const note of notes) {
     if (note.minute<1 || note.minute>minute || note.minute>=45 || note.added) continue;
+    const sort=10000+note.minute*100;
+    const shot=/^([a-z ]{3,33}?) marca o livre\b.*?defesa a ([a-z]{3,30})\b/.exec(note.text);
+    const saved=/^grande defesa de ([a-z]{3,30}) livre .{0,55}batido por ([a-z]{3,30}) a obrigar \1 a /.exec(note.text);
+    const direct=/^na conversao de um livre direto ([a-z ]{3,33}?) remata para defesa apertada de ([a-z]{3,30})\b/.exec(note.text);
+    const taker=find(saved?.[2]??direct?.[1]??shot?.[1]??""),keeper=find(saved?.[1]??direct?.[2]??shot?.[2]??"");
+    if (taker && keeper && keeper.side!==taker.side && !actions.some(a=>a.sort===sort && a.player===taker.name)) {
+      const id=[sort,taker.name,keeper.name].join("/");
+      const sources=kicks.get(id)??new Set<string>();
+      kicks.set(id,sources.add(note.source));
+      if (sources.size>=2) crosses.set(id,{sort,text:"Aos "+note.minute+" minutos, "+keeper.name+
+        " defendeu um livre direto de "+taker.name+"."});
+    }
+    const punch=/^([a-z ]{3,32}?) cruza com perigo na (esquerda|direita) para a area ([a-z ]{3,36}?) nao chega por muito pouco e ([a-z]{3,30}) afasta com os punhos$/.exec(note.text);
+    if (punch) {
+      const from=find(punch[1]),to=find(punch[3]),opponent=find(punch[4]);
+      if (from && to && opponent && from!==to && from.side===to.side && opponent.side!==to.side) {
+        crosses.set([note.minute,to.name,from.name].join("/"),{sort,text:"Aos "+note.minute+" minutos, "+from.name+
+          " cruzou da "+punch[2]+". "+to.name+" não chegou à bola e "+opponent.name+" afastou com os punhos."});
+      }
+    }
     const line=/^([a-z ]{3,42}?) (?:muito perto de chegar|por pouco nao chegou|nao chegou|nao conseguiu chegar) ao cruzamento (?:[a-z]+ )?de ([a-z]{3,30})(?: (?:o primeiro|a primeira|na area|e a bola|mas|com|para)\b|$)/.exec(note.text);
     if (!line) continue;
     const target=find(line[1]),pass=find(line[2]);
     if (!target || !pass || pass===target || target.side!==pass.side) continue;
+    if ([-1,0,1].some(n=>crosses.has([note.minute+n,target.name,pass.name].join("/")))) continue;
     const when=note.minute===1?"No primeiro minuto":"Aos "+note.minute+" minutos";
     crosses.set([note.minute,target.name,pass.name].join("/"),{sort:10000+note.minute*100,
       text:when+", "+pass.name+" cruzou, mas "+target.name+" não chegou à bola."});
