@@ -127,7 +127,7 @@ function turningPoint(goals:ReturnType<typeof sequence>,win:string,draw:boolean)
     const swing=twoPenalties?star.name+" converteu dois penáltis e fez o "+star.score
       :focus.name+(focus===decisive && equalizer?" desfez o empate":" fez o "+focus.score)+way(focus);
     if (decisive===last) {
-      subtitle=equalizer.name+" empatou para o "+equalizer.club+way(equalizer)+", mas "+last.name+
+      subtitle=equalizer.name+" empatou para o "+equalizer.club+way(equalizer)+(equalizer.side===last.side?" e ":", mas ")+last.name+
         " decidiu o jogo"+way(last)+" "+goalTime(last)+" ("+last.score+").";
     } else if (comeback && focus===decisive && equalizer) {
       subtitle=opening+" "+equalizer.name+" empatou. "+swing+". "+close;
@@ -142,7 +142,7 @@ function turningPoint(goals:ReturnType<typeof sequence>,win:string,draw:boolean)
   return {title:title && title.length<=90?title:undefined,subtitle:subtitle.length<=240?subtitle:close};
 }
 
-export function provisionalReport(m:Fixture,h:number,a:number,report?:Report|null) {
+export function provisionalReport(m:Fixture,h:number,a:number,report?:Report|null,finalPlays?:string) {
   const home=publicClub(m.home),away=publicClub(m.away);
   const win=h>a?home:away,lose=h>a?away:home;
   const result=Math.max(h,a)+"-"+Math.min(h,a);
@@ -167,5 +167,7 @@ export function provisionalReport(m:Fixture,h:number,a:number,report?:Report|nul
     for (let i=0;i<sentences.length;i+=4) paragraphs.push(sentences.slice(i,i+4).join(" "));
   }
   const account=paragraphs.join("\n\n");
-  return {...summary,body:[lead,...(account.length<5500?paragraphs:[]),"Crónica provisória em atualização."].join("\n\n")};
+  const detailed=finalPlays && finalPlays.length<=5400 && report?.phase==="finished" && report.home===h &&
+    report.away===a && goals.length===h+a && !/[<>]/.test(finalPlays) ? [finalPlays] : null;
+  return {...summary,body:[lead,...(detailed??(account.length<5500?paragraphs:[])),"Crónica provisória em atualização."].join("\n\n")};
 }

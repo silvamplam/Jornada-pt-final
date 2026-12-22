@@ -38,7 +38,7 @@ const lisbonDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Lisbon" 
 
 type Score = { home: number; away: number };
 export type LigaFeed = { event: string; home: string; away: string; kickoff: number; goals?: Goal[] };
-export type Report = Score & { feed?: LigaFeed; advance?: Pick<LigaFeed,"kickoff"|"goals">; phase: "live" | "halftime" | "finished"; minute: number; added: boolean; date: string; goals?: Goal[] };
+export type Report = Score & { feed?: LigaFeed; finalFeed?: LigaFeed; advance?: Pick<LigaFeed,"kickoff"|"goals">; phase: "live" | "halftime" | "finished"; minute: number; added: boolean; date: string; goals?: Goal[] };
 type Board = Score & { live: boolean; url: string | null };
 function score(text: string): Score | null {
   const pair = /^(\d{1,2})\s*[-–]\s*(\d{1,2})$/.exec(text.trim());
@@ -243,8 +243,9 @@ export function dailyReports(raw: string, season: string) {
       : undefined;
     const state = game.status?.type;
     if (state?.name === "STATUS_FULL_TIME" && state.completed) {
-      const goals = confirmedGoals(game.competitions?.[0]?.details, h.team.id, a.team.id, base.home, base.away);
-      unique<Report>(reports, pair, { ...base, phase: "finished", minute: 90, added: false, ...(goals ? { goals } : {}) });
+      const goals = feed ? feed.goals : confirmedGoals(fixture?.details, h.team.id, a.team.id, base.home, base.away);
+      unique<Report>(reports, pair, { ...base, phase: "finished", minute: 90, added: false,
+        ...(goals ? { goals } : {}), ...(feed && goals ? {finalFeed:feed} : {}) });
     } else if (state?.name === "STATUS_HALFTIME" || state?.name === "STATUS_HALF_TIME") {
       unique<Report>(reports, pair, { ...base, ...(feed ? {feed} : {}), phase: "halftime", minute: 45, added: false });
     } else if (state?.name === "STATUS_FIRST_HALF" || state?.name === "STATUS_SECOND_HALF"

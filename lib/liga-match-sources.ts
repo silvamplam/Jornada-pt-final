@@ -8,6 +8,7 @@ import {reportedShirt,videoScorerMatches} from "./liga-match-names";
 import {getPublicLiveMinute} from "./live-match-clock";
 import {goalTime,type Goal} from "./liga-match-report";
 import {publicClub} from "./liga-match-copy";
+import {offsideClip} from "./liga-match-reading";
 
 type Read=(url:string)=>Promise<string>;
 const zz="https://www.zerozero.pt";
@@ -20,6 +21,12 @@ const clock=(s:string)=>/^(\d{1,2})['’′]?(?:\+(\d{1,2})['’′]?)?$/.exec(s
 type Channel="vsports"|"record"|"abola"|"zerozero";
 type Note={source:Channel; minute:number; added:number; text:string; opening?:string; cancelledPlay?:string};
 export type MatchNotes=Note[];
+
+function withdrawnClip(copy:string) {
+  if (copy.length>=1000 || copy.includes("?") || !/\bVAR\b/.test(copy)) return;
+  const text=norm(copy).replace(/^(?:primeiro|segundo|terceiro|quarto|quinto|sexto) (?=golo anulado ao )/,"");
+  return text.startsWith("golo anulado ao ") ? text : undefined;
+}
 
 // Cache a verified route, never the scoreboard. Always check date, canonical
 // URL, competition, participants and matchday again on the individual page.
@@ -145,7 +152,8 @@ export async function reportedCancellation(m:Fixture,r:Report,board:Board,now:Da
       !supported(m.home_score,m.away_score) || !supported(board.home,board.away) || !supported(+head[2],+head[3]) ||
       minute<1 || minute>90 || (added && minute!==45 && minute!==90) || (minute<=45)!==(r.minute<=45) ||
       minute+added>running+1 || minute+added<running-8) return;
-  const withdrawn=rows.filter(x=>x.at && +x.at[1]===minute && Number(x.at[2]??0)===added)
+  const sameMinute=rows.filter(x=>x.at && +x.at[1]===minute && Number(x.at[2]??0)===added);
+  const withdrawn=sameMinute
     .map(x=>/^GOLO CANCELADO PELO VAR: ([\p{L}][\p{L}\p{M} .’'ʼ-]{1,69}) marcou mas o golo é invalidado após revisão do VAR\.?$/iu.exec(x.text))
     .filter(x=>x!==null);
   if (withdrawn.length!==1) return;
@@ -156,8 +164,10 @@ export async function reportedCancellation(m:Fixture,r:Report,board:Board,now:Da
   if (!await cancelledOnSheet(m,g,home,away,read)) return;
   const winner=publicClub(home>away?m.home:m.away), club=publicClub(m[g.side]);
   const score=home+"-"+away;
-  const title="Golo de "+g.player+" anulado"+(home===away?"":", "+winner+" mantém a vantagem");
-  const subtitle="Após intervenção do VAR, o árbitro anulou o golo do "+club+" "+goalTime(g)+
+  const clips=sameMinute.map(x=>withdrawnClip(x.text)).filter((x):x is string=>!!x);
+  const reason=offsideClip(clips,club,g.player)?" por fora de jogo":"";
+  const title="Golo de "+g.player+" anulado"+(reason || (home===away?"":", "+winner+" mantém a vantagem"));
+  const subtitle="Após intervenção do VAR, o árbitro anulou o golo do "+club+reason+" "+goalTime(g)+
     ". O marcador voltou a "+score+".";
   return {home,away,title,subtitle};
 }
@@ -238,29 +248,36 @@ export async function matchNotes(m:Fixture,r:Report,now:Date,read:Read,gameUrl?:
     if (!text || signal.test(text) || copy.includes("?")) return;
     out.push({source,minute:+time[1],added:Number(time[2]??0),text});
   }
+  async function vsportsNotes() {
+    if (!gameUrl || !/^https:\/\/vsports\.pt\/(?:vsports|liga)\/jogo\/i-liga\/[a-z0-9-]+\/\d+\/?$/.test(gameUrl)) return;
+    const $=load(await read(gameUrl)), title=/^(.+?) (\d+)-(\d+) (.+)$/.exec(clean($("title").first().text()));
+    if (!title || key(title[1],title[4])!==key(m.home,m.away)) return;
+    const current=+title[2]===r.home && +title[3]===r.away;
+    $(".game-report").each((_,el)=>{
+      const row=$(el);
+      const stamp=row.find(".game-report__time").text(),copy=clean(row.find(".game-report__content").text());
+      // A cancelled play can explain a confirmed reversal. Never use
+      // it as ordinary goal, shot or assist evidence.
+      const at=clock(stamp);
+      const cancelledPlay=withdrawnClip(copy);
+      if (at && +at[1]>0 && +at[1]<=r.minute && cancelledPlay)
+        out.push({source:"vsports",minute:+at[1],added:Number(at[2]??0),text:"",cancelledPlay});
+      if (!current) return;
+      if (clock(stamp)?.[1]==="0") {
+        const tribute=/^([\p{Lu}][\p{L}’-]+ [\p{Lu}][\p{L}’-]+), [^,]+, é homenageado no /u.exec(copy);
+        if (tribute) ceremony=tribute[1];
+      }
+      add("vsports",stamp,copy);
+    });
+  }
+  // At the whistle we only need the matching clips. Do not fetch the
+  // other live blogs again, or let a stale live page erase the final score.
+  if (r.phase==="finished") {
+    await vsportsNotes();
+    return out;
+  }
   await Promise.allSettled([
-    (async()=>{
-      if (!gameUrl || !/^https:\/\/vsports\.pt\/(?:vsports|liga)\/jogo\/i-liga\/[a-z0-9-]+\/\d+\/?$/.test(gameUrl)) return;
-      const $=load(await read(gameUrl)), title=/^(.+?) (\d+)-(\d+) (.+)$/.exec(clean($("title").first().text()));
-      if (!title || key(title[1],title[4])!==key(m.home,m.away)) return;
-      const current=+title[2]===r.home && +title[3]===r.away;
-      $(".game-report").each((_,el)=>{
-        const row=$(el);
-        const stamp=row.find(".game-report__time").text(),copy=clean(row.find(".game-report__content").text());
-        // A cancelled play can explain a confirmed reversal. Never use
-        // it as ordinary goal, shot or assist evidence.
-        const at=clock(stamp);
-        if (at && +at[1]>0 && +at[1]<=r.minute && copy.length<1000 &&
-            /^Golo anulado ao /i.test(copy) && !copy.includes("?") && /\bVAR\b/.test(copy))
-          out.push({source:"vsports",minute:+at[1],added:Number(at[2]??0),text:"",cancelledPlay:norm(copy)});
-        if (!current) return;
-        if (clock(stamp)?.[1]==="0") {
-          const tribute=/^([\p{Lu}][\p{L}’-]+ [\p{Lu}][\p{L}’-]+), [^,]+, é homenageado no /u.exec(copy);
-          if (tribute) ceremony=tribute[1];
-        }
-        add("vsports",stamp,copy);
-      });
-    })(),
+    vsportsNotes(),
     (async()=>{
       const card=photoPages("",[m]).get(m.id)??photoPages(await read("https://www.abola.pt/"),[m]).get(m.id);
       if (!card) return;

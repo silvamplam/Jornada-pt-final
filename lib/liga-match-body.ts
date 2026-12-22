@@ -1,4 +1,4 @@
-import {reading, openingShape, missedCrosses, evidenceAt, corroboratedDetail, cancelledHeader, type Action} from "./liga-match-reading";
+import {reading, openingShape, missedCrosses, evidenceAt, corroboratedDetail, cancelledHeader, offsideClip, type Action} from "./liga-match-reading";
 import type {MatchNotes} from "./liga-match-sources";
 import { bicycleKey, savedBicycle, goalTime } from "./liga-match-report";
 import { intervalSummary, type BreakGoal, type Cancellation } from "./liga-match-interval";
@@ -19,7 +19,7 @@ type Play = {
 type Feed = {
   header?:{ id?:string; season?:{year?:number}; league?:{slug?:string};
     competitions?:{id?:string; date?:string; commentaryAvailable?:boolean; competitors?:Side[];
-      status?:{type?:{name?:string};displayClock?:string;period?:number}}[] };
+      status?:{type?:{name?:string;completed?:boolean};displayClock?:string;period?:number}}[] };
   rosters?:{team?:Team;formation?:string;roster?:Player[]}[];
   boxscore?:{teams?:{team?:Team;statistics?:{name?:string;displayValue?:string}[]}[]};
   commentary?:{play?:Play; text?:string; time?:{displayValue?:string}}[];
@@ -105,16 +105,29 @@ function selection(facts:Fact[]) {
 }
 
 export function matchBody(m:Fixture,r:Report,raw:string,now:Date,fault=m.coverage?.bodyFault,bicycles?:ReadonlySet<number>,notes:MatchNotes=[]):LiveBody|null {
+  if (r.phase==="finished") return null;
   try { return compose(m,r,JSON.parse(raw) as Feed,now,fault,bicycles,notes); }
   catch { return null; }
 }
 
+// Rebuild the account from the final edition. A live cache, an incomplete
+// scoring sequence or another fixture must never replace the basic report.
+export function finalAccount(m:Fixture,r:Report,raw:string,now:Date,notes:MatchNotes=[]) {
+  const f=r.finalFeed;
+  if (r.phase!=="finished" || !f || !f.goals || f.event!==m.coverage?.bodySource ||
+      m.coverage.bodyBlocked || m.coverage.bodyIntroUntil || m.coverage.linked ||
+      f.goals.length!==r.home+r.away || f.goals.filter(x=>x.side==="home").length!==r.home) return;
+  try { return compose(m,r,JSON.parse(raw) as Feed,now,undefined,undefined,notes)?.text; }
+  catch { return; }
+}
+
 function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles?:ReadonlySet<number>,notes:MatchNotes=[]):LiveBody|null {
-  const f=r.feed, header=data.header, c=header?.competitions?.[0];
+  const closing=r.phase==="finished";
+  const f=closing?r.finalFeed:r.feed, header=data.header, c=header?.competitions?.[0];
   const start=Date.parse(m.kickoff_at), age=(now.getTime()-start)/60000;
   if (!f || !numeric(f.event) || !Number.isFinite(age) || age<0 || age>300 || f.kickoff!==start
-    || (m.status!=="live" && m.status!=="halftime") || r.phase!==m.status
-    || (m.status==="live" && !m.is_clock_running) || m.home_score!==r.home || m.away_score!==r.away
+    || (m.status!=="live" && m.status!=="halftime") || (!closing && r.phase!==m.status)
+    || (m.status==="live" && !m.is_clock_running) || (!closing && (m.home_score!==r.home || m.away_score!==r.away))
     || header?.league?.slug!=="por.1" || header.season?.year!==Number(m.season.slice(0,4))
     || header.id!==f.event || header.competitions?.length!==1 || c?.id!==f.event
     || Date.parse(c.date??"")!==start || c.competitors?.length!==2
@@ -125,10 +138,11 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
   if (ids[0]===ids[1] || !teams.every((t,i)=>t?.team?.id===ids[i] && t.team.displayName
     && t.score===String(i?r.away:r.home)) ||
     key(teams[0]!.team!.displayName!,teams[1]!.team!.displayName!)!==key(m.home,m.away)) return null;
-  const state=c.status?.type?.name, part=c.status?.period;
-  const half=m.status==="halftime", minute=half?45:clock(c.status?.displayClock)?.minute;
+  const state=c.status?.type?.name, part=closing?2:c.status?.period;
+  const half=!closing && m.status==="halftime", minute=closing?90:half?45:clock(c.status?.displayClock)?.minute;
   if (!minute || minute>age+3 || Math.abs(minute-r.minute)>2
-    || (half ? !["STATUS_HALFTIME","STATUS_HALF_TIME"].includes(state??"")
+    || (closing ? state!=="STATUS_FULL_TIME" || c.status?.type?.completed!==true
+      : half ? !["STATUS_HALFTIME","STATUS_HALF_TIME"].includes(state??"")
       : !((part===1 && minute<=45 && (state==="STATUS_FIRST_HALF" || state==="STATUS_IN_PROGRESS"))
         || (part===2 && minute>=45 && (state==="STATUS_SECOND_HALF" || state==="STATUS_IN_PROGRESS"))))) return null;
   const cursor=half?14599:(part! * 10000 + minute*100);
@@ -157,7 +171,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
     };
     return {passes:passes("totalPasses"),accurate:passes("accuratePasses"),shots:get("totalShots"),on:get("shotsOnTarget"),reds:get("redCards"),yellows:get("yellowCards"),possession};
   });
-  const carryingFirstHalf=part===2 && !!f.goals?.length && f.goals.every(g=>g.minute<=45);
+  const carryingFirstHalf=!closing && part===2 && !!f.goals?.length && f.goals.every(g=>g.minute<=45);
   const reviewHalf=half || carryingFirstHalf;
   const recap=new Map<number,BreakGoal>();
   const saves=new Map<string,{keeper:string;player:string;where:string;minute:number;side:number}>();
@@ -239,11 +253,12 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
       // In the abbreviated edition the competition uses e.g. FC Famalicao
       // in one field and Famalicão in the other. Check the score at this
       // event, in home/away order, before accepting any descriptive detail.
-      if (p.text!==text) {
+      if (p.text!==text || closing) {
         const claim=/^Goal! (.{1,60}?) (\d{1,2}), (.{1,60}?) (\d{1,2})\. ([^()]{1,70}) \(([^()]{1,60})\) /.exec(text);
         if (!claim || key(claim[1],claim[3])!==key(m.home,m.away) || Number(claim[2])!==home || Number(claim[4])!==away ||
           nameKey(claim[5])!==nameKey(named) || key(claim[6],club)!==key(club,club) ||
-          /own goal|no goal|not awarded|ruled out|offside|penalty/i.test(text)) continue;
+          /own goal|no goal|not awarded|ruled out|offside/i.test(text) ||
+          (kind!=="penalty---scored" && /penalty/i.test(text))) continue;
       }
       goals.add(idx);
       actions.push({...attempt,goal:true,on:true,box:attempt.box || kind==="penalty---scored"});
@@ -284,7 +299,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
       const assistant=member(i,who(p.participants?.[1]));
       // Provisional assists change. Require the play, the individual statistic
       // and a settling period. Re-evaluate the attribution on later editions.
-      const credited=assistant && assistant!==named && (minute-time.minute>=4 || half)
+      const credited=assistant && assistant!==named && (minute-time.minute>=4 || half || closing)
         && sheets[i].find(x=>who(x)===assistant)?.stats?.some(s=>s.name==="goalAssists" && s.value>0)
         && (nameKey(text)+" ").includes("assisted by "+nameKey(assistant)+" ")
         ? assistant.replace(/ (Da|De|Do|Dos|Das) /g,s=>s.toLowerCase()) : null;
@@ -349,8 +364,17 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
           const run=unique && notes.some(n=>n.minute===time.minute && n.added===time.added &&
             ["aparece","apareceu","entrou"].some(verb=>["antes de servir","e serviu"].some(pass=>
               (" "+n.text+" ").includes(" "+norm(assistant)+" "+verb+" nas costas da defesa "+pass+" "+short+" "))));
-          move=timed+assistant+(run?" apareceu nas costas da defesa e serviu ":" passou a ")+named+
+          const crossed=notesHere.some(n=>n.source==="vsports" && n.text.includes(norm(assistant)+
+            " que cruza para a area onde surge "+norm(named)+" a rematar "));
+          move=timed+assistant+(run?" apareceu nas costas da defesa e serviu ":crossed?" cruzou para ":" passou a ")+named+
             ", que fez o "+home+"-"+away+(detail?" "+detail:"")+".";
+        }
+        // A generic shooting zone can span both sides of the box. Prefer
+        // the confirmed pass and finish when both accounts describe a break.
+        if (linked && assistant && footed && start==="num contra-ataque" &&
+            notesHere.some(n=>n.source==="vsports" && [""," em zona frontal"," pela direita"," pela esquerda"].some(path=>
+              (" "+n.text+" ").includes(" "+norm(assistant)+" conduz o contra ataque"+path+" e assiste "+norm(named)+" ")))) {
+          move=timed+assistant+" conduziu o contra-ataque e serviu "+named+", que fez o "+home+"-"+away+" com um "+how+".";
         }
         if (linked && !credited && !move) line+=" O passe foi de "+assistant+".";
         if (move) line=move;
@@ -455,6 +479,13 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
         const moment=clock(goal?.clock?.displayValue);
         const at=Date.parse(goal?.wallclock??"");
         const scorer=moment && moment.sort<=time.sort ? player:null;
+        // A historical review has to reproduce the score at that point,
+        // which need not be the score now. Exclude ambiguous same-minute goals.
+        const before=f.goals?.filter(g=>g.minute*100+g.added<time.sort)??[];
+        const sameResult=score && key(score[1],score[4])===key(m.home,m.away) &&
+          before.length===Number(score[2])+Number(score[3]) && before.filter(g=>g.side==="home").length===Number(score[2]) &&
+          !f.goals?.some(g=>g.minute*100+g.added===time.sort);
+        if (closing && (!scorer || !sameResult || kind!=="var---referee-decision-cancelled")) continue;
         const hand=scorer && data.commentary.some(x=>{
           const delta=at-Date.parse(x.play?.wallclock??"");
           return samePlay(x,"handball") && x.time?.displayValue===goal?.clock?.displayValue &&
@@ -468,9 +499,10 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
         let title="Golo do "+club+" anulado"+(hand?" por mão de "+scorer:" após intervenção do VAR");
         let finish=stop && moment ? stop.keeper+" defendeu o remate de "+stop.player+" "+moment.when+". ":"";
         let reason=hand?"A bola tocou na mão de "+scorer+" antes de entrar"+(!stop && moment?", "+moment.when:"")+". ":"";
+        const clips=moment ? notes.filter(x=>x.source==="vsports" && x.minute===moment.minute && x.added===moment.added && x.cancelledPlay)
+          .map(x=>x.cancelledPlay!) : [];
         if (hand && scorer && moment && stop?.keeper) {
-          const clips=notes.filter(x=>x.source==="vsports" && x.minute===moment.minute && x.added===moment.added && x.cancelledPlay);
-          const detail=clips.length===1?clips[0].cancelledPlay??"":"";
+          const detail=clips.length===1?clips[0]:"";
           const surname=(s:string)=>norm(s).split(" ").at(-1)!;
           const unique=(side:number,last:string)=>rosters[side].filter(n=>surname(n)===last && last.length>=4);
           const play=/\ba bola sobra na (direita|esquerda) para ([a-z]+) que cruza para a pequena area e ([a-z]+) acaba por desviar /.exec(detail);
@@ -483,14 +515,41 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
             reason="Na disputa com "+rival+", a bola tocou na mão de "+scorer+" antes de entrar. ";
           }
         }
+        const provider=member(i,who(goal?.participants?.[1]));
         const foul=!hand && scorer && moment && cancelledHeader(notes,moment.minute,moment.added,club,scorer,
-          rosters[i],rosters[1-i],member(i,who(goal?.participants?.[1])));
+          rosters[i],rosters[1-i],provider);
         let subtitle=finish+reason+timed+"após intervenção do VAR, o árbitro anulou o golo do "+club+".";
         if (foul && moment) {
           title="Golo de "+scorer+" anulado por falta de "+foul.offender;
           subtitle=moment.when.charAt(0).toUpperCase()+moment.when.slice(1)+", "+scorer+
             " cabeceou para a baliza na sequência de um livre"+(foul.provider?" de "+foul.provider:"")+
             ". Após a revisão do VAR, o árbitro anulou o golo do "+club+" por falta de "+foul.offender+" sobre "+foul.victim+".";
+        } else if (!hand && scorer && moment && goal && sameResult) {
+          // The participant on an offside can be the passer. The full
+          // description must name the receiver who had the goal withdrawn.
+          const flags=data.commentary.filter(x=>{
+            const q=x.play, delta=at-Date.parse(q?.wallclock??"");
+            return q?.type?.type==="offside" && q.team?.displayName===team &&
+              q.period?.number===p.period?.number && q.clock?.displayValue===goal.clock?.displayValue &&
+              delta>=0 && delta<=5000;
+          });
+          const flag=flags[0], q=flag?.play;
+          const actor=member(i,who(q?.participants?.[0]));
+          const detail=/^Offside, (.+?)\. (.+?) is caught offside\.?$/i.exec(flag?.text??"");
+          const confirmed=flags.length===1 && q && q.text===flag.text && flag.time?.displayValue===q.clock?.displayValue &&
+            (!q.team?.id || q.team.id===ids[i]) && actor && (actor===scorer || actor===provider) &&
+            detail && key(detail[1],"")===key(team,"") && member(i,detail[2])===scorer;
+          const clip=offsideClip(clips,club,scorer);
+          if (confirmed || (!flags.length && clip)) {
+            title="Golo de "+scorer+" anulado por fora de jogo";
+            const header=clip?.indexOf(" "+norm(scorer)+" cabeceia ")??-1;
+            const wing=provider && provider!==scorer && clip && header>0 &&
+              (["direita","esquerda"] as const).find(side=>clip.slice(0,header+1).includes(" "+norm(provider)+" cruza na "+side+" "));
+            const atGoal=moment.when[0].toUpperCase()+moment.when.slice(1)+", ";
+            const move=wing ? atGoal+provider+" cruzou da "+wing+" e "+scorer+" cabeceou para a baliza. " : "";
+            const decision=move && time.sort===moment.sort ? "Após intervenção do VAR, " : timed+"após intervenção do VAR, ";
+            subtitle=move+decision+"o árbitro anulou o golo "+(move?"do "+club:"de "+scorer)+" por fora de jogo.";
+          }
         }
         add(4,subtitle,title,scorer && moment ? {side:i,minute:moment.minute,added:moment.added}:undefined);
         if (stop && scorer) combined.set(id,[stop.id]);
@@ -507,6 +566,12 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
   // Do not replace an account with an incomplete revision of its goals.
   if (r.home+r.away>0 && (!f.goals || f.goals.length!==r.home+r.away
     || goals.size!==(reviewHalf?f.goals.length:f.goals.filter(g=>((g.minute>45?20000:10000)+g.minute*100+g.added)>intro).length))) return null;
+  if (closing) {
+    const plays=facts.filter(x=>x.weight===5 || x.cancelled).sort((a,b)=>a.sort-b.sort);
+    if (!plays.length || plays.filter(x=>x.weight===5).length!==r.home+r.away) return null;
+    const text=matchBylines(m,sheets)(plays.map(x=>x.text).join("\n\n"));
+    return text.length<=5400 && !/[<>]/.test(text) ? {text,cursor,sources:plays.map(x=>x.id)} : null;
+  }
   const used=new Set([...combined.values()].flat());
   const selected=selection(facts.filter(x=>!used.has(x.id)));
   const additions=missedCrosses(notes,sheets.map(s=>s.filter(x=>x.starter).map(who).filter(validName)),minute,actions)

@@ -1,9 +1,9 @@
-import {disputedGoal, goalStillReported, independentGoal, publishedNotes, reportedCancellation, reportedGoal, waitingForKickoff} from "./liga-match-sources";
+import {disputedGoal, goalStillReported, independentGoal, matchNotes, publishedNotes, reportedCancellation, reportedGoal, waitingForKickoff} from "./liga-match-sources";
 import { confirmedClips } from "./liga-goal-clips";
 import { intervalSummary } from "./liga-match-interval";
 import { bicycleGoals, confirmedAdvance, confirmedPeriod, confirmedReversal } from "./liga-live-confirmation";
 import { createHash } from "node:crypto";
-import { matchBody } from "./liga-match-body";
+import { finalAccount, matchBody } from "./liga-match-body";
 import { checkFault } from "./liga-match-evidence";
 import { scorerName } from "./liga-match-names";
 import { liveCopy, livePair, publicClub, type DeskReference } from "./liga-match-copy";
@@ -150,8 +150,26 @@ async function checkLineups(match: Fixture, group: Fixture[], read: Read, write:
 }
 
 type ScoreReceipt = { live_revision: number; edited?: string | null; linked?: boolean };
+// Only on the confirmed transition to full time. Reuse the match page for
+// the video check and keep the original atomic report if detail is late.
+async function closingPlays(m:Fixture,r:Report,now:Date,read:Read,url?:string|null) {
+  const f=r.finalFeed;
+  if (!f || !/^\d{4,14}$/.test(f.event) || f.event!==m.coverage?.bodySource || !m.coverage.article ||
+      m.coverage.linked || m.coverage.bodyBlocked || m.coverage.bodyIntroUntil) return;
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  const deadline=new Promise<undefined>(resolve=>{timer=setTimeout(()=>resolve(undefined),1800);});
+  try {
+    const raw=await Promise.race([read(espn+"apis/site/v2/sports/soccer/por.1/summary?event="+f.event),deadline]);
+    if (!raw) return;
+    const notes=raw.includes("var---referee-decision-cancelled") || raw.includes("following a fast break")
+      ? await Promise.race([matchNotes(m,r,now,read,url).catch(()=>[]),deadline]) : [];
+    return finalAccount(m,r,raw,now,notes);
+  } catch { return; }
+  finally { clearTimeout(timer); }
+}
+
 async function publishUpdate(write: Write, match: Fixture, change: NonNullable<ReturnType<typeof clockChange>>,
-  current: DeskReference | null, report?: Report | null, review?:{title:string;subtitle:string}|null) {
+  current: DeskReference | null, report?: Report | null, review?:{title:string;subtitle:string}|null,finalPlays?:string) {
   const final = change.status === "finished";
   const retry = match.status === "finished";
   const preview = !current && !retry && !match.coverage?.article ? previewFor(match) : null;
@@ -181,7 +199,7 @@ async function publishUpdate(write: Write, match: Fixture, change: NonNullable<R
   let missed = false;
   if (story && copy && (event || retry)) {
     try {
-      const article = final ? provisionalReport(match,change.home_score,change.away_score,report) : null;
+      const article = final ? provisionalReport(match,change.home_score,change.away_score,report,finalPlays) : null;
       const [row] = await write<ScoreReceipt>(final || preview ? "rpc/liga_event_v1" : "rpc/liga_score_copy_v1", { method:"POST",
         body: JSON.stringify({ p_match:match.id, p_round:match.matchday_id, p_kickoff:match.kickoff_at,
           p_version:match.live_revision, p_status:match.status, p_change:change, p_article:story.id,
@@ -472,7 +490,10 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
           change.live_started_at=new Date(minuteStart).toISOString();
       }
       try {
-        const { row, missed } = await publishUpdate(write,match,change,liveStory(match,all),r,review);
+        const story=liveStory(match,all);
+        const plays=change.status==="finished" && r?.phase==="finished" && story && story.id===match.coverage?.article
+          ? await closingPlays(match,r,now,leagueRead,b?.url) : undefined;
+        const { row, missed } = await publishUpdate(write,match,change,story,r,review,plays);
         if (missed) result.editorialConflicts++;
         if (!row) return;
         const early=r?.advance?.goals?.at(-1);
@@ -521,7 +542,7 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
           if (card && (card.live || card.home !== match.home_score || card.away !== match.away_score)) return;
           let video = fullSummary(match, items, now);
           if (!video && card?.url) {
-            video = fullSummary(match, items.concat(parseVsportsMatchdayDiscoveries(await read(card.url))), now);
+            video = fullSummary(match, items.concat(parseVsportsMatchdayDiscoveries(await leagueRead(card.url))), now);
           }
           if (!video) return;
           const html = await read(video.p_player);

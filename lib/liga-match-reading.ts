@@ -95,6 +95,21 @@ export function corroboratedDetail(notes:MatchNotes,pattern:RegExp) {
   return new Set(notes.filter(x=>pattern.test(x.text)).map(x=>x.source)).size>=2;
 }
 
+// Only use a description of this disallowed goal, never a nearby offside
+// or a speculative check. The player and team come from the withdrawn play.
+export function offsideClip(clips:string[],club:string,player:string) {
+  if (clips.length!==1) return;
+  const text=clips[0];
+  if (!text.startsWith("golo anulado ao "+norm(club)+" ") ||
+      /\b(nao|possivel|duvida|eventual|alegado|pode|parece|analise|falta|mao)\b/.test(text)) return;
+  const decision=/\bvar\b.{0,65} (?:anula|anular|invalida|invalidar) (?:o lance|o golo) por fora de jogo\b/.exec(text);
+  if (!decision) return;
+  const action=text.slice(0,decision.index);
+  const finish=action.split(" "+norm(player)+" ");
+  if (finish.length===2 && /^(?:cabeceia|remata|marca|finaliza|desvia|encosta|a cabecear|a rematar|a marcar)\b/.test(finish[1]))
+    return action;
+}
+
 // An offensive foul is reported only when both the cancelled header and
 // the foul refer to the same players on the same play. The VAR may issue
 // its decision several minutes after the contact.
