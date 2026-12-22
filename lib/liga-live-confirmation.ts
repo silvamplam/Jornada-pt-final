@@ -29,7 +29,7 @@ function matchPage(html:string,m:Fixture) {
   return links.size===1?[...links][0]:null;
 }
 
-async function matchSheet(m:Fixture,r:Pick<Report,"home"|"away">,read:(url:string)=>Promise<string>) {
+export async function matchSheet(m:Fixture,r:Pick<Report,"home"|"away">,read:(url:string)=>Promise<string>) {
   const kickoff=Date.parse(m.kickoff_at);
   const url=matchPage(await read(site+"/"),m);
   if (!url) return null;

@@ -1,3 +1,4 @@
+import {originalTime} from "./liga-photo-time";
 import { load, type CheerioAPI } from "cheerio";
 import { key, type Fixture } from "./liga-match-automation";
 import { livePair } from "./liga-match-copy";
@@ -338,18 +339,29 @@ export function photoCandidates(match: Fixture, card: PhotoPage, html: string, n
       add({page:card.page,url,alt:caption},{club,stage});
     });
   });
-  const priority = (c:PhotoCandidate) => c.proof.stage==="warmup" ? 3 : c.proof.stage ? 2 : 1;
+  const priority = (c:PhotoCandidate) => c.proof.stage==="warmup" ? 4 : c.proof.registered && article.after ? 3 : c.proof.stage ? 2 : 1;
   return [...found.values()].sort((a,b)=>priority(b)-priority(a));
 }
 
-export function verifiedPhoto(match: Fixture, proof: Evidence, iptc?: Buffer) {
+export function verifiedPhoto(match: Fixture, proof: Evidence, iptc?: Buffer, exif?:Buffer) {
   const article=archiveFor(match), after=article?.after;
   if (iptc?.length) {
     const fields=agencyFields(iptc);
     if (!fields) return null;
-    const at=captured(fields);
+    const lusa=agencyPhoto(match,fields);
+    let at=captured(fields);
+    // Some Lusa files carry a 12-hour IPTC time without the PM marker.
+    // Only reconcile that exact discrepancy when BOTH camera fields agree
+    // and the verified live blog registered this original after the shot.
+    const start=Date.parse(match.kickoff_at);
+    if (lusa?.stage==="play" && at<start && proof.registered && /[+]0000$/.test(fields.get(60)??"")) {
+      const corrected=at+12*3600000;
+      const expected=new Date(corrected).toISOString().slice(0,19).replaceAll("-",":").replace("T"," ");
+      if (corrected>=start && corrected<=proof.registered && proof.registered-corrected<=75*60000
+          && originalTime(exif)===expected) at=corrected;
+    }
     if (after && !(at>previousCapture(match,article))) return null;
-    const agency = agencyPhoto(match,fields) ?? kaptaPhoto(match,proof,fields);
+    const agency = lusa ?? kaptaPhoto(match,proof,fields);
     if (!agency || (proof.stage && agency.stage!==proof.stage)) return null;
     return agency.stage==="play" && at>=Date.parse(match.kickoff_at) && at<=(proof.registered??Date.now())
       ? {...agency,capturedAt:new Date(at).toISOString()} : agency;
@@ -423,7 +435,19 @@ export function recordPhoto(m:Fixture,a:Archive,html:string,now:Date):PhotoCandi
     const duel=/\b\d{1,2}\s*['’′]/.test(score) && (both
       ? [key(m.home,m.away),key(m.away,m.home)].includes(key(both[1],both[2]))
       : /^(?:dois )?jogadores disputam a bola(?: em campo| no relvado)?(?: com \w+ em destaque)?$/.test(alt.trim()));
-    if (!scorer && !error && !teamGoal && !duel) return;
+    // A named duel is usable if two unique participants are identifiable
+    // on opposite sides in this match's official squads.
+    const parts=m.coverage?.squad?.trim().split(/\r?\n\r?\n/);
+    const namedDuel=parts?.length===9 && /\b(disputa|disputam|duelo|tenta travar|remata perante)\b/.test(alt) &&
+      /\b\d{1,2}\s*['’′]/.test(score) && [1,5].every(i=>{
+        const team=parts[i]+", "+parts[i+2];
+        const rival=i===1?parts[5]+", "+parts[7]:parts[1]+", "+parts[3];
+        return team.split(", ").some(entry=>{
+          const name=norm(entry.replace(/^\d+\. /,"").replace(/ \(cap\.\)/,""));
+          return name.includes(" ") && alt.includes(" "+name+" ") && !(" "+norm(rival)+" ").includes(" "+name+" ");
+        });
+      });
+    if (!scorer && !error && !teamGoal && !duel && !namedDuel) return;
     const caption=teamGoal?"Os jogadores do "+(key(celebration![1],m.away)===key(m.home,m.away)?m.home:m.away)
       +" festejam um golo no "+m.home+"-"+m.away+" da "+m.round_no+".ª jornada da Liga. Fotografia via Record."
       : "Lance do "+m.home+"-"+m.away+" na "+m.round_no+".ª jornada da Liga Portugal. Fotografia via Record.";

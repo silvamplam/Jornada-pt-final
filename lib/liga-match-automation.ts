@@ -20,7 +20,11 @@ export type Fixture = {
 
 function team(name: string) {
   const key = canonicalAgendaTeamKey(name);
-  if (key === "a de viseu" || key === "academico de viseu fc") return "academico";
+  // Only in the Liga feed. "Viseu" is also a city and must not affect
+  // general editorial searches or other competitions.
+  if (key === "sporting braga" || key === "sporting de braga") return "braga";
+  if (key === "gd estoril praia") return "estoril";
+  if (key === "viseu" || key === "ac viseu" || key === "a de viseu" || key === "academico de viseu fc") return "academico";
   if (key === "c d nacional") return "nacional";
   if (key === "estrela") return "estrela amadora";
   if (key === "s clara" || key === "cd santa clara") return "santa clara";
@@ -130,10 +134,19 @@ export function corroboratedGoal(html:string,match:Fixture,r:Report) {
   if (!title || key(title[1],title[4])!==key(match.home,match.away) || +title[2]!==r.home || +title[3]!==r.away) return false;
   const goal=$(".game-report__subtitle").filter((_,el)=>/^Golo!/.test($(el).text().trim())).first();
   const line=/^Golo!+\s+(.+?) (\d+), (.+?) (\d+)\. (.+)/.exec(goal.text().trim());
-  return !!line && key(line[1],line[3])===key(match.home,match.away) && +line[2]===r.home && +line[4]===r.away
-    && (normalizeAgendaTvText(line[5])+" ").startsWith(normalizeAgendaTvText(g.player)+" ")
-    && goal.closest(".game-report__content").siblings(".game-report__time").text().trim().replace(/\s/g,"")===
-      g.minute+(g.added?"+"+g.added:"")+"'";
+  if (!line || key(line[1],line[3])!==key(match.home,match.away) || +line[2]!==r.home || +line[4]!==r.away) return false;
+  const content=goal.closest(".game-report__content");
+  const stamp=content.siblings(".game-report__time").text().trim().replace(/\s/g,"").replace(/[’′]/g,"'");
+  const name=normalizeAgendaTvText(g.player);
+  const titles=content.find(".game-report__title");
+  const actor=normalizeAgendaTvText(titles.first().text());
+  // A report may begin with the move or the assist. Only the scorer field
+  // of this goal can replace an explicit byline at the start of the text.
+  if (!name || titles.length>1 || (actor && actor!==name) ||
+      (!actor && !(normalizeAgendaTvText(line[5])+" ").startsWith(name+" "))) return false;
+  const description=normalizeAgendaTvText(line[5]);
+  if (/\b(anulado|invalidado|revertido|em analise|autogolo|fora de jogo|por confirmar)\b/.test(description)) return false;
+  return stamp===g.minute+(g.added?"+"+g.added:"")+"'";
 }
 
 export function clockChange(match: Fixture, reports: ReturnType<typeof liveReports>,

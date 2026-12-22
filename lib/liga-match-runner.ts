@@ -1,3 +1,4 @@
+import {independentGoal, publishedNotes} from "./liga-match-sources";
 import { confirmedClips } from "./liga-goal-clips";
 import { intervalSummary } from "./liga-match-interval";
 import { bicycleGoals, confirmedAdvance, confirmedPeriod } from "./liga-live-confirmation";
@@ -215,7 +216,7 @@ async function publishUpdate(write: Write, match: Fixture, change: NonNullable<R
 }
 
 async function updateArticle(match:Fixture,group:Fixture[],r:Report,now:Date,read:Read,write:Write,
-  counters:{checked:number;changed:number;headings:number;failed:number}) {
+  counters:{checked:number;changed:number;headings:number;failed:number},gameUrl?:string|null) {
   const story=liveStory(match,group), c=match.coverage;
   if (!r.feed || r.phase!==match.status || match.home_score!==r.home || match.away_score!==r.away
     || (match.status!=="halftime" && (match.status!=="live" || !match.is_clock_running))
@@ -226,13 +227,14 @@ async function updateArticle(match:Fixture,group:Fixture[],r:Report,now:Date,rea
   const raw=await read(espn+"apis/site/v2/sports/soccer/por.1/summary?event="+r.feed.event);
   let body=matchBody(match,r,raw,now);
   if (!body) return;
-  if (body.check || body.volleys) {
-    const [fault,techniques]=await Promise.all([
-      body.check ? checkFault(match,body.check,read,now).catch(()=>null) : null,
-      body.volleys ? bicycleGoals(match,r,body.volleys,read).catch(()=>undefined) : undefined
-    ]);
-    if (fault || techniques?.size) body=matchBody(match,r,raw,now,fault??c.bodyFault,techniques)??body;
-  }
+  const [fault,finishes,notes]=await Promise.all([
+    body.check ? checkFault(match,body.check,read,now).catch(()=>null) : null,
+    body.volleys ? bicycleGoals(match,r,body.volleys,read).catch(()=>undefined) : undefined,
+    publishedNotes(match,r,now,read,gameUrl,body.sources.join(",")).catch(()=>[])
+  ]);
+  if (fault || finishes?.size || notes.length)
+    body=matchBody(match,r,raw,now,fault??c.bodyFault,finishes,notes)??body;
+  if (body.text.length>24000 || body.sources.length>256) { counters.failed++; return; }
   if (body.fault) match.coverage={...c,bodyFault:body.fault};
   const hash=createHash("sha256").update(body.text+"\n\n").digest("hex");
   const techniques=body.sources.filter(k=>k.startsWith("bike:"));
@@ -371,6 +373,9 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
         }));
         // A live match sheet can be ahead of the round list. Accept the first
         // independent confirmation, never two representations of one feed.
+        // Match the exact scoring action. The first independent proof wins.
+        // Never use the VSPORTS game URL for a zerozero or Record response.
+        if (goal && r.phase==="live") proofs.push(independentGoal(match,r,leagueRead));
         proofs.push(confirmedPeriod(match,r,now,leagueRead).then(proof=>{
           if (!proof) throw new Error("unconfirmed-period");
           return proof;
@@ -385,7 +390,7 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
       if (b && r && b.home === r.home && b.away === r.away) result.confirmed++;
       const queueArticle=()=>{
         if (r?.feed && b && r.home===b.home && r.away===b.away && (r.phase==="halftime" || b.live))
-          details.push(()=>updateArticle(match,all,r,now,leagueRead,write,result.bodies));
+          details.push(()=>updateArticle(match,all,r,now,leagueRead,write,result.bodies,b?.url));
       };
       const change = clockChange(match, reports, boards, now);
       if (!change) { await lineups(match,all); queueArticle(); return; }

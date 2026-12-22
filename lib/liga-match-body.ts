@@ -1,3 +1,5 @@
+import {reading, openingShape, evidenceAt, corroboratedDetail, type Action} from "./liga-match-reading";
+import type {MatchNotes} from "./liga-match-sources";
 import { bicycleKey, savedBicycle, goalTime } from "./liga-match-report";
 import { intervalSummary, type BreakGoal } from "./liga-match-interval";
 import type { Fault, GoalEvidence } from "./liga-match-evidence";
@@ -9,7 +11,7 @@ import { normalizeAgendaTvText as norm } from "./matchday-agenda-tv-sync";
 // Only facts leave the input parser. The source's sentences are never rendered.
 type Team = { id?:string; displayName?:string };
 type Side = { homeAway?:string; team?:Team; score?:string };
-type Player = { jersey?:string; starter?:boolean; athlete?:{displayName?:string}; stats?:{name:string;value:number}[] };
+type Player = { position?:{name?:string}; jersey?:string; starter?:boolean; athlete?:{displayName?:string}; stats?:{name:string;value:number}[] };
 type Play = {
   id?:string; type?:{type?:string}; text?:string; team?:Team; participants?:Player[];
   clock?:{displayValue?:string}; period?:{number?:number}; wallclock?:string;
@@ -18,7 +20,7 @@ type Feed = {
   header?:{ id?:string; season?:{year?:number}; league?:{slug?:string};
     competitions?:{id?:string; date?:string; commentaryAvailable?:boolean; competitors?:Side[];
       status?:{type?:{name?:string};displayClock?:string;period?:number}}[] };
-  rosters?:{team?:Team;roster?:Player[]}[];
+  rosters?:{team?:Team;formation?:string;roster?:Player[]}[];
   boxscore?:{teams?:{team?:Team;statistics?:{name?:string;displayValue?:string}[]}[]};
   commentary?:{play?:Play; text?:string; time?:{displayValue?:string}}[];
 };
@@ -65,6 +67,12 @@ function playText(p:Play, detail?:string) {
   if (!validName(player) || !team || !p.clock?.displayValue) return null;
   const subject=player+" ("+team+") ";
   if (k==="goal" && p.text===subject+"Goal at "+p.clock.displayValue && /^Goal! /.test(detail)) return detail;
+  if (k==="substitution" && p.text===subject+"Substitution at "+p.clock.displayValue) {
+    const swap=/^Substitution, (.+?)\. (.+?) replaces (.+?)( because of an injury)?\.$/i.exec(detail);
+    const off=who(p.participants?.[1]);
+    if (swap && validName(off) && key(swap[1],"")===key(team,"") && nameKey(swap[2])===nameKey(player)
+        && nameKey(swap[3])===nameKey(off)) return detail;
+  }
   if (!pair) return null;
   return p.text===subject+pair[0]+" at "+p.clock.displayValue && detail.startsWith(pair[1]+" "+subject)
     ? detail : null;
@@ -82,20 +90,17 @@ function shotContext(text:string, provider:string|null) {
 }
 
 function selection(facts:Fact[]) {
-  // Retain every major decision before filling remaining space with the
-  // latest chances. Present the newest first, keeping the score history clear.
-  const sorted=facts.sort((a,b)=>b.sort-a.sort);
-  const main=sorted.filter(x=>x.weight>=3).slice(0,10);
-  const chances=sorted.filter(x=>x.weight<3).slice(0,Math.max(4,9-main.length));
-  return [...main,...chances].sort((a,b)=>b.sort-a.sort || b.weight-a.weight);
+  // Rebuild every identified action from the complete feed, including
+  // corrections. The narrative above it can change without pruning history.
+  return facts.sort((a,b)=>b.sort-a.sort || b.weight-a.weight);
 }
 
-export function matchBody(m:Fixture,r:Report,raw:string,now:Date,fault=m.coverage?.bodyFault,bicycles?:ReadonlySet<number>):LiveBody|null {
-  try { return compose(m,r,JSON.parse(raw) as Feed,now,fault,bicycles); }
+export function matchBody(m:Fixture,r:Report,raw:string,now:Date,fault=m.coverage?.bodyFault,bicycles?:ReadonlySet<number>,notes:MatchNotes=[]):LiveBody|null {
+  try { return compose(m,r,JSON.parse(raw) as Feed,now,fault,bicycles,notes); }
   catch { return null; }
 }
 
-function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles?:ReadonlySet<number>):LiveBody|null {
+function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles?:ReadonlySet<number>,notes:MatchNotes=[]):LiveBody|null {
   const f=r.feed, header=data.header, c=header?.competitions?.[0];
   const start=Date.parse(m.kickoff_at), age=(now.getTime()-start)/60000;
   if (!f || !numeric(f.event) || !Number.isFinite(age) || age<0 || age>300 || f.kickoff!==start
@@ -144,6 +149,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
   const intro=m.coverage?.bodyIntroUntil??0;
   let fault:Fault|undefined, check:GoalEvidence|undefined;
   const volleys:number[]=[], techniques:string[]=[];
+  const actions:Action[]=[];
   const attempts:Chance[]=[], combined=new Map<string,string[]>();
   const penaltyFouls=new Map<string,{sort:number;side:number;offender:string;victim?:string}>();
   let heading:Pick<LiveBody,"title"|"subtitle">={};
@@ -172,6 +178,8 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
     };
     const {how,where}=shot(text);
     const second=member(i,who(p.participants?.[1]));
+    const notesHere=named?evidenceAt(notes,time.minute,time.added,named):[];
+    const attempt={sort,side:i,player:named??"",box:/centre of the box|side of the box|six yard box|very close range/i.test(text)};
     const setup=shotContext(text,second===named?null:second);
     const action=how==="cabeceamento"?"cabeceou":how.replace("remate","rematou");
     const timed=when.charAt(0).toUpperCase()+when.slice(1)+", ";
@@ -217,6 +225,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
           /own goal|no goal|not awarded|ruled out|offside|penalty/i.test(text)) continue;
       }
       goals.add(idx);
+      actions.push({...attempt,goal:true,on:true,box:attempt.box || kind==="penalty---scored"});
       // The provider sometimes downgrades a volley to a generic footed goal.
       // A cross is a reason to check the match sheet, never proof of technique.
       const directKick=!f.goals[idx].penalty && /from a free kick/i.test(text)
@@ -296,15 +305,27 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
         line=timed+cross+" cruzou e "+named+" marcou de bicicleta"+where+". Foi o "+home+"-"+away+" para o "+club+".";
       }
       if (incident) {
-        const outcome=backInFront?"completou a reviravolta do "+club:action+" para o "+club;
-        line=named+" "+outcome+" "+when+". "+incident.offender+" fez falta sobre "+incident.victim+
-          " na área e "+named+" converteu o penálti"+(how.includes("pé")?" "+how.slice(7):"")+
-          (backInFront?", fazendo o "+home+"-"+away:"")+".";
+        line=incident.offender+" fez falta sobre "+incident.victim+" na área. "+timed+named+
+          " converteu o penálti"+(how.includes("pé")?" "+how.slice(7):"")+
+          (backInFront?" e completou a reviravolta do "+club+" ("+home+"-"+away+")":" e fez o "+home+"-"+away)+".";
       }
       if (rebound) {
         line=follow;
         combined.set(id,[save.id]);
       }
+      // A late assist is official only after the statistical check above.
+      // A confirmed pass or direction of play is useful before then.
+      const linked=assistant && assistant!==named && (nameKey(text)+" ").includes("assisted by "+nameKey(assistant)+" ") &&
+        notesHere.some(x=>(" "+x.text+" ").includes(" "+norm(assistant)+" ") && /\b(passe|lanca|lancou|desmarca|assistencia|cruzamento)\b/.test(x.text));
+      const fromRight=start==="num contra-ataque" && notesHere.some(x=>/\b(na|pela|da) direita\b/.test(x.text) && /\b(desmarcar|desmarca|arranca|flanco)\b/.test(x.text));
+      if (!rebound && !bicycle && !mistake && !incident && !fromPenalty && !directKick && !longShot) {
+        if (linked && !credited) line+=" O passe foi de "+assistant+".";
+        if (fromRight && /bottom (left|right) corner/i.test(text))
+          line+=" O ataque passou pela direita e a bola entrou rasteira, "+corner+".";
+        else if (corner && !cross) line+=" A bola entrou "+corner+".";
+      }
+      if (incident && /bottom (left|right) corner/i.test(text) && notesHere.some(x=>/bola para um lado|enganou|engana/.test(x.text)))
+        line+=" A bola entrou rasteira, "+corner+", com o guarda-redes batido para o outro lado.";
       const past=count===3 ? " Já tinha marcado "+goalTime(personal[0]).replace(" minutos","")+" e "+
         goalTime(personal[1])+(personal[1].freeKick?", de livre direto.":".") : "";
       if (past) line+=past;
@@ -327,24 +348,34 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
       }
     } else if (kind==="shot-hit-woodwork" && /hits (?:the )?(?:(?:left|right) post|bar|crossbar)/i.test(text)) {
       const target=/post/i.test(text)?"no poste":"na barra";
+      if (named) actions.push(attempt);
       add(3,named ? named+" acertou "+target+" "+when+", num "+how+where+"."
         : "O "+club+" acertou "+target+" "+when+".",(named??club)+" acerta "+target+" frente ao "+clubs[1-i]);
     } else if ((kind==="shot-on-target" || kind==="shot-blocked") && /^Attempt saved\./i.test(text) && named) {
       const keeper=member(1-i,/\bby ([^()]{1,65}) \([^)]+\)/i.exec(text.split("Assisted by")[0])?.[1]);
       if (kind==="shot-blocked" && !(keeper && / is saved\b/i.test(text))) continue;
+      actions.push({...attempt,save:true,on:true,keeper:keeper??undefined});
       if (keeper && !time.added && !setup && how==="remate") saves.set(id,{keeper,player:named,where,minute:time.minute,side:i});
       const finish=/bottom (?:left|right) corner/i.test(text)?" junto ao poste":/top (?:left|right) corner/i.test(text)?" no ângulo":"";
       const title=keeper?keeper+" trava "+(how==="cabeceamento"?"cabeceamento":"remate")+" de "+named
         :named+" obriga o guarda-redes do "+clubs[1-i]+" a defender";
-      add(2,introShot+", mas "+(keeper??"o guarda-redes do "+clubs[1-i])+" defendeu"+finish+".",title);
+      const cornerSave=notesHere.some(x=>/desviou para canto|desviou a bola para canto|defendeu para canto/.test(x.text));
+      const quality=corroboratedDetail(notesHere,/grande defesa|defesa (espetacular|estrondosa)|defendeu com qualidade|excelente defesa/);
+      const stop=quality?" fez uma grande defesa":" defendeu";
+      add(2,introShot+", mas "+(keeper??"o guarda-redes do "+clubs[1-i])+stop+finish+
+        (cornerSave?" e desviou a bola para canto.":"."),title);
     } else if (kind==="shot-off-target" && named && /^Attempt missed\./i.test(text)) {
+      actions.push(attempt);
       const close=/very close range|just a bit too high|close, but misses|just wide/i.test(text);
       const result=/too high|over the bar/i.test(text)?"por cima da barra"
         :/to the (?:left|right)/i.test(text) && close?"junto ao poste":"ao lado";
       add(close?2:1,introShot+". A bola saiu "+result+".",
         close?named+" fica perto de marcar para o "+club:undefined);
     } else if (kind==="shot-blocked" && named && /^Attempt blocked\./i.test(text)) {
+      actions.push(attempt);
       add(1,introShot+", mas a bola foi intercetada.");
+    } else if (kind==="start-delay" && named && /because of an injury/i.test(text)) {
+      add(2,"O jogo foi interrompido "+when+" para prestar assistência a "+named+", do "+club+".");
     } else if (kind==="yellow-card" && named && (stats[i].yellows??0)>0 && /shown the yellow card/i.test(text)) {
       add(1,named+" viu o cartão amarelo "+when+(/for a bad foul/i.test(text)?", por falta":"")+".");
     } else if (/^(red-card|second-yellow-card|yellow-red-card|second-yellow|yellow---red-card)$/.test(kind)
@@ -357,6 +388,7 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
     } else if (kind==="substitution" && /^Substitution,/i.test(text)) {
       const off=member(i,who(p.participants?.[1]));
       if (named && off && named!==off && (nameKey(text)+" ").includes(nameKey(named)+" replaces "+nameKey(off)+" ")) {
+        actions.push({sort,side:i,player:named,entry:true});
         if (/because of an injury/i.test(text))
           add(3,off+" saiu lesionado "+when+". "+named+" entrou para o seu lugar no "+club+".");
         else add(1,"O "+club+" trocou "+off+" por "+named+" "+when+".");
@@ -442,8 +474,17 @@ function compose(m:Fixture,r:Report,data:Feed,now:Date,confirmed?:Fault,bicycles
     }
   }
   if ((heading.title?.length??0)>145 || (heading.subtitle?.length??0)>320) heading={};
+  if (!intro) {
+    const overview=reading(clubs,stats,actions,[r.home,r.away],half);
+    if (overview) lines.splice(half?1:0,0,overview);
+    const shape=openingShape(clubs,ids.map(id=>data.rosters?.find(t=>t.team?.id===id)));
+    if (shape && (sources.length || m.coverage?.ready)) {
+      lines.push(shape);
+      if (!sources.length) sources.push("shape");
+    }
+  }
   const matchNames=matchBylines(m,sheets);
-  return lines.length ? {text:matchNames(lines.join("\n\n")),cursor,sources:[...new Set([...techniques,...sources])].slice(0,16),
+  return lines.length ? {text:matchNames(lines.join("\n\n")),cursor,sources:[...new Set([...techniques,...sources])],
     ...(heading.title && heading.subtitle?{title:matchNames(heading.title),subtitle:matchNames(heading.subtitle)}:{}),
     ...(volleys.length?{volleys}:{}),...(fault?{fault}:{}),...(check?{check}:{})} : null;
 }

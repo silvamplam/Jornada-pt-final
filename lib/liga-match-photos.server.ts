@@ -28,7 +28,7 @@ async function freezePhoto(match: Fixture, article: Archive, {source,proof,recor
         if (meta.width!==1280 || meta.height!==720 || (record.sha256
           && createHash("sha256").update(file.bytes).digest("hex")!==record.sha256)) throw new Error("photo-mismatch");
         photo={stage:"play",caption:record.caption};
-      } else photo = verifiedPhoto(match,proof,meta.iptc);
+      } else photo = verifiedPhoto(match,proof,meta.iptc,meta.exif);
       if (!photo || !canAdvance(match,photo.stage,article.stage)) throw new Error("photo-needs-review");
       return file;
     },
