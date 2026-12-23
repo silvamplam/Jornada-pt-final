@@ -3,6 +3,8 @@ import { isJointTviListing } from "./tvi-broadcast";
 // Exact approved 1920 × 1080 artwork from broadcast_channels. The joint
 // catalogue row has no image. All strips share the same crop and alignment.
 const TVI_LOGO = "/brand/broadcast/tvi-cbde41758fe2.png";
+// https://www.sporttv.pt/icons/sporttv-logo-header.svg
+const SPORT_TV_LOGO = "/brand/broadcast/sport-tv-b7641227af19.svg";
 
 export type BroadcastChannelLogoContrastMode = "standard" | "light-logo";
 
@@ -126,6 +128,8 @@ export function isSportTvBroadcastChannel(name: string | null | undefined): bool
 
 export function getPublicBroadcastMatchMetaScale(name: string | null | undefined): number {
   const displayName = publicBroadcastChannelDisplayName(name);
+  // Match the wordmark width within a numbered logo, excluding its badge.
+  if (displayName === "Sport TV") return 0.79;
   if (isSportTvBroadcastChannel(displayName)) return 1;
   const channelKey = displayName?.toLocaleLowerCase("pt-PT") ?? "";
   return MATCH_META_CHANNEL_SCALE.get(channelKey) ?? MATCH_META_DEFAULT_SCALE;
@@ -137,7 +141,7 @@ export function getPublicBroadcastLogoUrl(
 ): string | null | undefined {
   const displayName = publicBroadcastChannelDisplayName(name);
   // Some generic catalogue entries inherited the logo of Sport TV 1.
-  if (displayName === "Sport TV") return null;
+  if (displayName === "Sport TV") return SPORT_TV_LOGO;
   if (displayName === "TVI" && (isJointTviListing(name) || !logoUrl?.trim())) return TVI_LOGO;
   const channelKey = displayName?.toLocaleLowerCase("pt-PT") ?? "";
   return CANONICAL_CHANNEL_LOGO_URL.get(channelKey) ?? logoUrl;
@@ -146,7 +150,8 @@ export function getPublicBroadcastLogoUrl(
 function resolveBroadcastChannelLogoVisualConfig(
   name: string
 ): BroadcastChannelLogoVisualConfig & { slotMinWidth: number } {
-  const config = CHANNEL_VISUAL_CONFIG.get(name.toLocaleLowerCase("pt-PT")) ?? DEFAULT_VISUAL_CONFIG;
+  const key = name === "Sport TV" ? "sport tv 1" : name.toLocaleLowerCase("pt-PT");
+  const config = CHANNEL_VISUAL_CONFIG.get(key) ?? DEFAULT_VISUAL_CONFIG;
   return {
     ...config,
     slotMinWidth: config.slotMinWidth ?? 46
@@ -164,8 +169,9 @@ export function resolveBroadcastChannelLogoPresentation(
   if (!candidateUrl) return { kind: "fallback", name: exactName };
 
   try {
-    const localTvi = exactName === "TVI" && candidateUrl === TVI_LOGO;
-    if (!localTvi && new URL(candidateUrl).protocol !== "https:") return { kind: "fallback", name: exactName };
+    const localLogo = (exactName === "TVI" && candidateUrl === TVI_LOGO)
+      || (exactName === "Sport TV" && candidateUrl === SPORT_TV_LOGO);
+    if (!localLogo && new URL(candidateUrl).protocol !== "https:") return { kind: "fallback", name: exactName };
     return {
       kind: "image",
       name: exactName,

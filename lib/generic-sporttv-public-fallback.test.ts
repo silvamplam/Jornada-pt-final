@@ -4,21 +4,27 @@ import path from "node:path";
 import test from "node:test";
 
 import {
+  getPublicBroadcastMatchMetaScale,
   isSportTvBroadcastChannel,
   publicBroadcastChannelDisplayName,
   resolveBroadcastChannelLogoPresentation,
 } from "@/lib/public-broadcast-channel-logo";
 
-test("Sport TV genérico tem nome próprio e ignora um logótipo numerado herdado", () => {
+test("Sport TV tem símbolo próprio, mesmo quando o catálogo contém o canal 1 ou está vazio", () => {
   const numberedLogo = "https://cdn.example.test/canal-1.svg";
+  const logoUrl = "/brand/broadcast/sport-tv-b7641227af19.svg";
+  const original = readFileSync(path.join(process.cwd(),"public",logoUrl),"utf8");
+  assert.match(original, /<svg [^>]+viewBox="0 0 151\.123 30\.7611"/);
+  assert.doesNotMatch(original, /<script|<image|href=|onload=/i);
   for (const name of ["SportTV", "Sport TV", "SPORT.TV"]) {
     assert.equal(publicBroadcastChannelDisplayName(name), "Sport TV");
     assert.equal(isSportTvBroadcastChannel(name), true);
     for (const logo of [null, numberedLogo]) {
       assert.deepEqual(
         resolveBroadcastChannelLogoPresentation(name, logo),
-        { kind: "fallback", name: "Sport TV" },
+        { kind: "image", name: "Sport TV", logoUrl, opticalScale: 1.14, contrastMode: "light-logo", slotMinWidth: 64 },
       );
+      assert.equal(getPublicBroadcastMatchMetaScale(name), 0.79);
     }
   }
 });
