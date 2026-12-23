@@ -185,7 +185,9 @@ test("a crónica dispensa atribuições incertas e distingue o empate sem golos"
 });
 test("a crónica e o resultado final seguem na mesma gravação antes de haver vídeo",async()=>{
   const live:Fixture={...game,status:"live",is_clock_running:true,home_score:0,away_score:1,minute:90,
+    archive:[{...ref,label:"DIRETO | Famalicão-Porto",image:"foto",caption:"Lance do jogo."}],
     stories:[{...ref,label:"DIRETO | Famalicão-Porto"}],coverage:{article:ref.id,ready:true}};
+  const search: Fixture[]=[];
   const pages = ['<a href="/vsports/competicao/i-liga/31/">Liga</a>',
     '<select><option value="/liga/competicao/i-liga/31/jornadas">2026/27</option></select>',
     '<a href="/liga/competicao/i-liga/31/jornadas/4118">15</a>',
@@ -200,7 +202,15 @@ test("a crónica e o resultado final seguem na mesma gravação antes de haver v
     assert.match(data.p_report,/José Silva.*90\+3.*penálti/);
     assert.match(data.p_report,/Crónica provisória/);
     return [{live_revision:1,edited:"stamp",linked:true}] as T[];
-  },async url=>url.includes("espn.com")?feed([play]):pages.shift()??"",at(115));
+  },async url=>url.includes("espn.com")?feed([play]):pages.shift()??"",at(115),async matches=>{
+    search.push(...matches);
+    return {looking:1,changed:0,review:1,failed:0};
+  });
+  assert.equal(search.length,1);
+  assert.equal(search[0].status,"finished");
+  assert.equal(search[0].coverage?.linked,true);
+  assert.equal(search[0].archive?.[0].version,"stamp");
+  assert.match(search[0].archive?.[0].closeTitle??"",/José Silva/);
   assert.deepEqual(writes,["rpc/liga_desk_fixtures_v3","rpc/liga_event_v1"]);
   assert.equal(result.chronicles,1);
   assert.equal(result.summaries,0);

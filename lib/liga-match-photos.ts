@@ -6,6 +6,7 @@ import { normalizeAgendaTvText as norm } from "./matchday-agenda-tv-sync";
 
 export type PhotoStage = "arrival" | "warmup" | "play";
 export type Archive = { id: string; label: string; image: string; caption: string; version: string;
+  closeTitle?: string;
   after?: string; capturedAt?: string; stage?: PhotoStage; page?: string; seen?: string[] };
 
 export function archiveFor(match: Fixture) {
@@ -37,7 +38,7 @@ export function mediaId(url: string) {
   return url.substring(url.lastIndexOf("/")+1).split(".")[0];
 }
 
-function original(raw: string, match: Fixture) {
+export function original(raw: string, match: Fixture) {
   const url = URL.parse(raw);
   if (!url || url.origin !== "https://sportal365images.com" || url.username || url.password) return null;
   const path = /^\/process\/smp-images-production\/abola\.pt\/(\d{8})\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.(?:jpe?g|webp)$/.exec(url.pathname);
@@ -228,7 +229,7 @@ function registration($:CheerioAPI,event:EventPage,url:string) {
   return found.length===1 ? found[0] : undefined;
 }
 
-function captured(fields:Map<number,string>) {
+export function captured(fields:Map<number,string>) {
   const d=/^(\d{4})(\d\d)(\d\d)$/.exec(fields.get(55)??"");
   const t=/^([01]\d|2[0-3])([0-5]\d)([0-5]\d)([+-]\d\d)([0-5]\d)$/.exec(fields.get(60)??"");
   return d && t ? Date.parse(d[1]+"-"+d[2]+"-"+d[3]+"T"+t[1]+":"+t[2]+":"+t[3]+t[4]+":"+t[5]) : NaN;

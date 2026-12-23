@@ -213,7 +213,12 @@ async function publishUpdate(write: Write, match: Fixture, change: NonNullable<R
       // replacement guard. An intervening manual edit will still take priority.
       if (row?.edited && match.archive) {
         match.archive = match.archive.map(a => a.id === story.id && a.version === story.version
-          ? { ...a, label:copy.label, version:row.edited! } : a);
+          ? { ...a, label:copy.label, version:row.edited!,
+            ...(final && row.linked ? {closeTitle:article?.title ?? copy.title} : {}) } : a);
+      }
+      if (final && row?.linked && row.edited) {
+        match.coverage = {...match.coverage,article:story.id,linked:true};
+        match.archive = match.archive?.filter(a => a.id===story.id && a.closeTitle && a.version===row.edited);
       }
       if (row?.edited && !final) {
         const updated={id:story.id,label:copy.label,version:row.edited};
@@ -279,8 +284,8 @@ async function updateArticle(match:Fixture,group:Fixture[],r:Report,now:Date,rea
     ? {...a,version:saved.edited} : a);
 }
 
-// Use the gap inside the existing 30 s job. Never queue another desk read,
-// video scan, photo acquisition or lineup pass for the intermediate check.
+// The intermediate check skips the desk, videos, lineups and live photos.
+// A newly confirmed final can still request its own closing photograph.
 async function halfStep(start:Date) {
   const remaining=start.getTime()+15000-Date.now();
   if (remaining>15000 || remaining< -3000) return null;
@@ -310,10 +315,19 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
     || ("photos" in first && "changed" in first.photos && first.photos.changed)) return first;
   const again=await next(now);
   if (!again) return first;
-  const second=await processFixtures(active,write,shared,again,undefined,true,earlyGoals);
+  const second=await processFixtures(active,write,shared,again,photos,true,earlyGoals);
   for (const k of ["reports","boards","confirmed","clocks","headlines","editorialConflicts","chronicles","failedCount"] as const)
     first[k]+=second[k];
   for (const k of ["checked","changed","headings","failed"] as const) first.bodies[k]+=second.bodies[k];
+  if ("photos" in second) {
+    if (!("photos" in first)) return {...first,checks:2,photos:second.photos};
+    first.photos.failed+=second.photos.failed;
+    if ("looking" in first.photos && "looking" in second.photos) {
+      first.photos.looking+=second.photos.looking;
+      first.photos.changed+=second.photos.changed;
+      first.photos.review+=second.photos.review;
+    }
+  }
   return {...first,checks:2};
 }
 
@@ -513,7 +527,7 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
         result.clocks++;
         // The downstream photo search must see a confirmed kick-off immediately.
         Object.assign(match,change,row);
-        if (row.linked || missed) match.archive = null;
+        if (missed || (row.linked && !match.archive?.some(a=>a.closeTitle))) match.archive = null;
         else if (change.status!=="finished") queueArticle();
         if (change.status === "finished") finals.push(match);
       } catch { result.failedCount++; }
@@ -588,8 +602,9 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
   const summaries=Promise.all(videos.map(task=>task().catch(()=>{result.failedCount++;})));
   await Promise.all(details.map(task=>task().catch(()=>{result.bodies.failed++;})));
   // Share the same live blog and the committed article revision with photos.
-  if (photos && fixtures.some(m => m.archive?.length)) {
-    const updated = await photos(fixtures, leagueRead, now).catch(() => ({ failed: 1 }));
+  const photoMatches = intermediate ? fixtures.filter(m => m.status === "finished") : fixtures;
+  if (photos && photoMatches.some(m => m.archive?.length)) {
+    const updated = await photos(photoMatches, leagueRead, now).catch(() => ({ failed: 1 }));
     await summaries;
     return { ...result, photos: updated };
   }
