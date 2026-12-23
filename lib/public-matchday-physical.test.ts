@@ -204,6 +204,31 @@ function fetcherFor(
   };
 }
 
+test("a crónica herdada fica no lugar da Mesa e só o jogo desta jornada pode assumir a manchete", () => {
+  const { raw, articles } = fixture({
+    placements: [1, 2, 3, 4, 5].map(position => ({ type: "opening", position })),
+  });
+  const bank_items = raw.bank_items.map((row, i) => i === 1 ? {
+    ...row, continuity_source_matchday_id: id(90, 1), continuity_source_composition_id: id(91, 1),
+  } : row);
+  const workspace = buildLiveLayoutWorkspaceStateV22(MATCHDAY_ID, { ...raw, bank_items });
+  const rows = articles.map((row, i) => i === 1
+    ? { ...row, label: "Sporting 3-1 Estoril", liga_opening_time: NOW }
+    : row);
+  const saved = buildPublicMatchdayPhysicalSnapshot(workspace, rows);
+  assert.deepEqual(saved.opening.slots.map(slot => slot.item?.sourceId), articles.map(row => row.id));
+  assert.equal(saved.settings.headlineTitleColor, "#123456");
+  assert.doesNotMatch(JSON.stringify(saved), /continuity/);
+
+  for (const label of ["DIRETO | Benfica-Sporting", "Benfica 2-1 Sporting"]) {
+    const current = buildPublicMatchdayPhysicalSnapshot(workspace, rows.map((row, i) => i === 2
+      ? { ...row, label, liga_opening_time: NOW }
+      : row));
+    assert.deepEqual(current.opening.slots.map(slot => slot.item?.sourceId),
+      [2, 0, 1, 3, 4].map(i => articles[i].id));
+  }
+});
+
 test("a cor acompanha a manchete temporária e regressa com a abertura da Mesa", () => {
   const { raw, articles } = fixture({
     placements: [1, 3, 4, 5].map(position => ({ type: "opening", position })),

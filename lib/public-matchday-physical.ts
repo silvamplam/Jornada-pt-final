@@ -410,7 +410,12 @@ export function buildPublicMatchdayPhysicalSnapshot(
     openingPlacements,
     itemByPlacementId,
   );
-  const slots = withMatchLead(opening, articleRows);
+  // The fixture time belongs to the original article. Carrying its report
+  // into another matchday must not carry over its automatic lead priority.
+  const inherited = new Set(workspace.bankItems
+    .filter(item => item.continuitySourceMatchdayId && item.continuitySourceMatchdayId !== workspace.matchdayId)
+    .map(item => item.sourceId));
+  const slots = withMatchLead(opening, articleRows.filter(row => !inherited.has(row.id)));
   return {
     kind: "physical",
     authority: "physical",
