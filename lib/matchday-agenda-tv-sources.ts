@@ -297,7 +297,7 @@ function ligaPortugalFixtureInstant(
 function looksLikeTvChannel(value: string) {
   const key = canonicalAgendaChannelKey(value);
 
-  return /^(?:sporttv(?:plus|\d+)?|btv|benficatv|canal11|portocanal|sportingtv|dazn\d*|rtp\d+|tvi|sic|sicnoticias|eleven\d*|vplus|cmtv)$/.test(
+  return /^(?:sporttv(?:plus|\d+)?|btv|benficatv|canal11|portocanal|sportingtv|dazn\d*|rtp\d+|tvi|tvivplus|sic|sicnoticias|eleven\d*|vplus|cmtv)$/.test(
     key,
   );
 }

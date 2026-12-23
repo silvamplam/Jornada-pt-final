@@ -1,4 +1,5 @@
 import { load } from "cheerio";
+import { isJointTviListing } from "./tvi-broadcast";
 
 export type MatchdayAgendaTvSourceMatch = Readonly<{
   home: string;
@@ -69,6 +70,7 @@ export function canonicalAgendaTeamKey(value: string) {
 }
 
 export function canonicalAgendaChannelKey(value: string) {
+  if (isJointTviListing(value)) return "tvivplus";
   const key = normalizeAgendaTvText(value)
     .replace(/\+/g, " plus ")
     .replace(/[^a-z0-9]+/g, "");
@@ -78,7 +80,7 @@ export function canonicalAgendaChannelKey(value: string) {
 function looksLikeTvChannel(value: string) {
   const key = canonicalAgendaChannelKey(value);
 
-  return /^(?:sporttv(?:plus|\d+)?|btv|canal11|portocanal|sportingtv|dazn\d+|rtp\d+|tvi)$/.test(
+  return /^(?:sporttv(?:plus|\d+)?|btv|canal11|portocanal|sportingtv|dazn\d+|rtp\d+|tvi|tvivplus|vplus)$/.test(
     key,
   );
 }

@@ -1,3 +1,9 @@
+import { isJointTviListing } from "./tvi-broadcast";
+
+// Exact approved 1920 × 1080 artwork from broadcast_channels. The joint
+// catalogue row has no image. All strips share the same crop and alignment.
+const TVI_LOGO = "/brand/broadcast/tvi-cbde41758fe2.png";
+
 export type BroadcastChannelLogoContrastMode = "standard" | "light-logo";
 
 type BroadcastChannelLogoMatchMetaGeometry = {
@@ -108,6 +114,7 @@ export function publicBroadcastChannelDisplayName(
 ): string | null {
   const exactName = name?.trim();
   if (!exactName) return null;
+  if (isJointTviListing(exactName) || exactName.toLowerCase() === "tvi") return "TVI";
   return compactChannelKey(exactName) === "sporttv" ? "Sport TV" : exactName;
 }
 
@@ -131,6 +138,7 @@ export function getPublicBroadcastLogoUrl(
   const displayName = publicBroadcastChannelDisplayName(name);
   // Some generic catalogue entries inherited the logo of Sport TV 1.
   if (displayName === "Sport TV") return null;
+  if (displayName === "TVI" && (isJointTviListing(name) || !logoUrl?.trim())) return TVI_LOGO;
   const channelKey = displayName?.toLocaleLowerCase("pt-PT") ?? "";
   return CANONICAL_CHANNEL_LOGO_URL.get(channelKey) ?? logoUrl;
 }
@@ -152,12 +160,12 @@ export function resolveBroadcastChannelLogoPresentation(
   const exactName = publicBroadcastChannelDisplayName(name);
   if (!exactName) return { kind: "hidden" };
 
-  const candidateUrl = getPublicBroadcastLogoUrl(exactName, logoUrl)?.trim();
+  const candidateUrl = getPublicBroadcastLogoUrl(name, logoUrl)?.trim();
   if (!candidateUrl) return { kind: "fallback", name: exactName };
 
   try {
-    const parsedUrl = new URL(candidateUrl);
-    if (parsedUrl.protocol !== "https:") return { kind: "fallback", name: exactName };
+    const localTvi = exactName === "TVI" && candidateUrl === TVI_LOGO;
+    if (!localTvi && new URL(candidateUrl).protocol !== "https:") return { kind: "fallback", name: exactName };
     return {
       kind: "image",
       name: exactName,
