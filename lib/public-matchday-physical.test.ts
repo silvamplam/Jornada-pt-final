@@ -217,7 +217,7 @@ test("a crónica herdada fica no lugar da Mesa e só o jogo desta jornada pode a
     : row);
   const saved = buildPublicMatchdayPhysicalSnapshot(workspace, rows);
   assert.deepEqual(saved.opening.slots.map(slot => slot.item?.sourceId), articles.map(row => row.id));
-  assert.equal(saved.settings.headlineTitleColor, "#123456");
+  assert.equal(saved.settings.headlineTitleColor, "#10151B");
   assert.doesNotMatch(JSON.stringify(saved), /continuity/);
 
   for (const label of ["DIRETO | Benfica-Sporting", "Benfica 2-1 Sporting"]) {
@@ -278,15 +278,51 @@ test("cada troca entre classificações usa só a cor do novo artigo, nos dois s
     const next = buildPublicMatchdayPhysicalSnapshot(workspace, [articles[0], { ...articles[1], liga_opening_time: NOW }]);
     assert.equal(next.settings.headlineTitleColor, headlineTitleColorForClassification(to), from + " -> " + to);
     assert.equal(buildPublicMatchdayPhysicalSnapshot(workspace, articles).settings.headlineTitleColor, saved);
+
+    // A redação pode substituir a peça sem mudar o ID do lugar nem a cor guardada.
+    const swapped = buildPublicMatchdayPhysicalSnapshot({
+      ...workspace,
+      placements: workspace.placements.map((placement, i) => ({
+        ...placement, bankItemId: bank_items[1 - i].id,
+      })),
+    }, articles);
+    assert.equal(swapped.opening.slots[0].item?.sourceId, articles[1].id);
+    assert.equal(swapped.settings.headlineTitleColor, headlineTitleColorForClassification(to), from + " -> " + to);
+    assert.equal(workspace.workspaceSettings?.headlineTitleColor, saved);
   }
 });
 
-test("a manchete guardada conserva a cor e uma promoção sem classificação recebe a cor neutra", () => {
+test("sem classificação a manchete é neutra tanto na Mesa como numa promoção", () => {
   const { raw, articles } = fixture({ placements: [{ type: "opening", position: 1 }, { type: "opening", position: 2 }] });
   const workspace = buildLiveLayoutWorkspaceStateV22(MATCHDAY_ID, raw);
-  assert.equal(buildPublicMatchdayPhysicalSnapshot(workspace, articles).settings.headlineTitleColor, "#123456");
+  assert.equal(buildPublicMatchdayPhysicalSnapshot(workspace, articles).settings.headlineTitleColor, "#10151B");
   const next = buildPublicMatchdayPhysicalSnapshot(workspace, [articles[0], { ...articles[1], liga_opening_time: NOW }]);
   assert.equal(next.settings.headlineTitleColor, "#10151B");
+});
+
+test("a cor acompanha a reclassificação da mesma notícia com uma leitura por versão", async () => {
+  const { raw, articles } = fixture({ placements: [{ type: "opening", position: 1 }] });
+  raw.workspace_settings!.headline_title_color = "#B4232C";
+  const assignments = [{ profile_key: PROFILE_KEY }];
+  const keys = ["outside_liga_other", "sporting", "fc_porto"];
+  let version = 0;
+  await withArticleContextTransport({}, async calls => {
+    for (const color of ["#10151B", "#146B3A", "#1E4F91"]) {
+      const snapshot = await readPublicMatchdayEditorialSnapshot(MATCHDAY_ID);
+      assert.ok(snapshot.kind === "physical");
+      assert.equal(snapshot.opening.slots[0].item?.sourceId, articles[0].id);
+      assert.equal(snapshot.settings.headlineTitleColor, color);
+      version++;
+    }
+    assert.equal(calls.length, keys.length);
+    assert.ok(calls.every(call => call.table === "rpc/read_public_layout_v1"));
+  }, async () => {
+    const revision = String(version + 4).repeat(32);
+    const bank_items = [{
+      ...raw.bank_items[0], classification_key: keys[version], classification_source: "manual", classified_at: NOW,
+    }];
+    return Response.json([{ revision, payload: { ...raw, bank_items, articles, assignments } }]);
+  });
 });
 
 test("marker físico escolhe exclusivamente o reader físico", async () => {

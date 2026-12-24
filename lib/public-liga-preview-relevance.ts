@@ -194,6 +194,6 @@ export function projectLigaPreviews(layout:Layout,matches:readonly Match[]) {
   if (opening[4]) slots.push(context===side ? opening[4] : {...opening[4],item:context?{...context,sortOrder:5}:null});
   const strip=items(layout.faixa.slots);
   const faixa=strip.some(i=>out.has(i)) ? {...layout.faixa,slots:distribute(layout.faixa.slots,demote(strip))} : layout.faixa;
-  const settings = projectedHeadlineSettings(layout.settings, opening, slots);
+  const settings = projectedHeadlineSettings(slots);
   return {layout:{...layout,opening:{slots},settings,faixa,zones},keepLatest};
 }

@@ -123,6 +123,16 @@ function workspace(zoneCount: number, itemCount = 12): LiveLayoutWorkspaceState 
   };
 }
 
+test("ao reabrir e guardar a grelha prevalece a classificação da manchete sobre a cor antiga", () => {
+  const source = workspace(3);
+  const state = createPhysicalDeskState(source);
+  assert.equal(source.workspaceSettings?.headlineTitleColor, "#AABBCC");
+  assert.equal(state.current.presentation.headlineTitleColor, "#B4232C");
+  assert.equal(state.current, state.baseline);
+  const payload = buildPhysicalDeskApplyPayload("liga_portugal_v1", state);
+  assert.equal(payload.presentation.headline_title_color, "#B4232C");
+});
+
 test("serializer usa token físico e conserva IDs reais de zonas e blocks", () => {
   for (const zoneCount of [5, 6, 7, 9]) {
     const state = createPhysicalDeskState(workspace(zoneCount));
@@ -464,7 +474,7 @@ test("serializer transporta todos os placements sem compactar Faixa esparsa", ()
   assert.deepEqual(payload.workedBankItemIds, [id(40, 6), id(40, 9)]);
   assert.deepEqual(payload.presentation, {
     faixa_public_title: "Destaques",
-    headline_title_color: "#AABBCC",
+    headline_title_color: "#B4232C",
     latest_zone_placement: "top",
     latest_zone_title: "Últimas",
     video_module_active: true,

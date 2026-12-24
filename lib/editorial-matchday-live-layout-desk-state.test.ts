@@ -1139,6 +1139,22 @@ test("Abertura 1 deriva a cor da classificação no mesmo checkpoint físico", (
   assert.equal(reset.current.presentation.headlineTitleColor, null);
 });
 
+test("desfazer e repor recuperam a manchete com a classificação já corrigida", () => {
+  const initial = stateWithBaselineOpening();
+  const moved = movePhysicalDeskItemToSlot(initial, bankId(2), {
+    placementType: "opening", zoneId: null, slotPosition: 1,
+  });
+  const corrected = synchronizePhysicalDeskClassificationCorrection(moved, bankId(1), {
+    key: "sporting", source: "manual", classifiedAt: NOW,
+  });
+  assert.equal(corrected.current.presentation.headlineTitleColor, "#B4232C");
+  for (const restored of [undoPhysicalDeskState(corrected), resetPhysicalDeskState(corrected)]) {
+    assert.equal(physicalDeskPlacementsOfType(restored, "opening")[0].bankItemId, bankId(1));
+    assert.equal(restored.current.presentation.headlineTitleColor, "#146B3A");
+    assert.equal(physicalDeskHasChanges(restored), false);
+  }
+});
+
 test("correção de classificação só altera a cor quando o artigo é a Manchete", () => {
   const headline = movePhysicalDeskItemToSlot(state(1, 2), bankId(1), {
     placementType: "opening", zoneId: null, slotPosition: 1,
@@ -1156,7 +1172,8 @@ test("correção de classificação só altera a cor quando o artigo é a Manche
   assert.equal(corrected.current.presentation.headlineTitleColor, "#1E4F91");
   assert.equal(corrected.current.bankItems[0].classification?.key, "fc_porto");
   assert.equal(corrected.baseline.bankItems[0].classification?.key, "fc_porto");
-  assert.equal(corrected.history.length, headline.history.length + 1);
+  assert.equal(corrected.history.length, headline.history.length);
+  assert.deepEqual(undoPhysicalDeskState(corrected).current, corrected.baseline);
 
   const removed = movePhysicalDeskItemToBank(corrected, bankId(1));
   const restored = movePhysicalDeskItemToSlot(removed, bankId(1), {

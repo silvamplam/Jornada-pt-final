@@ -175,7 +175,32 @@ function synchronizeMemory(
   ].sort((left, right) => left.bankItemId.localeCompare(right.bankItemId));
 }
 
-function validateSnapshot(snapshot: PhysicalDeskSnapshot): PhysicalDeskSnapshot {
+function headlineBankItemId(snapshot: PhysicalDeskSnapshot) {
+  return snapshot.placements.find(
+    (placement) => placement.placementType === "opening" && placement.slotPosition === 1,
+  )?.bankItemId;
+}
+
+function withHeadlineColor(
+  snapshot: PhysicalDeskSnapshot,
+  previous?: PhysicalDeskSnapshot,
+): PhysicalDeskSnapshot {
+  const id = headlineBankItemId(snapshot);
+  // Preserve an empty layout's defaults, but clear the colour when removing a lead.
+  if (!id && (!previous || !headlineBankItemId(previous))) return snapshot;
+  const key = id ? snapshot.bankItems.find((item) => item.id === id)?.classification?.key : null;
+  const headlineTitleColor = headlineTitleColorForClassification(key ?? null);
+  if (snapshot.presentation.headlineTitleColor === headlineTitleColor) return snapshot;
+  return {
+    ...snapshot,
+    presentation: { ...snapshot.presentation, headlineTitleColor },
+  };
+}
+
+function validateSnapshot(
+  snapshot: PhysicalDeskSnapshot,
+  previous?: PhysicalDeskSnapshot,
+): PhysicalDeskSnapshot {
   for (const title of [
     snapshot.presentation.faixaPublicTitle,
     snapshot.presentation.roundupVideoHeading,
@@ -341,7 +366,7 @@ function validateSnapshot(snapshot: PhysicalDeskSnapshot): PhysicalDeskSnapshot 
   assertEditorialColumnGroups(snapshot.columnGroups ?? [], snapshot.zones,
     sortBlocks(snapshot.blocks).map((block) => block.kind === "zone" ? block.zoneId : null));
 
-  return {
+  return withHeadlineColor({
     ...snapshot,
     zones: [...snapshot.zones],
     blocks: sortBlocks(snapshot.blocks),
@@ -351,7 +376,7 @@ function validateSnapshot(snapshot: PhysicalDeskSnapshot): PhysicalDeskSnapshot 
     workedBankItemIds: uniqueSorted(snapshot.workedBankItemIds),
     faixaArrivalBankItemIds: [...snapshot.faixaArrivalBankItemIds],
     displacedArrivalBankItemIds: [...snapshot.displacedArrivalBankItemIds],
-  };
+  }, previous);
 }
 
 export function createPhysicalDeskState(
@@ -480,44 +505,17 @@ function commitSnapshot(
   nextValue: PhysicalDeskSnapshot,
   workedBankItemIds: readonly string[] = [],
 ): PhysicalDeskState {
-  const previousHeadlineBankItemId = state.current.placements.find(
-    (placement) => placement.placementType === "opening" && placement.slotPosition === 1,
-  )?.bankItemId ?? null;
-  const nextHeadlineBankItemId = nextValue.placements.find(
-    (placement) => placement.placementType === "opening" && placement.slotPosition === 1,
-  )?.bankItemId ?? null;
-  const previousHeadlineClassificationKey = state.current.bankItems.find(
-    (item) => item.id === previousHeadlineBankItemId,
-  )?.classification?.key ?? null;
-  const nextHeadlineClassificationKey = nextValue.bankItems.find(
-    (item) => item.id === nextHeadlineBankItemId,
-  )?.classification?.key ?? null;
-  const headlineAuthorityChanged = (
-    previousHeadlineBankItemId !== nextHeadlineBankItemId
-    || previousHeadlineClassificationKey !== nextHeadlineClassificationKey
-  );
-  const nextValueWithHeadlineColor = !headlineAuthorityChanged
-    ? nextValue
-    : {
-        ...nextValue,
-        presentation: {
-          ...nextValue.presentation,
-          headlineTitleColor: headlineTitleColorForClassification(
-            nextHeadlineClassificationKey,
-          ),
-        },
-      };
   const nextValueWithWorked = {
-    ...nextValueWithHeadlineColor,
+    ...nextValue,
     workedBankItemIds: uniqueSorted([
-      ...nextValueWithHeadlineColor.workedBankItemIds,
+      ...nextValue.workedBankItemIds,
       ...workedBankItemIds,
     ]),
   };
   const next = validateSnapshot({
     ...nextValueWithWorked,
     memory: synchronizeMemory(nextValueWithWorked),
-  });
+  }, state.current);
   return {
     ...state,
     current: next,
@@ -1248,14 +1246,14 @@ function synchronizeObservedClassification(
   bankItemId: string,
   classification: LiveLayoutWorkspaceObservedClassification,
 ): PhysicalDeskSnapshot {
-  return {
+  return withHeadlineColor({
     ...snapshot,
     bankItems: snapshot.bankItems.map((item) => (
       item.id === bankItemId
         ? { ...item, classification }
         : item
     )),
-  };
+  });
 }
 
 export function synchronizePhysicalDeskClassificationCorrection(
@@ -1264,7 +1262,9 @@ export function synchronizePhysicalDeskClassificationCorrection(
   classification: LiveLayoutWorkspaceObservedClassification,
 ): PhysicalDeskState {
   assertKnownBankItem(state.current, bankItemId);
-  const synchronizedState = {
+  // The classification is already persisted. Undo restores a layout, including
+  // the current colour of its lead, without undoing that classification.
+  return {
     ...state,
     baseline: synchronizeObservedClassification(
       state.baseline,
@@ -1282,15 +1282,6 @@ export function synchronizePhysicalDeskClassificationCorrection(
       classification,
     )),
   };
-  const headline = state.current.placements.find((placement) => (
-    placement.placementType === "opening"
-    && placement.slotPosition === 1
-  ));
-  if (headline?.bankItemId !== bankItemId) return synchronizedState;
-
-  return changePhysicalDeskPresentation(synchronizedState, {
-    headlineTitleColor: headlineTitleColorForClassification(classification.key),
-  });
 }
 
 export function togglePhysicalDeskSelection(

@@ -327,17 +327,14 @@ export function withMatchLead(slots: PublicMatchdayPhysicalSpecialSlot[], rows: 
   });
 }
 
-// A public reordering can change the lead without going through the desk.
-// Preserve the saved colour unless the story at the top actually changes.
+// The stored colour can predate an editorial swap or a reclassification.
+// Always use the story that will actually render after all projections.
 export function projectedHeadlineSettings(
-  settings: PublicMatchdayPhysicalSnapshot["settings"],
-  before: readonly PublicMatchdayPhysicalSpecialSlot[],
-  after: readonly PublicMatchdayPhysicalSpecialSlot[],
-) {
-  const lead = after[0]?.item;
-  return !lead || lead.id === before[0]?.item?.id
-    ? settings
-    : { headlineTitleColor: lead.leadTitleColor ?? headlineTitleColorForClassification(null) };
+  slots: readonly PublicMatchdayPhysicalSpecialSlot[],
+): PublicMatchdayPhysicalSnapshot["settings"] {
+  return {
+    headlineTitleColor: slots[0]?.item?.leadTitleColor ?? headlineTitleColorForClassification(null),
+  };
 }
 
 export function buildPublicMatchdayPhysicalSnapshot(
@@ -462,7 +459,7 @@ export function buildPublicMatchdayPhysicalSnapshot(
           ?? physicalError("placement-article-missing")
         : null,
     },
-    settings: projectedHeadlineSettings({ headlineTitleColor: settings.headlineTitleColor }, opening, slots),
+    settings: projectedHeadlineSettings(slots),
   };
 }
 
