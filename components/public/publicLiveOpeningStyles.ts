@@ -417,33 +417,72 @@ export const publicLiveOpeningStyles = `
       margin-top: 0;
     }
 
+    /* Keep the same ink all the way around the top-left corner. All lengths
+       below follow the 125% reference, like the opening band and photo gap. */
+    ${latestPhoto} {
+      --opening-shadow: 7%;
+      --shadow-entry: calc(3px / 1.25);
+      --shadow-end: calc(36px / 1.25);
+    }
+
     ${latestPhoto}::after {
       content: "";
       position: absolute;
       inset: var(--opening-band-top) 0 auto calc(-1 * var(--edition-bleed));
       height: var(--opening-band);
-      background: rgb(24 31 39 / 9%);
       pointer-events: none;
+      opacity: var(--opening-shadow);
+      background: linear-gradient(to bottom,
+        transparent,
+        rgb(24 31 39 / 4.3%) calc(var(--shadow-entry) * .125),
+        rgb(24 31 39 / 15.6%) calc(var(--shadow-entry) * .25),
+        rgb(24 31 39 / 31.6%) calc(var(--shadow-entry) * .375),
+        rgb(24 31 39 / 68.4%) calc(var(--shadow-entry) * .625),
+        rgb(24 31 39 / 84.4%) calc(var(--shadow-entry) * .75),
+        rgb(24 31 39 / 95.7%) calc(var(--shadow-entry) * .875),
+        rgb(24 31 39) var(--shadow-entry));
+      mask-image: linear-gradient(to right,
+        black calc(100% - var(--shadow-end)),
+        rgb(0 0 0 / 86%) calc(100% - var(--shadow-end) * .72),
+        rgb(0 0 0 / 47%) calc(100% - var(--shadow-end) * .48),
+        rgb(0 0 0 / 12%) calc(100% - var(--shadow-end) * .22),
+        transparent);
     }
 
-    /* The existing pseudo-element is anchored to the media track. Stop the
-       paper the same distance short of the photo on the left as at the top.
-       Only the paper is shaded, never the club colour or the photo. */
+    /* The paper reaches the media track. Keep the 4px light above the photo
+       and blend it into the top of the copy, without a vertical seam. */
     ${latestPhoto}::before {
       --corner-inset: calc(8px / 1.25);
       --paper: #efeae2;
-      inset: calc(-1 * var(--opening-photo-gap)) calc(100% + var(--opening-photo-gap)) 0 auto;
-      width: calc(100cqw - 100% + var(--edition-bleed) - var(--opening-photo-gap));
+      --top-light: 67%;
+      --light-reach: calc(240px / 1.25);
+      /* Cover fractional device pixels at the join under the photo. */
+      --photo-underlap: 1px;
+      inset: calc(-1 * var(--opening-photo-gap)) calc(100% - var(--photo-underlap)) 0 auto;
+      width: calc(100cqw - 100% + var(--edition-bleed) + var(--photo-underlap));
       border-radius: 0;
       background:
+        linear-gradient(rgb(24 31 39 / var(--opening-shadow)),
+          rgb(24 31 39 / calc(var(--opening-shadow) * .84)) 15%,
+          rgb(24 31 39 / calc(var(--opening-shadow) * .55)) 39%,
+          rgb(24 31 39 / calc(var(--opening-shadow) * .23)) 68%, transparent)
+          0 0 / var(--corner-inset) 100% no-repeat,
+        linear-gradient(#ece8de, #eee9e1 5%, #f1ede6 40%, #f8f4ee)
+          0 0 / var(--corner-inset) 100% no-repeat,
+        linear-gradient(to right, transparent,
+          rgb(237 233 226 / calc(var(--top-light) * .055)) 12%,
+          rgb(237 233 226 / calc(var(--top-light) * .26)) 29%,
+          rgb(237 233 226 / calc(var(--top-light) * .61)) 50%,
+          rgb(237 233 226 / calc(var(--top-light) * .878)) 70%,
+          rgb(237 233 226 / calc(var(--top-light) * .978)) 86%,
+          rgb(237 233 226 / var(--top-light)))
+          right top / min(var(--light-reach) + var(--photo-underlap), 100% - var(--corner-inset)) var(--opening-photo-gap) no-repeat,
         linear-gradient(90deg, var(--paper), rgb(239 234 226 / 87%) 32%, transparent)
           var(--corner-inset) 0 / min(95%, 304px) var(--opening-photo-gap) no-repeat,
         linear-gradient(var(--paper), rgb(239 234 226 / 68%) 36%, transparent)
           var(--corner-inset) 0 / var(--opening-photo-gap) 57% no-repeat,
-        linear-gradient(rgb(24 31 39 / 3%), transparent)
-          0 0 / var(--corner-inset) 100% no-repeat,
         radial-gradient(ellipse 97% 54% at 8% 0, rgb(241 237 230 / 24%), transparent 90%)
-          calc(var(--corner-inset) + var(--opening-photo-gap)) 0 / 100% 100% no-repeat,
+          calc(var(--corner-inset) + var(--opening-photo-gap)) 0 / calc(100% - var(--opening-photo-gap) - var(--photo-underlap)) 100% no-repeat,
         linear-gradient(rgb(24 31 39 / 6%), rgb(24 31 39 / 3.12%) 39%, transparent),
         linear-gradient(var(--paper), #f1ede6 40%, #f8f4ee);
     }
