@@ -2,7 +2,10 @@
 // retain their existing presentation and editorial fields.
 const opening = '.public-editorial-layout-panel[data-editorial-scope="matchday"] .public-matchday-lead-grid[data-live-opening="true"]';
 const latestOpening = `${opening}[data-top-columns="3"][data-has-latest="true"][data-has-context="true"]`;
-const latestPhotoCopy = `[data-live-edition] ${latestOpening} .public-cover-headline:has(> .public-editorial-main-image > img) > .public-cover-headline-copy`;
+const liveLatest = `[data-live-edition] ${latestOpening}`;
+const latestPhoto = `${liveLatest} .public-cover-headline:has(> .public-editorial-main-image > img)`;
+const latestPhotoCopy = `${latestPhoto} > .public-cover-headline-copy`;
+const openingStrip = `[data-live-edition] .public-league-match-strip-scroll:has(+ ${latestOpening} > .public-matchday-news > .public-opening-latest-title)`;
 const balancedOpening = `${opening}[data-top-columns="2"][data-has-latest="false"][data-has-context="true"]`;
 const photoOpening = `${balancedOpening}:has(.public-editorial-main-image > img):has(> .public-side-editorial-block .public-side-editorial-image)`;
 const photoOpeningWithHighlights = `${photoOpening}:has(.public-below-headline-highlights)`;
@@ -367,10 +370,85 @@ export const publicLiveOpeningStyles = `
       row-gap: 30px;
     }
 
+    /* The reference is at 125%. Add 4px from the crests down, keeping
+       the schedule fixed and the whole strip, including its links, intact. */
+    ${openingStrip} {
+      --opening-drop: calc(4px / 1.25);
+      padding-block-start: var(--opening-drop);
+    }
+
+    ${openingStrip} .public-matchday-scoreboard-panel[data-visual-variant="clean"]::before {
+      inset-block-start: calc(-1 * var(--opening-drop));
+      height: calc(var(--edition-strip-fill) + var(--opening-drop));
+      background: var(--edition-strip-paper);
+    }
+
+    ${openingStrip} [data-public-match-schedule] {
+      translate: 0 calc(-1 * var(--opening-drop));
+    }
+
+    ${liveLatest} {
+      --opening-band: calc(28px / 1.25);
+      --opening-photo-gap: calc(4px / 1.25);
+      --opening-band-top: calc(-1 * (var(--opening-band) + var(--opening-photo-gap)));
+    }
+
     /* Shift the entire column without changing the space between stories. */
     ${latestOpening} > .public-matchday-news:has(> .public-opening-latest-title) {
       position: relative;
       top: calc(10px / 1.25);
+    }
+
+    /* The band and Últimas share a top edge. Keep both photos in flow. */
+    ${liveLatest} > .public-matchday-news:has(> .public-opening-latest-title) {
+      top: auto;
+      margin-block-start: var(--opening-band-top);
+      row-gap: calc(37px / 1.25);
+    }
+
+    ${liveLatest} > .public-matchday-news > .public-opening-latest-title {
+      width: auto;
+      height: var(--opening-band);
+      margin: 0 0 0 calc(-4px / 1.25);
+      padding: calc(2px / 1.25) 0 0;
+      background: none;
+      color: #031f40;
+      font: 700 20px/1 "Segoe UI", Arial, Helvetica, sans-serif;
+    }
+
+    ${liveLatest} > .public-matchday-news > .public-opening-latest-title + .public-news-list {
+      margin-top: 0;
+    }
+
+    ${latestPhoto}::after {
+      content: "";
+      position: absolute;
+      inset: var(--opening-band-top) 0 auto calc(-1 * var(--edition-bleed));
+      height: var(--opening-band);
+      background: rgb(24 31 39 / 9%);
+      pointer-events: none;
+    }
+
+    /* The existing pseudo-element is anchored to the media track. Stop the
+       paper the same distance short of the photo on the left as at the top.
+       Only the paper is shaded, never the club colour or the photo. */
+    ${latestPhoto}::before {
+      --corner-inset: calc(8px / 1.25);
+      --paper: #efeae2;
+      inset: calc(-1 * var(--opening-photo-gap)) calc(100% + var(--opening-photo-gap)) 0 auto;
+      width: calc(100cqw - 100% + var(--edition-bleed) - var(--opening-photo-gap));
+      border-radius: 0;
+      background:
+        linear-gradient(90deg, var(--paper), rgb(239 234 226 / 87%) 32%, transparent)
+          var(--corner-inset) 0 / min(95%, 304px) var(--opening-photo-gap) no-repeat,
+        linear-gradient(var(--paper), rgb(239 234 226 / 68%) 36%, transparent)
+          var(--corner-inset) 0 / var(--opening-photo-gap) 57% no-repeat,
+        linear-gradient(rgb(24 31 39 / 3%), transparent)
+          0 0 / var(--corner-inset) 100% no-repeat,
+        radial-gradient(ellipse 97% 54% at 8% 0, rgb(241 237 230 / 24%), transparent 90%)
+          calc(var(--corner-inset) + var(--opening-photo-gap)) 0 / 100% 100% no-repeat,
+        linear-gradient(rgb(24 31 39 / 6%), rgb(24 31 39 / 3.12%) 39%, transparent),
+        linear-gradient(var(--paper), #f1ede6 40%, #f8f4ee);
     }
 
     /* Keep the same 4:3 minimum and two lines of reserved height. The ruler
