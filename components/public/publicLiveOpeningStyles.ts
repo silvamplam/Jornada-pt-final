@@ -388,7 +388,7 @@ export const publicLiveOpeningStyles = `
     }
 
     ${liveLatest} {
-      --opening-band: calc(16px / 1.25);
+      --opening-band: calc(21px / 1.25);
       --opening-photo-gap: calc(4px / 1.25);
       --opening-band-top: calc(-1 * (var(--opening-band) + var(--opening-photo-gap)));
     }
@@ -399,12 +399,12 @@ export const publicLiveOpeningStyles = `
       top: calc(10px / 1.25);
     }
 
-    /* Start the label 1px below the band at 125%, keeping the first
-       news row 33px below the top of the photos (−19 + 29 + 23). */
+    /* Align the label with the band. At 125% the first news row stays
+       33px below the top of the photos (−25 + 29 + 29). */
     ${liveLatest} > .public-matchday-news:has(> .public-opening-latest-title) {
       top: auto;
-      margin-block-start: calc(var(--opening-band-top) + 1px / 1.25);
-      row-gap: calc(23px / 1.25);
+      margin-block-start: var(--opening-band-top);
+      row-gap: calc(29px / 1.25);
     }
 
     ${liveLatest} > .public-matchday-news > .public-opening-latest-title {
