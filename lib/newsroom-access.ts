@@ -7,7 +7,9 @@ export const ACCESS_DAYS = 90;
 export const ACCESS_SECONDS = ACCESS_DAYS * 86400;
 export const cookieFlags = { path: "/", httpOnly: true, secure: true, sameSite: "lax" } as const;
 export const ACCESS_TABLE = "newsroom_browser_access";
+export const MAX_GRANTS = 2;
 export type Grant = { device_id: string; granted_at: string };
+export type OpenGrant = Grant & { slot: number };
 export const grantEnd = (grant: Grant) => Date.parse(grant.granted_at) + ACCESS_SECONDS * 1000;
 
 const encoder = new TextEncoder();
@@ -75,17 +77,23 @@ export async function approvedId(code: string) {
   return equal(proof, (await mac("approve:" + stamp + "." + id)).slice(0, 24)) ? id : null;
 }
 
-// A single, uncached row for immediate revocation. No lookups for anonymous traffic,
+// A single, uncached device-specific row for immediate revocation. No lookups for anonymous traffic,
 // admin sessions, invalid MACs or public articles.
-export async function currentGrant() {
+async function currentGrant(id: string) {
   const rows = await fetchSupabaseAdminTable<Grant>(
-    ACCESS_TABLE + "?select=device_id,granted_at&revoked_at=is.null&limit=1"
+    ACCESS_TABLE + "?select=device_id,granted_at&revoked_at=is.null&device_id=eq." + id + "&limit=1"
   );
   return rows[0] ?? null;
 }
 
+export async function currentGrants() {
+  return fetchSupabaseAdminTable<OpenGrant>(
+    ACCESS_TABLE + "?select=device_id,granted_at,slot&revoked_at=is.null&order=slot.asc&limit=" + MAX_GRANTS
+  );
+}
+
 async function matchesGrant(browser: { id: string; stamp: string }) {
-  const grant = await currentGrant();
+  const grant = await currentGrant(browser.id);
   if (!grant || grant.device_id !== browser.id || !(grantEnd(grant) > Date.now())) return false;
   const delay = Date.parse(grant.granted_at) - Number(browser.stamp) * 1000;
   return delay >= -5000 && delay < PAIR_SECONDS * 1000;

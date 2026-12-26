@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { createAdminSession, verifyAdminSession, ADMIN_SESSION_COOKIE, ADMIN_SESSION_MAX_AGE_SECONDS } from "./admin-session";
-import { ACCESS_SECONDS, PAIR_SECONDS, PAIR_COOKIE, pairingCode, type Grant } from "./newsroom-access";
+import { ACCESS_SECONDS, PAIR_SECONDS, PAIR_COOKIE, pairingCode, type OpenGrant } from "./newsroom-access";
 import { middleware } from "../middleware";
 import { POST as link } from "../app/api/redacao/ligar/route";
 import { POST as control } from "../app/api/admin/acesso-redacao/route";
@@ -15,14 +15,15 @@ const adminCookie = (value: string) => ADMIN_SESSION_COOKIE + "=" + value;
 const post = (path: string, cookie: string, data: Record<string, string>, from = origin) =>
   new NextRequest(origin + path, { method: "POST", headers: { cookie, origin: from }, body: new URLSearchParams(data) });
 
-test("ligação de um único navegador da Redação", async t => {
+test("ligação e revogação individual de dois navegadores da Redação", async t => {
   const env = process.env;
   const previous = globalThis.fetch;
   const clock = Date.now;
   const now = clock();
   process.env = { ...env, ADMIN_PASSWORD: "synthetic", VERCEL_ENV: "production",
     NEXT_PUBLIC_SUPABASE_URL: "https://db.test.invalid", SUPABASE_SERVICE_ROLE_KEY: "test-key-not-for-production" };
-  let grant: Grant | null = null;
+  const grants: OpenGrant[] = [];
+  const revoked = new Set<string>();
   let requests = 0;
   let offline = false;
   globalThis.fetch = async (url, init) => {
@@ -32,19 +33,22 @@ test("ligação de um único navegador da Redação", async t => {
     if (offline) throw new Error("offline");
     if (init?.method === "POST") {
       const row = JSON.parse(String(init.body));
-      assert.deepEqual(Object.keys(row), ["device_id"]);
+      assert.deepEqual(Object.keys(row), ["device_id", "slot"]);
       assert.match(row.device_id, /^[0-9a-f]{32}$/);
-      if (grant) return new Response(null, { status: 409 });
-      grant = { device_id: row.device_id, granted_at: new Date(now).toISOString() };
+      assert.ok(row.slot === 1 || row.slot === 2);
+      if (grants.some(grant => grant.slot === row.slot || grant.device_id === row.device_id) || revoked.has(row.device_id)) return new Response(null, { status: 409 });
+      grants.push({ device_id: row.device_id, slot: row.slot, granted_at: new Date(now).toISOString() });
       return new Response(null, { status: 201 });
     }
     if (init?.method === "PATCH") {
-      if (!grant || !String(url).includes("device_id=eq." + grant.device_id)) return Response.json([]);
-      const prior = grant;
-      grant = null;
+      const index = grants.findIndex(grant => String(url).includes("device_id=eq." + grant.device_id));
+      if (index < 0) return Response.json([]);
+      const [prior] = grants.splice(index, 1);
+      revoked.add(prior.device_id);
       return Response.json([prior]);
     }
-    return Response.json(grant ? [grant] : []);
+    const id = new URL(String(url)).searchParams.get("device_id");
+    return Response.json(id ? grants.filter(grant => "eq." + grant.device_id === id) : grants);
   };
   Date.now = () => now;
   try {
@@ -52,6 +56,7 @@ test("ligação de um único navegador da Redação", async t => {
     const start = () => link(post(linkPath, "", { action: "start" }));
     const first = (await start()).cookies.get(PAIR_COOKIE)!;
     const second = (await start()).cookies.get(PAIR_COOKIE)!;
+    const third = (await start()).cookies.get(PAIR_COOKIE)!;
     assert.ok(first.httpOnly && first.secure && first.maxAge === PAIR_SECONDS);
     assert.notEqual(first.value, second.value);
     const code = (await pairingCode(first.value))!;
@@ -111,20 +116,32 @@ test("ligação de um único navegador da Redação", async t => {
       assert.equal(await verifyAdminSession(owner), true);
       offline = false;
     });
-    await t.test("revogação imediata, sem afetar o titular nem reativar a credencial", async () => {
+    const secondCode = (await pairingCode(second.value))!;
+    assert.match((await approve(owner, secondCode)).headers.get("location")!, /autorizado/);
+    const secondAccess = (await activate(second.value)).cookies.get(ADMIN_SESSION_COOKIE)!;
+    await t.test("dois navegadores ativos; terceiro recusado", async () => {
+      assert.equal(await verifyAdminSession(access.value), true);
+      assert.equal(await verifyAdminSession(secondAccess.value), true);
+      assert.match((await approve(owner, (await pairingCode(third.value))!)).headers.get("location")!, /lotado/);
+      assert.equal((await activate(third.value)).cookies.has(ADMIN_SESSION_COOKIE), false);
+    });
+    await t.test("revogação imediata, sem afetar o segundo navegador, o titular nem reativar a credencial", async () => {
       const revoke = (value: string) => control(post(ownerPath, adminCookie(value), { action: "revoke", device: code.split(".")[1] }));
       assert.equal((await revoke(access.value)).status, 403);
       assert.match((await revoke(owner)).headers.get("location")!, /revogado/);
       assert.equal(await verifyAdminSession(access.value), false);
+      assert.equal(await verifyAdminSession(secondAccess.value), true);
+      assert.match((await approve(owner, code)).headers.get("location")!, /erro/);
       assert.equal((await activate(first.value)).cookies.has(ADMIN_SESSION_COOKIE), false);
       assert.equal(await verifyAdminSession(owner), true);
     });
     await t.test("sair encerra também a autorização desse navegador", async () => {
-      await approve(owner, (await pairingCode(second.value))!);
-      const other = (await activate(second.value)).cookies.get(ADMIN_SESSION_COOKIE)!;
+      assert.match((await approve(owner, (await pairingCode(third.value))!)).headers.get("location")!, /autorizado/);
+      const other = (await activate(third.value)).cookies.get(ADMIN_SESSION_COOKIE)!;
       const response = await logout(post("/api/admin/logout", adminCookie(other.value), {}));
       assert.equal(response.cookies.get(ADMIN_SESSION_COOKIE)?.maxAge, 0);
       assert.equal(await verifyAdminSession(other.value), false);
+      assert.equal(await verifyAdminSession(secondAccess.value), true);
     });
   } finally {
     Date.now = clock;

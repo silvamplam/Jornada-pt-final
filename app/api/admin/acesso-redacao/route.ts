@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { ADMIN_SESSION_COOKIE, verifyAdminSession } from "@/lib/admin-session";
 import { adminRelativeRedirect } from "@/lib/admin-relative-redirect";
-import { ACCESS_TABLE, approvedId, closeGrant, enabled, isNewsroom, sameOrigin } from "@/lib/newsroom-access";
+import { ACCESS_TABLE, approvedId, closeGrant, currentGrants, MAX_GRANTS, enabled, isNewsroom, sameOrigin } from "@/lib/newsroom-access";
 import { writeSupabaseAdmin } from "@/lib/supabase";
 
 const feedback = (state: string) => adminRelativeRedirect("/admin/acesso-redacao?estado=" + state);
@@ -19,7 +19,12 @@ export async function POST(request: NextRequest) {
     if (form.get("action") === "approve") {
       const id = await approvedId(String(form.get("code")).trim());
       if (!id) return feedback("invalido");
-      await writeSupabaseAdmin(ACCESS_TABLE, { method: "POST", body: JSON.stringify({ device_id: id }) });
+      const grants = await currentGrants();
+      const slot = Array.from({ length: MAX_GRANTS }, (_, i) => i + 1)
+        .find(candidate => grants.every(grant => grant.slot !== candidate));
+      if (!slot) return feedback("lotado");
+      // The database enforces one open grant per slot, including concurrent requests.
+      await writeSupabaseAdmin(ACCESS_TABLE, { method: "POST", body: JSON.stringify({ device_id: id, slot }) });
       return feedback("autorizado");
     }
     return new Response(null, { status: 400 });
