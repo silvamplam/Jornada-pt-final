@@ -4,6 +4,9 @@ const opening = '.public-editorial-layout-panel[data-editorial-scope="matchday"]
 const latestOpening = `${opening}[data-top-columns="3"][data-has-latest="true"][data-has-context="true"]`;
 const liveLatest = `[data-live-edition] ${latestOpening}`;
 const liveWithLabel = `${liveLatest}:has(> .public-matchday-news > .public-opening-latest-title)`;
+const margemNews = `${liveWithLabel} > .public-matchday-news`;
+const margemSide = `${liveWithLabel} > .public-side-editorial-block`;
+const margemTrio = `${liveWithLabel} .public-below-headline-highlights[data-highlight-count="3"]`;
 const latestPhoto = `${liveLatest} .public-cover-headline:has(> .public-editorial-main-image > img)`;
 const scorePhotoCopy = `${latestPhoto}:has(> .public-editorial-main-image > [data-match-score]) > .public-cover-headline-copy`;
 const paperPhoto = `${liveLatest} .public-cover-headline:has(> .public-editorial-main-image > img:only-child)`;
@@ -399,44 +402,15 @@ export const publicLiveOpeningStyles = `
        strip fixed and use its existing clear space for the three starts. */
     ${liveWithLabel} {
       --opening-grid-top: calc(51px / 1.25);
-      --opening-side-drop: calc(78px / 1.25 - var(--opening-grid-top));
-      /* The first time moves down 15px. Reserve that space for all five
-         stories out of the existing 16 CSS px below the grid. */
+      --opening-side-drop: calc(64px / 1.25 - var(--opening-grid-top));
       --opening-list-drop: calc(15px / 1.25);
+      --opening-lead-offset: calc(33px / 1.25 - var(--opening-grid-top));
       margin-block-end: calc(16px - var(--opening-list-drop));
     }
 
     /* Move the lead and its three supporting stories as a unit. */
     ${liveWithLabel} > .public-matchday-main-column {
-      --opening-lead-offset: calc(33px / 1.25 - var(--opening-grid-top));
       margin-block: var(--opening-lead-offset) calc(var(--opening-list-drop) - var(--opening-lead-offset));
-    }
-
-    ${liveWithLabel} > .public-matchday-news {
-      top: auto;
-      margin-block-start: calc(53px / 1.25 - var(--opening-grid-top));
-      /* The time has 5px of whitespace above the digits in its line box. */
-      row-gap: calc((22px - 5px) / 1.25);
-    }
-
-    ${liveLatest} > .public-matchday-news > .public-opening-latest-title {
-      height: calc(29px / 1.25);
-      margin-block: 0;
-      background: #173249;
-    }
-
-    ${liveLatest} > .public-matchday-news > .public-opening-latest-title + .public-news-list {
-      margin-top: 0;
-    }
-
-    /* Keep the side title and the photo's original framing. The existing
-       image wrapper clips only the bottom of the photograph. */
-    ${liveWithLabel} > .public-side-editorial-block {
-      margin-block: var(--opening-side-drop) var(--opening-list-drop);
-    }
-
-    ${liveWithLabel} > .public-side-editorial-block .public-side-editorial-image > img {
-      height: calc(100% + var(--opening-side-drop));
     }
 
     /* Let the edition paper run uninterrupted under the headline. */
@@ -575,6 +549,237 @@ export const publicLiveOpeningStyles = `
     ${latestOpening} .public-news-title {
       font-size: clamp(14px, 1.26vw, 15.7px);
       letter-spacing: -0.006em;
+    }
+
+    /* Margem, only the live three-column opening. At the reference scale
+       the lead starts at 33px, Últimas at 53px and the portrait at 64px. */
+    ${liveWithLabel} {
+      --margem-title: "Jornada Papel Titulo", Georgia, serif;
+      --margem-text: "Jornada Papel Texto", Arial, sans-serif;
+      --margem-rule: linear-gradient(90deg, rgb(50 66 81 / 23%), rgb(50 66 81 / 8.5%));
+      --margem-paper: .25;
+      --margem-wash: calc(.42 * var(--margem-paper));
+    }
+
+    ${margemNews} {
+      top: auto;
+      margin-block: calc(53px / 1.25 - var(--opening-grid-top)) calc(var(--opening-list-drop) - var(--opening-lead-offset));
+      row-gap: calc(22px / 1.25);
+      font-family: var(--margem-text);
+    }
+
+    ${margemNews} > .public-opening-latest-title {
+      justify-self: stretch;
+      width: auto;
+      height: auto;
+      gap: 12.8px;
+      padding: 0;
+      margin: 0;
+      font: 700 calc(21px / 1.25)/1.19 var(--margem-title);
+      text-transform: none;
+      letter-spacing: -.043em;
+      color: #0f2a40;
+      background: none;
+    }
+
+    ${margemNews} > .public-opening-latest-title::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      margin-top: 4px;
+      background: linear-gradient(90deg, rgb(41 66 81 / 38%), rgb(41 66 81 / 12%));
+    }
+
+    ${margemNews} > .public-opening-latest-title + .public-news-list {
+      border-image: none;
+      background: none;
+      margin: 0;
+      gap: 0;
+    }
+
+    /* Distribute spare space equally on either side of each hairline.
+       Content sets the minimum height even when the titles wrap. */
+    ${margemNews} .public-news-list > .public-news-item {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      flex: 1 0 auto;
+      position: relative;
+      padding-block: 14.4px;
+    }
+
+    ${margemNews} .public-news-list > .public-news-item:first-child {
+      flex-grow: .5;
+      padding-top: 0;
+      justify-content: start;
+    }
+
+    ${margemNews} .public-news-list > .public-news-item:last-child:not(:only-child) {
+      flex-grow: .5;
+      padding-bottom: 0;
+      justify-content: end;
+    }
+
+    ${margemNews} .public-news-item + .public-news-item::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 1px;
+      background: var(--margem-rule);
+    }
+
+    ${margemNews} > .public-opening-latest-title + .public-news-list .public-news-copy {
+      gap: 4.8px;
+    }
+
+    ${margemNews} .public-news-meta {
+      display: flex;
+      align-items: baseline;
+      column-gap: 8px;
+      font: 400 11.2px/1.32 var(--margem-text);
+      letter-spacing: -.015em;
+      color: #284058;
+      text-transform: none;
+    }
+
+    ${margemNews} .public-news-meta time {
+      display: inline;
+      flex: none;
+      font-size: 11.6px;
+      font-weight: 700;
+      letter-spacing: -.018em;
+      color: #af2533;
+      margin: 0;
+    }
+
+    ${margemNews} .public-news-meta time::after {
+      content: none;
+    }
+
+    ${margemNews} .public-news-context {
+      display: block;
+      overflow: visible;
+      text-wrap: pretty;
+      color: #496073;
+    }
+
+    ${margemNews} .public-news-context > span:first-child {
+      font-weight: 700;
+      color: #284058;
+    }
+
+    ${margemNews} .public-news-context > span + span::before {
+      position: static;
+      color: #86919a;
+      margin-inline: 1px 4px;
+    }
+
+    ${margemNews} .public-news-normal-case {
+      text-transform: lowercase;
+    }
+
+    ${margemNews} .public-news-title {
+      font: 400 clamp(14px, 1.26vw, 15.2px)/1.32 "Jornada Margem", Georgia, serif;
+      color: #142332;
+      letter-spacing: -.02em;
+      text-wrap: balance;
+    }
+
+    /* Keep a definite upper bound on the portrait, independent of the
+       length of the five headlines. Scale the frame down on narrow desktops. */
+    ${margemSide} {
+      margin-block: var(--opening-side-drop) var(--opening-list-drop);
+      align-self: start;
+      font-family: var(--margem-text);
+    }
+
+    ${margemSide} .public-side-editorial-inner:has(> .public-side-editorial-image) {
+      grid-template-rows: clamp(264px, 25.47vw, calc(390px / 1.25)) auto;
+      gap: calc(16px / 1.25);
+      align-content: start;
+      border-radius: 6px;
+      background: linear-gradient(rgb(240 235 224 / var(--margem-wash)),
+        rgb(235 230 220 / var(--margem-wash)) 53%, rgb(240 236 226 / var(--margem-wash)) 68%, transparent);
+    }
+
+    /* Override the shared inline crop only for a plain portrait. Match
+       scores and other media keep their own framing. */
+    ${margemSide} .public-side-editorial-image > img:only-child {
+      height: 100%;
+      object-position: 37% center !important;
+      transform-origin: 50% 15%;
+      transform: translateY(calc(-10px / 1.25)) scale(1.205);
+    }
+
+    ${margemSide} .public-side-editorial-copy {
+      padding-inline: 1.6px;
+      gap: 8.8px;
+      overflow-wrap: anywhere;
+    }
+
+    ${margemSide} .public-side-editorial-copy strong {
+      font: 700 clamp(15px, 1.42vw, 17.2px)/1.185 var(--margem-title);
+      letter-spacing: -.032em;
+      color: #101d2a;
+      text-wrap: balance;
+    }
+
+    ${margemSide} .public-side-editorial-copy small {
+      display: flex;
+      align-items: center;
+      gap: 7.2px;
+      color: #384c60;
+      font: 700 10.6px/1.35 var(--margem-text);
+      letter-spacing: -.01em;
+      margin-top: 3.2px;
+    }
+
+    ${margemSide} .public-side-editorial-copy small::after {
+      content: "";
+      height: 1px;
+      flex: 1;
+      background: linear-gradient(90deg, rgb(53 68 79 / 23%), transparent);
+    }
+
+    ${margemSide} .public-side-editorial-copy p {
+      font: 400 12.6px/1.51 var(--margem-text);
+      letter-spacing: -.016em;
+      color: #33485b;
+    }
+
+    ${margemTrio} .public-cover-story {
+      gap: calc(16px / 1.25);
+      border-radius: 6px;
+      background: linear-gradient(rgb(237 232 221 / var(--margem-wash)),
+        rgb(241 237 229 / var(--margem-wash)) 58%, rgb(246 243 237 / calc(.8 * var(--margem-wash))) 81%, transparent);
+    }
+
+    ${margemTrio} .public-highlight-image {
+      border-radius: 6px;
+    }
+
+    ${margemTrio} .public-cover-story strong {
+      font: 700 clamp(14.5px, 1.3vw, 16px)/1.27 var(--margem-title);
+      letter-spacing: -.032em;
+      color: #101d2a;
+      text-wrap: balance;
+      overflow-wrap: anywhere;
+    }
+
+    @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+      ${margemTrio} .public-highlight-image > img:only-child {
+        transition: transform .55s cubic-bezier(.15, .55, .3, 1);
+      }
+
+      ${margemTrio} a:hover .public-highlight-image > img:only-child {
+        transform: scale(1.03);
+      }
+    }
+
+    ${margemTrio} a:hover strong,
+    ${margemSide} a:hover strong,
+    ${margemNews} :is(a, button).public-news-title:hover {
+      color: #164f72;
     }
   }
 

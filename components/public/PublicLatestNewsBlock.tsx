@@ -2,7 +2,7 @@
 
 import PublicEditorialImage from "./PublicEditorialImage";
 
-import { lazy, Suspense, useState, useEffect, useRef } from "react";
+import { Fragment, lazy, Suspense, useState, useEffect, useRef } from "react";
 import { editorialImageFramingProps } from "@/lib/editorial-image-framing";
 
 import { useMatchStripSnapshot } from "./PublicMatchStripProvider";
@@ -193,18 +193,35 @@ const latestLabelStyles = `
     overflow: hidden;
   }
 
-  .public-news-context > span {
+  .public-news-context > span + span {
     position: relative;
   }
 
   /* The dot sits in the gap and is clipped when the subject wraps to a new line. */
-  .public-news-context > span::before {
+  .public-news-context > span + span::before {
     content: "·";
     position: absolute;
     inset-inline-start: -7px;
     color: #728191;
   }
 `;
+
+// Keep the editorial label intact. Only the live desktop layout uses the
+// lowercase styling, leaving mixed-case names and short acronyms alone.
+function openingLabelParts(label: string, subject = false) {
+  if (/\p{Ll}/u.test(label)) return label;
+  return label.split(/(\p{Lu}{2,})/u).map((word, i) => {
+    if (i % 2 === 0 || /^(UEFA|FIFA|FIBA|UECL|CONMEBOL|CONCACAF|VAR|NBA|MMA|WRC|ATP|WTA|EUA)$/u.test(word)) return word;
+    const connective = /^(DA|DE|DO|DAS|DOS|NA|NO|NAS|NOS|EM)$/u.test(word);
+    if (!connective && word.length < 4) return word;
+    const initial = i > 1 && (subject || connective) ? 0 : 1;
+    return (
+      <Fragment key={i}>
+        {word.slice(0, initial)}<span className="public-news-normal-case">{word.slice(initial)}</span>
+      </Fragment>
+    );
+  });
+}
 
 function LatestTimeLabel({ label, color, opening }: {
   label: string;
@@ -227,8 +244,8 @@ function LatestTimeLabel({ label, color, opening }: {
       {clock && first && " "}
       {opening && first ? (
         <div className="public-news-context">
-          {first}
-          {rest.length > 0 && <> <span>{rest.join(" | ")}</span></>}
+          <span>{openingLabelParts(first)}</span>
+          {rest.length > 0 && <> <span>{openingLabelParts(rest.join(" | "), true)}</span></>}
         </div>
       ) : first}
     </div>
