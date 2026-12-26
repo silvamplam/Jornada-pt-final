@@ -1,3 +1,26 @@
+/* Local subsets for the live Papel headline. Next emits fingerprinted
+   static assets. Only a layout that uses these faces loads the files. */
+@font-face {
+  font-family: "Jornada Papel Titulo";
+  src: url("./fonts/papel-dejavu-serif-bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Jornada Papel Texto";
+  src: url("./fonts/papel-inter-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Jornada Papel Texto";
+  src: url("./fonts/papel-inter-bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
 .matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"] .public-matchday-strip [data-public-match-team-names] > span) {
   color: #162a45;
   font-size: 12px;
