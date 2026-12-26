@@ -899,7 +899,8 @@ test("o ramo server-side preserva a leitura e delega o Apply físico ao cliente 
   assert.match(clientSource, /useRouter[\s\S]*router\.refresh\(\)/);
   assert.match(clientSource, /buildPhysicalDeskApplyPayload\(desk\.profileKey, physicalDesk\)/);
   assert.match(clientSource, /body: JSON\.stringify\(payload\)/);
-  assert.match(clientSource, /next\/image[\s\S]*<Image/);
+  assert.match(clientSource, /import BackofficeImage from "@\/components\/admin\/BackofficeImage";[\s\S]*<BackofficeImage/);
+  assert.doesNotMatch(clientSource, /next\/image|<Image\s|imageLoader|unoptimized/);
   assert.doesNotMatch(clientSource, /manual · posição|manual · zona|manual · Faixa|manual · Banco|manual · Abertura|Fixar nesta posição|Proteger na zona|Libertar posição/);
   assert.doesNotMatch(clientSource, /Devolver ao automático/);
   assert.match(clientSource, /draggable[\s\S]*onDragStart[\s\S]*onDrop/);

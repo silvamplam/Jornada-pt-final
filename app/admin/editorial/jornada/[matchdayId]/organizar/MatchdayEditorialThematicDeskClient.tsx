@@ -4,7 +4,7 @@ import EditorialZoneTitleColorControl from "@/components/admin/EditorialZoneTitl
 import EditorialColumnGroupControls from "@/components/admin/EditorialColumnGroupControls";
 import { columnGroupForZone, columnGroupStoryCount, collapseColumnGroupUnits } from "@/lib/editorial-column-groups";
 import { createPhysicalDeskColumnGroup, changePhysicalDeskColumnGroup, ungroupPhysicalDeskColumns } from "@/lib/editorial-matchday-live-layout-desk-state";
-import Image, { type ImageLoaderProps } from "next/image";
+import BackofficeImage from "@/components/admin/BackofficeImage";
 import { useRouter } from "next/navigation";
 import {
   Fragment,
@@ -586,8 +586,6 @@ type CandidateEntry = Readonly<{
   placement: Placement;
 }>;
 
-function imageLoader({ src }: ImageLoaderProps): string { return src; }
-
 function formattedDate(value: string | null): string | null {
   if (!value) return null;
   const date = new Date(value);
@@ -636,7 +634,7 @@ function ArticleCard({ bankItemId, item, classificationKey, placement, selected,
     <article aria-grabbed={dragging} className={`thematic-card${selected ? " selected" : ""}`} draggable onDragEnd={onDragEnd} onDragStart={(event) => onDragStart(event, bankItemId)}>
       <input aria-label={`Marcar para operação em lote: ${item.title ?? item.sourceId}`} checked={selected} onChange={() => onToggle(bankItemId)} onClick={(event) => event.stopPropagation()} type="checkbox" />
       {renderableImageUrl(item.imageUrl) ? (
-        <Image alt="" className="thematic-image" height={180} loader={imageLoader} loading="lazy" src={item.imageUrl} unoptimized width={320} />
+        <BackofficeImage alt="" className="thematic-image" height={180} loading="lazy" src={item.imageUrl} previewWidth={placement.kind === "opening" || placement.kind === "zone" || placement.kind === "faixa" ? 640 : 320} width={320} />
       ) : <span aria-hidden="true" className="thematic-image-placeholder" />}
       <div className="thematic-card-copy">
         <div className="thematic-card-top" data-without-label={!item.label}>
@@ -1747,7 +1745,7 @@ export default function MatchdayEditorialThematicDeskClient({ contextSelector, d
             {highlighted ? (
               <article className="thematic-highlight-card">
                 {renderableImageUrl(highlighted.imageUrl) ? (
-                  <Image alt="" height={220} loader={imageLoader} src={highlighted.imageUrl} unoptimized width={420} />
+                  <BackofficeImage alt="" height={220} src={highlighted.imageUrl} previewWidth={640} width={420} />
                 ) : null}
                 <div>
                   <strong>{highlighted.title}</strong>

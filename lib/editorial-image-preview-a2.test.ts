@@ -410,6 +410,17 @@ test("compact components use 320; only the two fluid composition cards use 640",
   }
 });
 
+test("Mesa Viva reusa os derivados existentes nos cartões e no Destaque, sem alterar a autoridade editorial", () => {
+  const desk = source("app/admin/editorial/jornada/[matchdayId]/organizar/MatchdayEditorialThematicDeskClient.tsx");
+  assert.match(desk, /import BackofficeImage from "@\/components\/admin\/BackofficeImage";/);
+  assert.match(desk, /<BackofficeImage alt="" className="thematic-image" height=\{180\} loading="lazy" src=\{item\.imageUrl\} previewWidth=\{placement\.kind === "opening" \|\| placement\.kind === "zone" \|\| placement\.kind === "faixa" \? 640 : 320\} width=\{320\} \/>/);
+  assert.match(desk, /<BackofficeImage alt="" height=\{220\} src=\{highlighted\.imageUrl\} previewWidth=\{640\} width=\{420\} \/>/);
+  assert.equal((desk.match(/<BackofficeImage\b/g) ?? []).length, 2);
+  assert.doesNotMatch(desk, /next\/image|<Image\s|unoptimized|editorialImagePreviewUrl|previews\/v1/);
+  // URL transformation is confined to the image component, not the payload.
+  assert.match(desk, /buildPhysicalDeskApplyPayload\(desk\.profileKey, physicalDesk\)/);
+});
+
 // Optional A2 release audit: protects all persistence/public/SQL code outside
 // the explicitly reviewed preview and upload completion changes.
 const base = process.env.JORNADA_EGRESS_A2_BASE;
