@@ -3,6 +3,7 @@
 const opening = '.public-editorial-layout-panel[data-editorial-scope="matchday"] .public-matchday-lead-grid[data-live-opening="true"]';
 const latestOpening = `${opening}[data-top-columns="3"][data-has-latest="true"][data-has-context="true"]`;
 const liveLatest = `[data-live-edition] ${latestOpening}`;
+const liveWithLabel = `${liveLatest}:has(> .public-matchday-news > .public-opening-latest-title)`;
 const latestPhoto = `${liveLatest} .public-cover-headline:has(> .public-editorial-main-image > img)`;
 const latestPhotoCopy = `${latestPhoto} > .public-cover-headline-copy`;
 const openingStrip = `[data-live-edition] .public-league-match-strip-scroll:has(+ ${latestOpening} > .public-matchday-news > .public-opening-latest-title)`;
@@ -387,24 +388,33 @@ export const publicLiveOpeningStyles = `
       translate: 0 calc(-1 * var(--opening-drop));
     }
 
-    ${liveLatest} {
-      --opening-band: calc(21px / 1.25);
-      --opening-photo-gap: calc(4px / 1.25);
-      --opening-band-top: calc(-1 * (var(--opening-band) + var(--opening-photo-gap)));
-    }
-
-    /* Shift the entire column without changing the space between stories. */
     ${latestOpening} > .public-matchday-news:has(> .public-opening-latest-title) {
       position: relative;
       top: calc(10px / 1.25);
     }
 
-    /* Align the label with the band. At 125% the first news row stays
-       33px below the top of the photos (−25 + 29 + 29). */
-    ${liveLatest} > .public-matchday-news:has(> .public-opening-latest-title) {
+    /* At 125% the unshifted grid starts 51px below the TV logos. Keep the
+       strip fixed and use its existing clear space for the three starts. */
+    ${liveWithLabel} {
+      --opening-grid-top: calc(51px / 1.25);
+      --opening-side-drop: calc(78px / 1.25 - var(--opening-grid-top));
+      /* The first time moves down 15px. Reserve that space for all five
+         stories out of the existing 16 CSS px below the grid. */
+      --opening-list-drop: calc(15px / 1.25);
+      margin-block-end: calc(16px - var(--opening-list-drop));
+    }
+
+    /* Move the lead and its three supporting stories as a unit. */
+    ${liveWithLabel} > .public-matchday-main-column {
+      --opening-lead-offset: calc(33px / 1.25 - var(--opening-grid-top));
+      margin-block: var(--opening-lead-offset) calc(var(--opening-list-drop) - var(--opening-lead-offset));
+    }
+
+    ${liveWithLabel} > .public-matchday-news {
       top: auto;
-      margin-block-start: var(--opening-band-top);
-      row-gap: calc(29px / 1.25);
+      margin-block-start: calc(53px / 1.25 - var(--opening-grid-top));
+      /* The time has 5px of whitespace above the digits in its line box. */
+      row-gap: calc((22px - 5px) / 1.25);
     }
 
     ${liveLatest} > .public-matchday-news > .public-opening-latest-title {
@@ -417,74 +427,19 @@ export const publicLiveOpeningStyles = `
       margin-top: 0;
     }
 
-    /* Keep the same ink all the way around the top-left corner. All lengths
-       below follow the 125% reference, like the opening band and photo gap. */
-    ${latestPhoto} {
-      --opening-shadow: 7%;
-      --shadow-entry: calc(3px / 1.25);
-      --shadow-end: calc(36px / 1.25);
+    /* Keep the side title and the photo's original framing. The existing
+       image wrapper clips only the bottom of the photograph. */
+    ${liveWithLabel} > .public-side-editorial-block {
+      margin-block: var(--opening-side-drop) var(--opening-list-drop);
     }
 
-    ${latestPhoto}::after {
-      content: "";
-      position: absolute;
-      inset: var(--opening-band-top) 0 auto calc(-1 * var(--edition-bleed));
-      height: var(--opening-band);
-      pointer-events: none;
-      opacity: var(--opening-shadow);
-      background: linear-gradient(to bottom,
-        transparent,
-        rgb(24 31 39 / 4.3%) calc(var(--shadow-entry) * .125),
-        rgb(24 31 39 / 15.6%) calc(var(--shadow-entry) * .25),
-        rgb(24 31 39 / 31.6%) calc(var(--shadow-entry) * .375),
-        rgb(24 31 39 / 68.4%) calc(var(--shadow-entry) * .625),
-        rgb(24 31 39 / 84.4%) calc(var(--shadow-entry) * .75),
-        rgb(24 31 39 / 95.7%) calc(var(--shadow-entry) * .875),
-        rgb(24 31 39) var(--shadow-entry));
-      mask-image: linear-gradient(to right,
-        black calc(100% - var(--shadow-end)),
-        rgb(0 0 0 / 86%) calc(100% - var(--shadow-end) * .72),
-        rgb(0 0 0 / 47%) calc(100% - var(--shadow-end) * .48),
-        rgb(0 0 0 / 12%) calc(100% - var(--shadow-end) * .22),
-        transparent);
+    ${liveWithLabel} > .public-side-editorial-block .public-side-editorial-image > img {
+      height: calc(100% + var(--opening-side-drop));
     }
 
-    /* The paper reaches the media track. Keep the 4px light above the photo
-       and blend it into the top of the copy, without a vertical seam. */
+    /* Let the edition paper run uninterrupted under the headline. */
     ${latestPhoto}::before {
-      --corner-inset: calc(8px / 1.25);
-      --paper: #efeae2;
-      --top-light: 67%;
-      --light-reach: calc(240px / 1.25);
-      /* Cover fractional device pixels at the join under the photo. */
-      --photo-underlap: 1px;
-      inset: calc(-1 * var(--opening-photo-gap)) calc(100% - var(--photo-underlap)) 0 auto;
-      width: calc(100cqw - 100% + var(--edition-bleed) + var(--photo-underlap));
-      border-radius: 0;
-      background:
-        linear-gradient(rgb(24 31 39 / var(--opening-shadow)),
-          rgb(24 31 39 / calc(var(--opening-shadow) * .84)) 15%,
-          rgb(24 31 39 / calc(var(--opening-shadow) * .55)) 39%,
-          rgb(24 31 39 / calc(var(--opening-shadow) * .23)) 68%, transparent)
-          0 0 / var(--corner-inset) 100% no-repeat,
-        linear-gradient(#ece8de, #eee9e1 5%, #f1ede6 40%, #f8f4ee)
-          0 0 / var(--corner-inset) 100% no-repeat,
-        linear-gradient(to right, transparent,
-          rgb(237 233 226 / calc(var(--top-light) * .055)) 12%,
-          rgb(237 233 226 / calc(var(--top-light) * .26)) 29%,
-          rgb(237 233 226 / calc(var(--top-light) * .61)) 50%,
-          rgb(237 233 226 / calc(var(--top-light) * .878)) 70%,
-          rgb(237 233 226 / calc(var(--top-light) * .978)) 86%,
-          rgb(237 233 226 / var(--top-light)))
-          right top / min(var(--light-reach) + var(--photo-underlap), 100% - var(--corner-inset)) var(--opening-photo-gap) no-repeat,
-        linear-gradient(90deg, var(--paper), rgb(239 234 226 / 87%) 32%, transparent)
-          var(--corner-inset) 0 / min(95%, 304px) var(--opening-photo-gap) no-repeat,
-        linear-gradient(var(--paper), rgb(239 234 226 / 68%) 36%, transparent)
-          var(--corner-inset) 0 / var(--opening-photo-gap) 57% no-repeat,
-        radial-gradient(ellipse 97% 54% at 8% 0, rgb(241 237 230 / 24%), transparent 90%)
-          calc(var(--corner-inset) + var(--opening-photo-gap)) 0 / calc(100% - var(--opening-photo-gap) - var(--photo-underlap)) 100% no-repeat,
-        linear-gradient(rgb(24 31 39 / 6%), rgb(24 31 39 / 3.12%) 39%, transparent),
-        linear-gradient(var(--paper), #f1ede6 40%, #f8f4ee);
+      content: none;
     }
 
     /* Keep the same 4:3 minimum and two lines of reserved height. The ruler
