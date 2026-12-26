@@ -157,3 +157,12 @@ test("a Faixa da Jornada também mostra os títulos completos", () => {
     /public-horizontal-news\[data-editorial-scope=\"matchday\"\] \.public-horizontal-news-title \{[^}]*-webkit-line-clamp: 3;/,
   );
 });
+
+// The breathing room belongs to the whole desktop live opening, not to the
+// TV strip, individual columns, historical pages or the mobile breakpoint.
+test("o respiro adicional de 12 px na referência de 125% é exclusivo da abertura viva desktop", () => {
+  const editionStyles = readFileSync("components/public/PublicMatchdayEdition.module.css", "utf8");
+  assert.match(editionStyles, /@media \(min-width: 1051px\)\s*\{\s*\.edition\[data-live-edition\] :global\(\.public-league-match-strip-scroll\) \+ section > :global\(\.public-matchday-cover\) > \[data-live-opening\]\s*\{\s*margin-block-start: calc\(var\(--edition-opening-extra, 0px\) \+ 12px \/ 1\.25\);/);
+  assert.match(editionStyles, /\.edition :global\(\.public-matchday-cover\) > \[data-live-opening\],\s*\.historical :global\(\.composition-interpretive-opening > \.composition-interpretive-news\)\s*\{\s*margin-block-start: var\(--edition-opening-extra, 0px\);/);
+  assert.equal(editionStyles.match(/\+ 12px \/ 1\.25/g)?.length, 1);
+});

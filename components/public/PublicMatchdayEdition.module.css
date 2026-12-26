@@ -260,6 +260,14 @@
   margin-block-start: var(--edition-opening-extra, 0px);
 }
 
+/* A little more air above the entire live opening at the 125% reference
+   scale. Keep its three starts, the strip and the historical layout intact. */
+@media (min-width: 1051px) {
+  .edition[data-live-edition] :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover) > [data-live-opening] {
+    margin-block-start: calc(var(--edition-opening-extra, 0px) + 12px / 1.25);
+  }
+}
+
 .edition [data-live-opening] :is(
   :global(.public-matchday-main-column),
   :global(.public-matchday-editorial),
