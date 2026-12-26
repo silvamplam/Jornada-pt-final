@@ -58,7 +58,8 @@ test("Mesa mostra NOVAS, PUBLICADAS, ARQUIVO e mantém Temas/Dossiês", () => {
   assert.match(page, /MesaLooseSourcesPanel/);
   assert.doesNotMatch(page, /title="PUBLICADAS"/);
   assert.match(page, /loadMesaArchiveReadModel/);
-  assert.match(page, /searchNewsroomArticles/);
+  assert.doesNotMatch(page, /searchNewsroomArticles\(/);
+  assert.match(page, /orderedIds=\{indexIds/);
   assert.match(page, /archiveItems/);
   assert.doesNotMatch(page, /previousHref=|nextHref=/);
 });
@@ -201,7 +202,8 @@ test("pagination keeps tab + classification + extra filters", () => {
     "app/admin/editorial/redacao-automatica/mesa/_mesa-organization-client.tsx",
   ));
   assert.doesNotMatch(page, /previousHref=|nextHref=/);
-  assert.match(organization, /showAll/);
+  assert.match(organization, /MesaProgressiveList/);
+  assert.match(organization, /useMesaContinuation/);
   assert.doesNotMatch(organization, /sourcePagination/);
 });
 

@@ -87,6 +87,7 @@ export function resolvePublicTeamBadgePresentation(
   logoUrl: string | null | undefined,
   slug?: string | null,
   failedUrl: string | null = null,
+  compact = false,
 ): PublicTeamBadgePresentation {
   const visualConfig = resolveVisualConfig(slug);
   const candidateUrl = logoUrl?.trim();
@@ -95,7 +96,7 @@ export function resolvePublicTeamBadgePresentation(
   try {
     const parsedUrl = new URL(candidateUrl);
     if (parsedUrl.protocol !== "https:") return { kind: "fallback", ...visualConfig };
-    return { kind: "image", logoUrl: publicTeamBadgeAsset(candidateUrl, failedUrl), ...visualConfig };
+    return { kind: "image", logoUrl: publicTeamBadgeAsset(candidateUrl, failedUrl, undefined, compact), ...visualConfig };
   } catch {
     return { kind: "fallback", ...visualConfig };
   }

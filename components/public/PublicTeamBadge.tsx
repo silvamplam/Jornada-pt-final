@@ -33,7 +33,7 @@ export default function PublicTeamBadge({
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [logoShape, setLogoShape] = useState<PublicTeamBadgeShape>("balanced");
   const image = useRef<HTMLImageElement>(null);
-  const presentation = resolvePublicTeamBadgePresentation(logoUrl, slug, failedUrl);
+  const presentation = resolvePublicTeamBadgePresentation(logoUrl, slug, failedUrl, variant === "compact");
   const exactAlt = altLabel?.trim() || fallbackLabel.trim();
   const showImage = presentation.kind === "image" && presentation.logoUrl !== failedUrl;
   const rootClassName = `${styles.root} ${styles[variant]}`;
@@ -45,7 +45,7 @@ export default function PublicTeamBadge({
       ? element.getAttribute("src")
       : null);
     setLogoShape("balanced");
-  }, [logoUrl]);
+  }, [logoUrl, variant]);
 
   return (
     <span

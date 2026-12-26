@@ -6,7 +6,6 @@ const read = (path: string) => readFileSync(path, "utf8");
 const root = "app/admin/editorial/redacao-automatica/mesa";
 const page = read(`${root}/page.tsx`);
 const pageReader = read("lib/redacao-automatica/newsroom-mesa-page-read-model.ts");
-const pageReaderInternal = read("lib/redacao-automatica/newsroom-mesa-page-read-model-internal.ts");
 const organization = read("lib/redacao-automatica/newsroom-mesa-organization.ts");
 const themePage = read(`${root}/temas/[themeId]/page.tsx`);
 const dossierPage = read(`${root}/dossies/page.tsx`);
@@ -21,14 +20,17 @@ test("Mesa page reads counts + page identities before hydrating at most the visi
   assert.match(page, /loadMesaPageReadModel\(mesaPageReadModelInput\(query\)\)/);
   assert.match(page, /loadMesaOrganizationSummary\(\)/);
   assert.doesNotMatch(page, /loadOperationalDeskReadModel|loadMesaOrganization\(/);
-  assert.match(pageReader, /rpc\/newsroom_mesa_source_counts_v1/);
-  assert.match(pageReader, /rpc\/newsroom_mesa_page_identities_v1/);
-  assert.match(pageReader, /loadOperationalDeskReadModel\(\{ sourceIds: articleIds \}\)/);
+  const query = read(`${root}/_mesa-query.ts`);
+  const batches = read("lib/redacao-automatica/newsroom-mesa-window.ts");
+  assert.match(query, /progressive: \{ query: query\.query \}/);
+  assert.match(pageReader, /readMesaIndex\(spec, input\.progressive\.query\)/);
+  assert.match(pageReader, /ids\.slice\(0, MESA_WINDOW_SIZE\)/);
+  assert.match(pageReader, /readMesaSourceBatch\(spec, first\)/);
+  assert.match(pageReader, /hasNextPage: ids\.length > first\.length/);
+  assert.match(batches, /newsroom_mesa_index_v2/);
+  assert.match(batches, /ids\.length > MESA_WINDOW_SIZE/);
+  assert.match(batches, /loadOperationalDeskReadModel\(\{ sourceIds: ids, looseOnly: true \}\)/);
   assert.doesNotMatch(pageReader, /readAllPages/);
-  assert.match(pageReaderInternal, /Promise\.all\(\[/);
-  assert.match(pageReaderInternal, /identityWindow\.slice\(0, input\.pagination\.limit\)/);
-  assert.match(pageReaderInternal, /hydrateSources\(visibleIds\)/);
-  assert.match(pageReaderInternal, /hasNextPage: identityWindow\.length > input\.pagination\.limit/);
 });
 
 test("main organization is summary-only and Theme/Dossier readers are scoped", () => {

@@ -27,10 +27,28 @@ test("a cópia só substitui a versão conhecida do emblema no projeto certo", (
 test("os 18 emblemas estáticos têm nomes versionados pelo conteúdo", async () => {
   const dir = new URL("../public/team-badges/", import.meta.url);
   const files = await readdir(dir);
-  assert.equal(files.length, 18);
+  assert.equal(files.filter((file) => !file.includes("-compact-")).length, 18);
+  assert.equal(files.filter((file) => file.includes("-compact-")).length, 11);
   for (const file of files) {
     const bytes = await readFile(new URL(file, dir));
     const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 12);
     assert.ok(["png", "webp", "svg"].some(ext => file.endsWith("-" + hash + "." + ext)), file);
   }
+});
+
+test("a barra e a classificação partilham a cópia pequena e preservam o original do placard", async () => {
+  const small = publicTeamBadgeAsset(source, null, origin, true);
+  assert.match(small, /^\/team-badges\/fc-porto-compact-[a-f0-9]{12}\.webp$/);
+  assert.equal(publicTeamBadgeAsset(source, small, origin, true), source);
+  assert.equal(publicTeamBadgeAsset(source, null, origin, false), local);
+  assert.equal(publicTeamBadgeAsset(source + "?v=3", null, origin, true), source + "?v=3");
+  const config = await readFile(new URL("./public-team-badge-asset.ts", import.meta.url), "utf8");
+  const keys = [...config.matchAll(/\["([^"]+\/[^"]+)", "[^"]+"\]/g)].map((match) => match[1]);
+  assert.equal(keys.length, 18);
+  const paths = keys.map((key) => publicTeamBadgeAsset(base + key, null, origin, true));
+  assert.equal(new Set(paths).size, 18);
+  assert.equal(paths.filter((path) => path.includes("-compact-")).length, 11);
+  const sizes = await Promise.all(paths.map(async (path) =>
+    (await readFile(new URL("../public" + path, import.meta.url))).length));
+  assert.ok(sizes.reduce((a, b) => a + b, 0) <= 410_000);
 });

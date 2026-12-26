@@ -31,6 +31,7 @@ export type MesaPageReadInput = Readonly<{
   classification: EditorialDeskClassificationFilter;
   sourceCode: string | null;
   pagination: Readonly<{ limit: number; offset: number }>;
+  progressive?: Readonly<{ query: string }>;
 }>;
 
 export type MesaPageReadModel = Readonly<{
@@ -39,6 +40,7 @@ export type MesaPageReadModel = Readonly<{
   classification: EditorialDeskClassificationFilter;
   counts: OperationalDeskSourceCounts;
   sources: readonly OperationalDeskSourceItem[];
+  indexIds?: readonly string[];
   page: EditorialDeskPage<OperationalDeskSourceItem>;
 }>;
 

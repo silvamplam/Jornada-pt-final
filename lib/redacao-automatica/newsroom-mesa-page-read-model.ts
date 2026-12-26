@@ -1,5 +1,8 @@
 import { readMesaWithTransientRetry } from "./newsroom-mesa-read-retry";
 import "server-only";
+import { readMesaIndex, readMesaSourceBatch } from "./newsroom-mesa-window";
+import { MESA_WINDOW_SIZE, type MesaWindowFilter } from "./newsroom-mesa-window-contract";
+import type { MesaPageReadModelResult } from "./newsroom-mesa-page-read-model-internal";
 
 import {
   fetchSupabaseAdminTable as readSupabaseAdminTable,
@@ -48,7 +51,7 @@ function optionalRpcParameter(name: string, value: string | null): string {
   return value ? `&${name}=${encodeURIComponent(value)}` : "";
 }
 
-function classificationFilter(input: MesaPageReadInput): string {
+function classificationFilter(input: MesaPageReadInput): MesaWindowFilter {
   if (input.classification.mode === "all") return "all";
   if (input.classification.mode === "unclassified") return "unclassified";
   return input.classification.classificationKey;
@@ -111,8 +114,28 @@ const transport = {
 
 const load = createMesaPageReadModel(transport);
 
-export function loadMesaPageReadModel(input: MesaPageReadInput) {
-  return load(input);
+export async function loadMesaPageReadModel(input: MesaPageReadInput): Promise<MesaPageReadModelResult> {
+  // Full reads remain available to existing non-interactive consumers.
+  if (!input.progressive) return load(input);
+  const spec = { view: input.lifecycle, sourceCode: input.sourceCode, filter: classificationFilter(input) };
+  try {
+    const { ids, counts } = await readMesaIndex(spec, input.progressive.query);
+    const first = ids.slice(0, MESA_WINDOW_SIZE);
+    const sources = await readMesaSourceBatch(spec, first);
+    return {
+      ok: true, value: {
+        cycleStartedAt: MESA_OPERATIONAL_CYCLE_STARTED_AT, lifecycle: input.lifecycle,
+        classification: input.classification, counts: { novas: counts.new, publicadas: counts.published },
+        sources, indexIds: ids,
+        page: { items: sources, pagination: { offset: 0, limit: first.length, hasNextPage: ids.length > first.length } },
+      },
+    };
+  } catch (error) {
+    return { ok: false, error: {
+      code: error instanceof MesaPageRelationInvalidError ? "relation_invalid" : "read_unavailable",
+      message: "Não foi possível ler a lista de fontes.",
+    } };
+  }
 }
 
 

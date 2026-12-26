@@ -121,6 +121,7 @@ export type OperationalDeskReadModelInput = Readonly<{
   sourceCode?: string | null;
   // Explicit context reads may recover older material; the general inbox keeps its cycle.
   sourceIds?: readonly string[];
+  looseOnly?: boolean;
   novas?: Readonly<{ limit?: number; offset?: number }>;
   publicadas?: Readonly<{ limit?: number; offset?: number }>;
 }>;
@@ -283,6 +284,7 @@ type NormalizedInput = Readonly<{
   classification: EditorialDeskClassificationFilter;
   sourceCode: string | null;
   sourceIds?: readonly string[];
+  looseOnly?: boolean;
   novas: Readonly<{ limit: number; offset: number }>;
   publicadas: Readonly<{ limit: number; offset: number }>;
 }>;
@@ -334,6 +336,7 @@ function normalizeInput(input: OperationalDeskReadModelInput): NormalizedInput |
     classification,
     sourceCode: input.sourceCode?.trim() || null,
     sourceIds: input.sourceIds,
+    looseOnly: input.looseOnly,
     novas,
     publicadas,
   };
@@ -664,8 +667,10 @@ export function createOperationalDeskReadModel(transport: OperationalDeskReadTra
             && source.included !== false
             && !technicalDossierIds.has(source.dossier_id),
         ), (source) => source.dossier_id);
+        if (normalized.looseOnly && (memberships.length > 0
+          || Date.parse(row.first_detected_at) < Date.parse(MESA_OPERATIONAL_CYCLE_STARTED_AT))) return [];
         if (
-          normalized.sourceIds === undefined
+          (normalized.sourceIds === undefined || normalized.looseOnly)
           && memberships.length === 0 && organizedDossierIds.length === 0
           && review?.decision === "dismissed"
           && snapshot

@@ -123,6 +123,7 @@ export function mesaPageReadModelInput(query: MesaQuery): MesaPageReadInput {
   return {
     lifecycle,
     classification: query.classification,
+    progressive: { query: query.query },
     sourceCode: query.sourceCode,
     pagination: {
       limit: MESA_PAGE_SIZE,

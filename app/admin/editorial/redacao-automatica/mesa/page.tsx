@@ -20,7 +20,6 @@ import {
   loadMesaArchiveReadModel,
   type MesaArchiveReadModelResult,
 } from "@/lib/redacao-automatica/newsroom-mesa-archive-read-model";
-import { searchNewsroomArticles } from "@/lib/redacao-automatica/newsroom-article-repository";
 
 import {
   MESA_CLASSIFICATION_OPTIONS,
@@ -919,8 +918,6 @@ export default async function EditorialDeskPage({ searchParams }: MesaPageProps)
   };
   let sourceResult: MesaPageReadModelResult | null = null;
   let archiveResult: MesaArchiveReadModelResult | null = null;
-  let searchIds: ReadonlySet<string> | null = null;
-  let searchFailed = false;
   let counts: OperationalDeskSourceCounts | null = null;
 
   if (isFixture) {
@@ -951,46 +948,30 @@ export default async function EditorialDeskPage({ searchParams }: MesaPageProps)
       if (organizationRead.ok) organization = organizationRead.value;
       else organizationError = true;
     } else {
-      const [sourceRead, searchRead, organizationRead] = await Promise.all([
+      const [sourceRead, organizationRead] = await Promise.all([
         loadMesaPageReadModel(mesaPageReadModelInput(query)),
-        query.query
-          ? searchNewsroomArticles({
-              query: query.query,
-              periodDays: null,
-              sourceCode: query.sourceCode,
-            })
-          : Promise.resolve(null),
         organizationPromise,
       ]);
       sourceResult = sourceRead;
       if (sourceRead.ok) counts = sourceRead.value.counts;
-      if (searchRead) {
-        if (searchRead.ok) searchIds = new Set(searchRead.value.items.map((item) => item.id));
-        else searchFailed = true;
-      }
       if (organizationRead.ok) organization = organizationRead.value;
       else organizationError = true;
     }
   }
 
-  const searchMatch = (item: OperationalDeskSourceItem) => (
-    !query.query
-      ? true
-      : isFixture
-        ? fixtureMatchesSearch(item, query.query)
-        : searchIds?.has(item.newsroomArticleId) === true
-  );
+  const indexIds = archiveResult?.ok ? archiveResult.value.indexIds
+    : sourceResult?.ok ? sourceResult.value.indexIds : undefined;
   const inboxItems = sourceResult?.ok && sourceResult.value.lifecycle === "new"
-    ? sourceResult.value.page.items.filter(searchMatch)
+    ? sourceResult.value.page.items
     : [];
   const publishedItems = sourceResult?.ok && sourceResult.value.lifecycle === "published"
-    ? sourceResult.value.page.items.filter(searchMatch)
+    ? sourceResult.value.page.items
     : [];
   const archiveItems = archiveResult?.ok ? archiveResult.value.sources : [];
   const archiveCounts = archiveResult?.ok ? archiveResult.value.counts : null;
   const sourceReadOk = query.tab === "arquivo"
     ? archiveResult?.ok === true
-    : sourceResult?.ok === true && !searchFailed;
+    : sourceResult?.ok === true;
 
   const activeLifecycle = query.tab === "publicadas"
     ? "published"
@@ -1005,7 +986,7 @@ export default async function EditorialDeskPage({ searchParams }: MesaPageProps)
           fixtureMode={isFixture}
           initialSelection={isFixture ? FIXTURE_INITIAL_SELECTION : []}
           themes={organization.themes}
-          serverSourceIds={sourceResult?.ok ? sourceResult.value.sources.map((source) => source.newsroomArticleId) : null}
+          serverSourceIds={sourceResult?.ok ? indexIds ?? sourceResult.value.sources.map((source) => source.newsroomArticleId) : null}
           serverClassifications={sourceResult?.ok ? Object.fromEntries(sourceResult.value.sources.map((source) => [
             source.newsroomArticleId,
             source.classification.status === "classified" ? source.classification.classificationKey : null,
@@ -1126,6 +1107,9 @@ export default async function EditorialDeskPage({ searchParams }: MesaPageProps)
             {sourceReadOk ? (
               <section className={styles.sourcesWorkspace}>
                 <MesaLooseSourcesPanel
+                  key={crypto.randomUUID()}
+                  orderedIds={indexIds ?? []}
+                  sourceCode={query.sourceCode}
                   storageKey={`jornada.mesa.fontes.${query.classificationValue}.${query.sourceCode ?? "all"}.${query.query || "sem-pesquisa"}`}
                   initialTab={activeLifecycle}
                   newHref={presentationHref(query, { tab: "novas", page: 1 }, isFixture)}

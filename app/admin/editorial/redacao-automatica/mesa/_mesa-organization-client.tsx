@@ -6,6 +6,9 @@ import type { MesaOrganization, MesaDossierCard, MesaThemeCard } from "@/lib/red
 import { MesaLiveCount, MesaThemeSelectionToggle, useMesaSelection } from "./_mesa-selection-client";
 import { MESA_MAX_NEWSROOM_SOURCES, type MesaMaterialSelection } from "./_mesa-selection-state";
 import { MESA_THEME_UPDATED_EVENT, mesaThemeFromEvent, publishMesaThemeUpdate } from "./_mesa-client-events";
+import { MesaArchiveSourceItemView } from "./_mesa-archive-source-item";
+import { MesaSourceItem, mesaSourceSelectionMaterial } from "./_mesa-source-item";
+import { MesaProgressiveList, useMesaContinuation } from "./_mesa-continuation";
 import styles from "./mesa.module.css";
 
 const ORGANIZATION_ROUTE = "/api/admin/editorial/redacao-automatica/mesa/organizacao";
@@ -231,6 +234,8 @@ export function MesaOrganizationPanel({ organization, fixtureMode = false }: Rea
 }
 
 export function MesaLooseSourcesPanel({
+  orderedIds,
+  sourceCode,
   newItems,
   publishedItems,
   archiveItems,
@@ -245,6 +250,8 @@ export function MesaLooseSourcesPanel({
   newSelectionItems,
   publishedSelectionItems,
 }: Readonly<{
+  orderedIds: readonly string[];
+  sourceCode: string | null;
   newItems: readonly ReactNode[];
   publishedItems: readonly ReactNode[];
   archiveItems: readonly ReactNode[];
@@ -269,7 +276,8 @@ export function MesaLooseSourcesPanel({
     select,
   } = useMesaSelection();
   const tab = initialTab;
-  const items = tab === "new"
+  const continuation = useMesaContinuation({ view: tab, sourceCode, filter: classificationFilter }, orderedIds);
+  const initialItems = tab === "new"
     ? newItems
     : tab === "published"
       ? publishedItems
@@ -279,11 +287,17 @@ export function MesaLooseSourcesPanel({
     : tab === "published"
       ? "Sem fontes publicadas avulsas neste filtro."
       : "Sem fontes arquivadas neste filtro.";
-  const selectableItems = tab === "new"
+  const items = [
+    ...initialItems,
+    ...continuation.sources.map((item) => <MesaSourceItem key={item.newsroomArticleId} item={item} allowDiscard={tab === "new"} />),
+    ...continuation.archive.map((item) => <MesaArchiveSourceItemView key={item.newsroomArticleId} item={item} />),
+  ];
+  const initialSelection = tab === "new"
     ? newSelectionItems
     : tab === "published"
       ? publishedSelectionItems
       : [];
+  const selectableItems = [...initialSelection, ...continuation.sources.map(mesaSourceSelectionMaterial)];
   const visibleSelectableItems = selectableItems.filter((material) => {
     if (!material.newsroomSnapshotId || hiddenSourceIds.includes(material.newsroomArticleId)) return false;
     const classificationChange = classificationChanges[material.newsroomArticleId];
@@ -337,12 +351,11 @@ export function MesaLooseSourcesPanel({
         onClick={() => bulkSelection.forEach((material) => select(material))}
       >Selecionar</button> : null}
     </span></header>
-    <MesaSourceWindow
-      key={tab}
-      storageKey={`${storageKey}.${tab}`}
+    <MesaProgressiveList
+      storageKey={`${storageKey}.${tab}.scroll`}
       empty={empty}
       items={items}
-      showAll
+      continuation={continuation}
     />
   </section>;
 }
