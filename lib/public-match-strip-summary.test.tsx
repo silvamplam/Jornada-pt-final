@@ -81,3 +81,51 @@ test("cada jogo tem a sua fase, sem confundir uma base parada com o minuto atual
   assert.equal(cards.filter(".public-matchday-mini-card-live").length, 3);
   assert.equal(cards.find("[data-public-match-team-score]").length, 10);
 });
+
+test("as conferências mantêm-se nos onzes, direto, intervalo e compensação de cada jogo até ao estado final", () => {
+  const match: PublicMatchStripMatch = {
+    id: "casa-fora", scheduled_date: null, matchdayNumber: 16,
+    homeTeam: { name: "Santa Clara" }, awayTeam: { name: "Estrela da Amadora" },
+    match_press_links: [{ slug: "casa", home: "Petit" }, { slug: "fora", away: "Pepa" }],
+    broadcastChannel: { name: "Sport TV 1" },
+  };
+  const phases = ["scheduled","live","halftime","live","finished","postponed","cancelled"];
+  const games = phases.map((status,i) => ({...match, id: String(i), status,
+    minute: [null,12,45,98,98,null,null][i],
+  }));
+  const $ = load(renderToStaticMarkup(<PublicMatchStrip matches={games} />));
+  const cards = $("[data-public-match-card]");
+  assert.equal(cards.length,7);
+  for (let i=0;i<4;i++) {
+    assert.equal(cards.eq(i).find('[data-public-conference="choice"]').length,1);
+    assert.deepEqual(cards.eq(i).find("dialog a").map((_,a)=>$(a).attr("href")).get(),["/noticias/casa","/noticias/fora"]);
+    assert.equal(cards.eq(i).find("[data-public-match-broadcast]").length,1);
+  }
+  for (let i=4;i<7;i++) assert.equal(cards.eq(i).find("[data-public-conference],dialog").length,0);
+});
+
+test("numa página aberta o apito final substitui o microfone por Resumo e Crónica sem afetar jogos simultâneos", async () => {
+  const { mergeVisibleMatches } = await import("../components/public/PublicMatchStripProvider");
+  const game: PublicMatchStripMatch = {
+    id:"10000000-0000-4000-8000-000000000001",scheduled_date:null,matchdayNumber:16,
+    homeTeam:{name:"Casa"},awayTeam:{name:"Fora"},status:"scheduled",live_revision:1,
+    match_press_links:[{slug:"antevisao",home:"Treinador"}],
+  };
+  const other = { ...game,id:"10000000-0000-4000-8000-000000000002",status:"halftime" };
+  const update = { id:game.id,live_revision:2,status:"live",minute:96,home_score:1,away_score:0,
+    live_started_at:null,live_base_minute:46,is_clock_running:false };
+  const live = mergeVisibleMatches([game,other],[update]);
+  const final = mergeVisibleMatches(live,[{...update,status:"finished",live_revision:3}]);
+  const read = (matches:PublicMatchStripMatch[]) => load(renderToStaticMarkup(
+    <PublicMatchStrip matches={matches} chronicleLinks={{[game.id]:"/noticias/cronica"}} />
+  ));
+  const during = read(live);
+  assert.equal(during('a[data-public-conference="single"]').length,2);
+  assert.equal(during('a[href="/noticias/cronica"]').length,0);
+  const end = read([{...final[0],summary:{title:"Resumo",embedUrl:"https://example.test/clip"}}, final[1]]);
+  const cards = end("[data-public-match-card]");
+  assert.equal(cards.eq(0).find("[data-public-conference]").length,0);
+  assert.equal(cards.eq(0).find("button").text(),"Resumo");
+  assert.equal(cards.eq(0).find("a").text(),"Crónica");
+  assert.equal(cards.eq(1).find("[data-public-conference]").attr("href"),"/noticias/antevisao");
+});

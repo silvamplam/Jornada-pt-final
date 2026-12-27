@@ -70,6 +70,15 @@ export function fixtureResponse(data: FixtureData, url: URL) {
   let rows = [...data[table]];
   for (const [key, filter] of url.searchParams) {
     if (["select", "order", "limit"].includes(key)) continue;
+    if (table === "matches" && (key === "ci.article.status" && filter === "eq.published"
+        || key === "ci.article.image_url" && filter === "match.\\S")) {
+      rows = rows.map(row => ({ ...row, ci: ((row.ci as FixtureRow[] | undefined) ?? []).map(link => {
+        const article = link.article as FixtureRow | null;
+        const valid = key.endsWith(".status") ? article?.status === "published" : /\S/.test(String(article?.image_url ?? ""));
+        return valid ? link : { ...link, article: null };
+      }) }));
+      continue;
+    }
     if (filter.startsWith("eq.")) rows = rows.filter((row) => String(row[key]) === filter.slice(3));
     else if (filter === "is.true") rows = rows.filter((row) => row[key] === true);
     else if (filter.startsWith("in.(") && filter.endsWith(")")) {
@@ -90,7 +99,7 @@ export function fixtureResponse(data: FixtureData, url: URL) {
     return 0;
   });
   rows = rows.slice(0, Number(url.searchParams.get("limit") ?? rows.length));
-  const fields = url.searchParams.get("select")?.split(",") ?? [];
+  const fields = url.searchParams.get("select")?.replace(/,ci:match_press_conferences\(.*\)$/, ",ci").split(",") ?? [];
   return rows.map((row) => Object.fromEntries(fields.map((field) => [field, row[field] ?? null])));
 }
 

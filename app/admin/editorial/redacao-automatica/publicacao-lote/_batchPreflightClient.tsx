@@ -1,5 +1,6 @@
 "use client";
 
+import { editionCredits } from "@/lib/redacao-automatica/mesa-edicao";
 import { ResponsibilityFields } from "../../artigos/_responsibilityFields";
 import type { Declaration } from "@/lib/editorial-responsibility";
 import BackofficeImage from "@/components/admin/BackofficeImage";
@@ -1133,6 +1134,9 @@ export default function BatchPreflightClient({
   seasons,
   matchdays,
 }: BatchPreflightClientProps) {
+  const [editionDay, setEditionDay] = useState("");
+  const [credits, setCredits] = useState<ReadonlyMap<File, string>>(new Map());
+  const [creditError,setCreditError] = useState(false);
   const [competitionId, setCompetitionId] = useState("");
   const [seasonId, setSeasonId] = useState("");
   const [matchdayId, setMatchdayId] = useState("");
@@ -1333,6 +1337,13 @@ export default function BatchPreflightClient({
       sourcePackage,
     ],
   );
+  // A legenda acompanha o ficheiro, mesmo quando se corrige o texto ou se troca a ordem.
+  const captions = new Map(imagePreflight.articles.map(({ key, file }) =>
+    [key, file ? credits.get(file) ?? "" : ""] as const,
+  ));
+  const creditFiles = editionDay ? imagePreflight.articles.filter(row =>
+    row.file && publicationPlan?.find(item => item.key === row.key)?.mode === "create",
+  ) : [];
   const imageChoicesReady = editorialBatchImageChoicesReady(sourcePackage, preflight.articles)
     && !preflight.articles.some(article => article.outputId && imagePreparations[article.outputId]?.status === "pending");
   const canPublish = Boolean(
@@ -1404,6 +1415,9 @@ export default function BatchPreflightClient({
 
   const publicationCanPublish =
     canPublish
+    && (!editionDay || (!creditError && matchdayId === editionDay && (publicationPlan ?? []).every(
+      item => item.mode !== "create" || !!captions.get(item.key)?.trim(),
+    )))
     && classificationsComplete
     && !pendingHistorical
     && historicalReadState === "ready"
@@ -1459,6 +1473,24 @@ export default function BatchPreflightClient({
   }, [historicalTargets, historicalReadVersion]);
 
   useEffect(() => {
+    const selected = new URLSearchParams(location.search).get("edicao");
+    const editionId = selected === "atual" && matchdays.length === 1 ? matchdays[0].id : selected;
+    if (editionId) {
+      // A fresh edition must not submit or clear an older transferred dossier.
+      const day = matchdays.find(row => row.id === editionId);
+      const season = seasons.find(row => row.id === day?.season_id);
+      const competition = competitions.find(row => row.id === season?.competition_id);
+      setEditionDay(editionId);
+      if (day && season && competition) {
+        setCompetitionId(competition.id);
+        setSeasonId(season.id);
+        setMatchdayId(day.id);
+        setAuthor("Redação Jornada");
+      } else {
+        setPublicationError("A jornada da edição não está disponível. Volta à Mesa.");
+      }
+      return;
+    }
     const transferredText = window.sessionStorage.getItem(
       EDITORIAL_BATCH_TRANSFER_STORAGE_KEY,
     );
@@ -1788,6 +1820,7 @@ export default function BatchPreflightClient({
   }
 
   function clearTransferredBatch() {
+    if (editionDay) return;
     window.sessionStorage.removeItem(
       EDITORIAL_BATCH_TRANSFER_STORAGE_KEY,
     );
@@ -1898,6 +1931,8 @@ export default function BatchPreflightClient({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         action: "publish_item",
+        ...(editionDay && !sourcePackage && planItem.mode === "create"
+          ? { imageCaption: captions.get(article.key)?.trim() ?? "" } : {}),
         responsibility,
         matchdayId,
         author: author.trim(),
@@ -2347,6 +2382,7 @@ export default function BatchPreflightClient({
   }
 
   function handleImagesSelected(files: FileList | null) {
+    if (editionDay) { setCredits(new Map()); setCreditError(false); }
     resetPublicationRun();
     setManualImageAssignments({});
     setSelectedImages(files ? Array.from(files) : []);
@@ -2443,7 +2479,7 @@ export default function BatchPreflightClient({
             <select
               id="batch-competition"
               value={competitionId}
-              disabled={sourcePackageContextLocked || continuityContextLocked || isPublishing}
+              disabled={Boolean(editionDay) || sourcePackageContextLocked || continuityContextLocked || isPublishing}
               onChange={(event) => handleCompetitionChange(event.target.value)}
             >
               <option value="">Escolher competição</option>
@@ -2461,7 +2497,7 @@ export default function BatchPreflightClient({
               id="batch-season"
               value={seasonId}
               disabled={
-                sourcePackageContextLocked
+                Boolean(editionDay) || sourcePackageContextLocked
                 || continuityContextLocked
                 || !competitionId
                 || isPublishing
@@ -2485,7 +2521,7 @@ export default function BatchPreflightClient({
               id="batch-matchday"
               value={matchdayId}
               disabled={
-                sourcePackageContextLocked
+                Boolean(editionDay) || sourcePackageContextLocked
                 || continuityContextLocked
                 || !seasonId
                 || isPublishing
@@ -2664,6 +2700,33 @@ export default function BatchPreflightClient({
           {isPublishing ? "A guardar Histórica…" : "Repetir apenas decisão Histórica"}
         </button>
       </section> : null}
+      {editionDay && preflight.ready && (!publicationPlan || publicationPlan.some(item=>item.mode==="create")) && <section className={styles.contextPanel}>
+        <h2>Legenda e crédito de cada fotografia</h2>
+        {creditFiles.length > 1 && <p>Para preencher de uma vez, cola no primeiro campo uma linha por fotografia com o número, um espaço e o texto. Por exemplo, “01 Chegada ao estádio. Foto de João Silva”.</p>}
+        {creditError && <p role="alert">Confere os números e as legendas. A lista tem de incluir uma linha por fotografia nova, sem repetições. As legendas anteriores foram preservadas.</p>}
+        {preflight.articles.map(article => {
+          const destination = publicationPlan?.find(row => row.key === article.key);
+          if (destination && destination.mode !== "create") return null;
+          const file = imagePreflight.articles.find(row => row.key === article.key)?.file;
+          if (!file) return <p key={article.key}>Associa a fotografia ao artigo {article.key} para indicar o crédito.</p>;
+          return <label className={styles.textareaField} key={article.key}>
+            <span>{article.key} · {article.title} · {file.name}</span>
+            <input maxLength={600} required value={captions.get(article.key) ?? ""} disabled={isPublishing}
+              onPaste={event => {
+                const text = event.clipboardData.getData("text").trim();
+                if (creditFiles.length < 2 || !text.includes("\n")) return;
+                event.preventDefault();
+                const values = editionCredits(text, creditFiles.map(row => row.key));
+                setCreditError(!values);
+                if (!values) return;
+                const next = new Map(credits);
+                for (const row of creditFiles) next.set(row.file!,values.get(row.key)!);
+                setCredits(next);
+              }}
+              onChange={event => { setCreditError(false); setCredits(new Map(credits).set(file, event.target.value)); }}/>
+          </label>;
+        })}
+      </section>}
       {publicationPanelVisible ? (
         <PublicationPanel
           articles={preflight.articles}

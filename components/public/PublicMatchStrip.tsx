@@ -1,6 +1,6 @@
 "use client";
 
-import type { PressLink } from "@/lib/match-press-links";
+import { conferencePhase, type PressLink } from "@/lib/match-press-links";
 import MatchConference from "./MatchConference";
 import PublicMatchMeta from "@/components/public/PublicMatchMeta";
 import PublicMatchStripCarousel from "@/components/public/PublicMatchStripCarousel";
@@ -300,6 +300,10 @@ function CompactMatchCard({
 }) {
   const presentation = getPublicMatchStripPresentation(match, now);
   const kind = presentation.kind;
+  // A página aberta pode ainda ter as ligações recebidas antes do apito.
+  // O estado do próprio encontro decide, mesmo nos descontos.
+  const conferences = visualVariant === "clean" && conferencePhase(match.status)
+    && match.match_press_links?.length ? match.match_press_links : null;
   const broadcastChannelName = match.broadcastChannel?.name?.trim();
   const schedule = miniCardSchedule(match);
   const homeTeamName = {
@@ -580,17 +584,16 @@ function CompactMatchCard({
           )}
         </span>
       ) : null}
-      {visualVariant === "clean" && match.status === "scheduled" && match.match_press_links?.length
-        && !match.summary && !chronicleHref ? (
-        <MatchConference links={match.match_press_links} home={homeCompactName} away={awayCompactName} />
+      {conferences ? (
+        <MatchConference links={conferences} home={homeCompactName} away={awayCompactName} />
       ) : null}
-      {match.summary ? (
+      {!conferences && match.summary ? (
         <MatchSummaryAction
           label={`Ver resumo de ${homeFullName} – ${awayFullName}`}
           summary={match.summary}
         />
       ) : null}
-      {chronicleHref ? (
+      {!conferences && chronicleHref ? (
         <a
           aria-label={`Ler crónica de ${homeFullName} – ${awayFullName}`}
           className={styles.chronicleAction}

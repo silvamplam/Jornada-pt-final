@@ -92,6 +92,7 @@ type BatchPublicationPayload = Readonly<{
   articles?: unknown;
   article?: unknown;
   imageUrl?: unknown;
+  imageCaption?: unknown;
   publishedAt?: unknown;
   sourcePackage?: unknown;
   confirmedUpdates?: unknown;
@@ -913,6 +914,27 @@ function existingArticleMatches(
   return Boolean(parsePublishedAt(existing.published_at));
 }
 
+// Resolve destinations together, before planning. Publication still rereads
+// the individual target and verifies its identity and source contract.
+async function batchDestinations(keys: { slug: string; id?: string }[]) {
+  const lookup = new Map<string,ExistingArticleRow>();
+  const select = "editorial_articles?select=id,slug,label,title,subtitle,body,image_url,image_caption,author,published_at,matchday_id,status";
+  for (const field of ["id","slug"] as const) {
+    const values = [...new Set(keys.filter(k => field === "id" ? k.id : !k.id).map(k => k[field]!))];
+    for (let first = 0; first < values.length;) {
+      const chunk = [values[first++]];
+      while (first < values.length && chunk.join(",").length + values[first].length < 4000) chunk.push(values[first++]);
+      if (chunk.some(value => field === "id" ? !UUID_PATTERN.test(value) : !/^[a-z0-9-]+$/.test(value)))
+        throw new EditorialArticleServiceError("invalid-context");
+      const rows = chunk.length === 1
+        ? [field === "id" ? await readExistingArticleById(chunk[0]) : await readExistingArticleBySlug(chunk[0])]
+        : await fetchSupabaseAdminTable<ExistingArticleRow>(select + "&" + field + "=in.(" + chunk.join(",") + ")&limit=" + chunk.length);
+      for (const row of rows) if (row && row[field]) lookup.set(field + ":" + row[field],row);
+    }
+  }
+  return lookup;
+}
+
 async function prepareBatch(
   articles: readonly BatchArticlePayload[],
   author: string,
@@ -928,7 +950,7 @@ async function prepareBatch(
   const seenSlugs = new Map<string, string>();
   const prepared: PreparedBatchItem[] = [];
 
-  for (const article of articles) {
+  const targets = articles.map(article => {
     const updateTarget = sourcePackageUpdateTargetForArticle(sourceContext, article);
     const slug = updateTarget?.publishedSlug
       ?? normalizeEditorialArticleSlug(article.title);
@@ -942,9 +964,11 @@ async function prepareBatch(
     }
     seenSlugs.set(slug, article.key);
 
-    const existing = updateTarget
-      ? await readExistingArticleById(updateTarget.publishedArticleId)
-      : await readExistingArticleBySlug(slug);
+    return { article, slug, updateTarget, id: updateTarget?.publishedArticleId };
+  });
+  const destinations = await batchDestinations(targets);
+  for (const { article, slug, updateTarget, id } of targets) {
+    const existing = destinations.get(id ? "id:" + id : "slug:" + slug) ?? null;
 
     if (updateTarget) {
       assertValidSourcePackageUpdateTarget(
@@ -1406,6 +1430,10 @@ async function publishItem(payload: BatchPublicationPayload) {
   const author = cleanText(payload.author);
   const article = parseArticle(payload.article);
   const imageUrl = cleanText(payload.imageUrl);
+  const caption = cleanText(payload.imageCaption);
+  if ((payload.imageCaption !== undefined && !caption) || caption.length > 600 || findJornadaStructuralMarkerInPublicationBatch(null,[{ image_caption: caption }])) {
+    return jsonError("invalid-caption",400,"Confere a legenda e o crédito da fotografia.");
+  }
   const publishedAt = parsePublishedAt(payload.publishedAt);
   const selectedClassification = parseClassificationKey(payload.classificationKey);
   const sourcePackage =
@@ -1835,7 +1863,7 @@ async function publishItem(payload: BatchPublicationPayload) {
       body: article.body,
       slug,
       image_url: imageUrl,
-      image_caption: null,
+      image_caption: sourcePackage ? null : caption || null,
       author,
       published_at: publishedAt,
       competition_id: null,

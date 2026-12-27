@@ -1,5 +1,11 @@
 export type PressLink = { slug: string; home?: string; away?: string };
 
+export const CONFERENCE_PHASES = ["scheduled", "live", "halftime"] as const;
+
+export function conferencePhase(status?: string | null) {
+  return CONFERENCE_PHASES.some(phase => phase === status);
+}
+
 export function conferenceChoices(
   links: readonly PressLink[] | null | undefined, home: string, away: string
 ) {

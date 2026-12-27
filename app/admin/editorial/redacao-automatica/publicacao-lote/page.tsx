@@ -14,8 +14,22 @@ type BatchCompetitionOption = Pick<SupabaseCompetition, "id" | "name" | "slug">;
 type BatchSeasonOption = Pick<SupabaseSeason, "id" | "competition_id" | "label">;
 type BatchMatchdayOption = Pick<SupabaseMatchday, "id" | "season_id" | "number" | "label">;
 
-async function loadBatchContextOptions() {
+type ManagedDay = { day: BatchMatchdayOption & { season: BatchSeasonOption & { competition: BatchCompetitionOption } } };
+
+async function loadBatchContextOptions(edition: string | string[] | undefined) {
   try {
+    if (edition !== undefined) {
+      // A Mesa já escolheu a jornada. Ler apenas a referência ativa e os seus pais.
+      const rows = await fetchSupabaseAdminTable<ManagedDay>(
+        "matchday_editorial_desk_control?select=day:matchdays!matchday_id(id,number,label,season_id,"
+        + "season:seasons!season_id(id,label,competition_id,competition:competitions!competition_id(id,name,slug)))"
+        + "&is_managed=eq.true&limit=2",
+      );
+      const day = rows[0]?.day;
+      if (rows.length !== 1 || !day?.season?.competition || (edition !== "atual" && day.id !== edition))
+        throw new Error("A jornada mudou. Volta à Mesa para reler a edição.");
+      return { competitions: [day.season.competition], seasons: [day.season], matchdays: [day], error: null };
+    }
     const [competitions, seasons, matchdays] = await Promise.all([
       fetchSupabaseAdminTable<BatchCompetitionOption>(
         "competitions?select=id,name,slug,is_active&order=name.asc",
@@ -41,8 +55,11 @@ async function loadBatchContextOptions() {
   }
 }
 
-export default async function EditorialBatchPreflightPage() {
-  const context = await loadBatchContextOptions();
+export default async function EditorialBatchPreflightPage({
+  searchParams,
+}: { searchParams: Promise<{ edicao?: string | string[] }> }) {
+  const { edicao } = await searchParams;
+  const context = await loadBatchContextOptions(edicao);
 
   return (
     <main className={styles.shell}>
@@ -52,7 +69,8 @@ export default async function EditorialBatchPreflightPage() {
             <p className={styles.eyebrow}>Redação Automática</p>
             <h1>Publicação em lote</h1>
             <p className={styles.description}>
-              Cole artigos já terminados, valide o lote e associe-o à Jornada pretendida.
+              {edicao ? "A jornada vem da Mesa. Cola os artigos terminados e associa as fotografias e os créditos."
+                : "Cole artigos já terminados, valide o lote e associe-o à Jornada pretendida."}
             </p>
           </div>
           <nav aria-label="Navegação da publicação em lote">
@@ -68,11 +86,11 @@ export default async function EditorialBatchPreflightPage() {
           </p>
         ) : null}
 
-        <BatchPreflightClient
+        {!(edicao !== undefined && context.error) && <BatchPreflightClient
           competitions={context.competitions}
           seasons={context.seasons}
           matchdays={context.matchdays}
-        />
+        />}
       </div>
     </main>
   );
