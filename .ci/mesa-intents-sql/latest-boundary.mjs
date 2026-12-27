@@ -58,7 +58,7 @@ function report(){writeFileSync(out+'/latest-boundary-report.json',JSON.stringif
  definitions,placementCalls,forbidden:h.forbidden,boundaries:['strict PostgREST over IPC; real SQL functions/Latest and bank writes','thematic allocation and full public-page rendering are not changed or certified by this suite']},null,2));}
 await test('Milan/Amorim null-jornada UPDATE + Pote: only NEW enters real Latest and bank',async()=>{
  const f=h.fixture(),before=h.record('editorial_articles',f.articles[0]),p=await h.prepare(f,{independent:true}),pkg=await h.makePackage(p);
- const payload=h.publicationPayload(p,pkg);assert.equal((await publish(payload)).ok,true);
+ const payload=h.publicationPayload(p,pkg),result=await publish(payload);assert.equal(result.ok,true,JSON.stringify(result));
  const old=h.record('editorial_articles',f.articles[0]);assert.equal(old.slug,before.slug);assert.equal(old.matchday_id,null);
  const n=p.outputs.find(o=>o.kind==='new'),fresh=h.record('editorial_articles',n.outputId),link='/noticias/'+fresh.slug;
  assert.equal(latest().filter(r=>r.link_url===link).length,1);assert.equal(latest().filter(r=>r.link_url==='/noticias/'+old.slug).length,0);

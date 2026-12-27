@@ -122,7 +122,14 @@ test("relata o que ficou por confirmar sem inferir a publicação de um rascunho
 
 test("recibos são privados ao separador e à jornada, não persistem depois da confirmação", () => {
   const store = new Map<string,string>();
-  const storage = { getItem:(key:string)=>store.get(key),setItem:(k:string,v:string)=>store.set(k,v) } as Storage;
+  const storage: Storage = {
+    get length() { return store.size; },
+    getItem: key => store.get(key) ?? null,
+    setItem(key, value) { store.set(key, value); },
+    removeItem(key) { store.delete(key); },
+    key: index => Array.from(store.keys())[index] ?? null,
+    clear() { store.clear(); },
+  };
   saveBatchReceipt(storage, "j16", [story]);
   assert.equal(readBatchReceipt(storage,edition).length,1);
   assert.equal(readBatchReceipt(storage,{...edition,day:{...edition.day,id:"j17"}}).length,0);

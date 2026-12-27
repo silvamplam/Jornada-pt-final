@@ -31,12 +31,26 @@ function sql(query) {
 }
 const identity=sql("select current_database()||'|'||current_setting('server_version_num')||'|'||coalesce(inet_server_addr()::text,'unix-socket');");
 assert.equal(identity,'mesa_organization_test|170006|unix-socket');
+// Current workspace columns and article->Bank dependencies, loaded verbatim only in this guarded fixture.
+if(sql("select count(*) from information_schema.columns where table_schema='public' and table_name='newsroom_editorial_dossier_article_plans' and column_name='classification_mode';")==='0'){
+ for(const migration of ['20260924162021_newsroom_article_plan_output_classification_authority.sql','20260924213644_newsroom_article_plan_classification_decision.sql'])
+  sql(readFileSync(root+'/supabase/migrations/'+migration,'utf8'));
+ sql(`alter table public.matchday_editorial_bank_items add column if not exists classification_key text,
+  add column if not exists classification_source text,add column if not exists classified_at timestamptz,
+  add column if not exists continuity_revalidated_at timestamptz;`);
+ const classification=readFileSync(root+'/supabase/migrations/20260831155606_matchday_editorial_bank_contextual_classification.sql','utf8').replace(/\r\n/g,'\n');
+ const authorizationStart=classification.indexOf('create table\njornada_private.matchday_editorial_bank_classification_authorizations');
+ assert.ok(authorizationStart>0);sql(classification.slice(authorizationStart,classification.indexOf('-- 5. GUARDA UNIVERSAL',authorizationStart)));
+ const articleBank=readFileSync(root+'/supabase/steps/73-composicao-historica-banco-automatico-apply.sql','utf8');
+ const syncStart=articleBank.indexOf('create or replace function public.sync_published_editorial_source_to_matchday_bank()');
+ assert.ok(syncStart>0);sql(articleBank.slice(syncStart,articleBank.indexOf('drop trigger if exists sync_published_editorial_content_to_matchday_bank',syncStart)));
+}
 const q=s=>"'"+String(s).replaceAll("'","''")+"'";
 const json=v=>q(JSON.stringify(v))+'::jsonb';
 const identifier=s=>{assert.match(s,/^[a-z_][a-z0-9_]*$/);return '"'+s+'"';};
 const rows=query=>JSON.parse(sql(`select coalesce(jsonb_agg(to_jsonb(r)),'[]') from (${query}) r;`));
 const record=(table,id)=>rows(`select * from public.${identifier(table)} where id=${q(id)}`)[0];
-const rpcNames=new Set(['newsroom_mesa_preview_intents_v1','newsroom_mesa_global_article_candidates_v1','newsroom_prepare_mesa_intents_v1','newsroom_publish_mesa_intent_output_v1','newsroom_finalize_mesa_intents_v1','newsroom_mesa_intent_latest_receipts_v1','newsroom_mesa_intent_latest_article_receipts_v2','newsroom_place_mesa_intent_latest_v1']);
+const rpcNames=new Set(['newsroom_mesa_preview_intents_v1','newsroom_mesa_global_article_candidates_v1','newsroom_prepare_mesa_intents_v1','newsroom_publish_mesa_intent_output_v1','newsroom_publish_mesa_intent_output_v2','newsroom_read_article_classification_states_v1','newsroom_finalize_mesa_intents_v1','newsroom_mesa_intent_latest_receipts_v1','newsroom_mesa_intent_latest_article_receipts_v2','newsroom_place_mesa_intent_latest_v1']);
 const tableNames=new Set(['newsroom_articles','newsroom_article_snapshots','newsroom_editorial_source_packages','editorial_articles','newsroom_mesa_output_publications','newsroom_mesa_production_contexts','newsroom_editorial_dossier_article_plans','competitions','seasons','matchdays']);
 const rpcLiteral=(key,value)=>value===null?'null':Array.isArray(value)?`ARRAY[${value.map(q).join(',')}]::uuid[]`:typeof value==='object'?json(value):q(value);
 const calls=[]; const forbidden=[];
@@ -54,13 +68,24 @@ function where(params) {
     throw new Error('Unsupported test filter '+k+'='+v);
   }).join(' and ') || 'true';
 }
+// Synthetic registered original and its four renditions. Only HEAD is supported.
+const assetPath='editorial/sha256/'+'a'.repeat(64)+'.jpg';
+const assetUrl='https://mesa-intents.test.invalid/storage/v1/object/public/editorial-images/'+assetPath;
+const storedPaths=new Set([assetPath,...[320,640,960,1280].map(w=>'previews/v1/'+assetPath+'/w'+w+'.webp')]
+  .map(path=>'/storage/v1/object/editorial-images/'+path));
 globalThis.fetch=async (input,init={})=>{
   const u=new URL(String(input));
+  if(u.origin==='https://mesa-intents.test.invalid'&&init.method==='HEAD'&&storedPaths.has(u.pathname)&&!u.search)
+    return new Response(null,{status:200});
   if(u.origin!=='https://mesa-intents.test.invalid'||!u.pathname.startsWith('/rest/v1/')) {
     forbidden.push(u.toString()); throw new Error('External network forbidden: '+u);
   }
   const path=u.pathname.slice('/rest/v1/'.length), method=init.method||'GET';
   calls.push({path,method});
+  if(method==='GET'&&path==='editorial_image_decisions'&&u.searchParams.get('image->>publicUrl')==='eq.'+assetUrl)
+    return Response.json([]);
+  if(method==='GET'&&path==='editorial_image_assets'&&u.searchParams.get('public_url')==='eq.'+assetUrl)
+    return Response.json([{public_url:assetUrl}]);
   try {
     let result;
     if(path.startsWith('rpc/')) {
@@ -201,7 +226,8 @@ function publicationPayload(plan,pkg,nochange=[]) {
   const result=returned(plan,pkg,nochange);
   return {action:'publish_theme_continuity',author:'Editor de teste',matchdayId:DAY,sourcePackage:result.transfer,
     articles:result.preflight.articles.map(a=>({index:a.index,key:a.key,outputId:a.outputId,sourceIds:a.sourceIds,label:a.label,title:a.title,subtitle:a.subtitle,body:a.body})),
-    imageUrlsByOutputId:Object.fromEntries(plan.outputs.filter(o=>o.kind==='new').map(o=>[o.outputId,'https://example.invalid/new.jpg']))};
+    classificationsByOutputId:Object.fromEntries(result.preflight.articles.map(a=>[a.outputId,'sporting'])),
+    imageUrlsByOutputId:Object.fromEntries(plan.outputs.filter(o=>o.kind==='new').map(o=>[o.outputId,assetUrl]))};
 }
 const results=[];
 async function test(name,fn) {
