@@ -33,8 +33,12 @@ const identity=sql("select current_database()||'|'||current_setting('server_vers
 assert.equal(identity,'mesa_organization_test|170006|unix-socket');
 // Current workspace columns and article->Bank dependencies, loaded verbatim only in this guarded fixture.
 if(sql("select count(*) from information_schema.columns where table_schema='public' and table_name='newsroom_editorial_dossier_article_plans' and column_name='classification_mode';")==='0'){
- for(const migration of ['20260924162021_newsroom_article_plan_output_classification_authority.sql','20260924213644_newsroom_article_plan_classification_decision.sql'])
-  sql(readFileSync(root+'/supabase/migrations/'+migration,'utf8'));
+ // Only install the classification writer and triggers. The later section
+ // contains a legacy preview that would replace the snapshot-aware intent reader.
+ const authority=readFileSync(root+'/supabase/migrations/20260924162021_newsroom_article_plan_output_classification_authority.sql','utf8');
+ const preview=authority.indexOf('create or replace function public.newsroom_mesa_intent_source_v1(');
+ assert.ok(preview>0);sql(authority.slice(0,preview)+'\nCOMMIT;');
+ sql(readFileSync(root+'/supabase/migrations/20260924213644_newsroom_article_plan_classification_decision.sql','utf8'));
  sql(`alter table public.matchday_editorial_bank_items add column if not exists classification_key text,
   add column if not exists classification_source text,add column if not exists classified_at timestamptz,
   add column if not exists continuity_revalidated_at timestamptz;`);
@@ -52,7 +56,7 @@ const rows=query=>JSON.parse(sql(`select coalesce(jsonb_agg(to_jsonb(r)),'[]') f
 const record=(table,id)=>rows(`select * from public.${identifier(table)} where id=${q(id)}`)[0];
 const rpcNames=new Set(['newsroom_mesa_preview_intents_v1','newsroom_mesa_global_article_candidates_v1','newsroom_prepare_mesa_intents_v1','newsroom_publish_mesa_intent_output_v1','newsroom_publish_mesa_intent_output_v2','newsroom_read_article_classification_states_v1','newsroom_finalize_mesa_intents_v1','newsroom_mesa_intent_latest_receipts_v1','newsroom_mesa_intent_latest_article_receipts_v2','newsroom_place_mesa_intent_latest_v1']);
 const tableNames=new Set(['newsroom_articles','newsroom_article_snapshots','newsroom_editorial_source_packages','editorial_articles','newsroom_mesa_output_publications','newsroom_mesa_production_contexts','newsroom_editorial_dossier_article_plans','competitions','seasons','matchdays']);
-const rpcLiteral=(key,value)=>value===null?'null':Array.isArray(value)?`ARRAY[${value.map(q).join(',')}]::uuid[]`:typeof value==='object'?json(value):q(value);
+const rpcLiteral=(key,value)=>value===null?'null':key==='p_outputs'?json(value):Array.isArray(value)?`ARRAY[${value.map(q).join(',')}]::uuid[]`:typeof value==='object'?json(value):q(value);
 const calls=[]; const forbidden=[];
 function where(params) {
   return [...params].filter(([k])=>!['select','limit','order','offset'].includes(k)).map(([k,v])=>{
@@ -150,7 +154,7 @@ const DAY='b0000000-0000-4000-8000-000000000902';
 function source(title) {
   const id=randomUUID(),sid=randomUUID();
   sql(`insert into public.newsroom_articles(id,source_code,original_url,normalized_url,title,detected_at,first_detected_at,last_detected_at,processing_status,published_at,image_url)
-    values(${q(id)},'__intent_test__',${q('https://example.invalid/'+id)},${q('https://example.invalid/'+id)},${q(title)},now(),now(),now(),'ready_for_review','2026-09-17T11:00:00Z','https://example.invalid/image.jpg');
+    values(${q(id)},'__intent_test__',${q('https://example.invalid/'+id)},${q('https://example.invalid/'+id)},${q(title)},now(),now(),now(),'ready_for_review','2026-09-17T11:00:00Z',${q(process.env.MESA_FLOW_DRIVER==='1'?assetUrl:'https://example.invalid/image.jpg')});
     insert into public.newsroom_article_snapshots(id,article_id,content_hash,body,source_metadata,extracted_at) values(${q(sid)},${q(id)},repeat('a',64),${json([{type:'paragraph',text:title+' — material sintético exclusivo.'}])},'{"publishedAtPrecision":"instant"}','2026-09-17T12:00:00Z');
     insert into public.newsroom_editorial_article_classifications(newsroom_article_id,classification_key,classification_source) values(${q(id)},'sporting','automatic');`);
   return {id,sid};
@@ -351,4 +355,4 @@ assert.deepEqual(forbidden,[]);
 console.log(`RESULT: ${results.length} application/SQL cases passed`);
 
 }
-export { app, fixture, source, request, prepare, makePackage, publicationPayload, returned, api, rows, record, sql, q, json, rpcNames, tableNames, forbidden, calls };
+export { assetUrl, assetPath, app, fixture, source, request, prepare, makePackage, publicationPayload, returned, api, rows, record, sql, q, json, rpcNames, tableNames, forbidden, calls };

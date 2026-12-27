@@ -91,14 +91,23 @@ await test('Failure on the second real Latest insert rolls back both Latest and 
      and nextval('intent_test.${sequence}')=2 then raise exception 'injected-latest-write-failure'; end if;
    return new; end; $$;
  create trigger latest_test_failure before insert on public.matchday_latest_news for each row execute function intent_test.fail_second_latest();`);
- let failed;
+ // Publishing already registers each article in the bank. Verify the later
+ // Latest transaction rolls back every field to that exact earlier state.
+ const bank=()=>h.rows(`select * from public.matchday_editorial_bank_items where source_id=any(${array}::text[]) order by id`);
+ const transport=globalThis.fetch;
+ let failed,beforePlacement;
+ globalThis.fetch=async (input,init)=>{
+   if(new URL(String(input)).pathname==='/rest/v1/rpc/newsroom_place_mesa_intent_latest_v1')beforePlacement=bank();
+   return transport(input,init);
+ };
  try { failed=await publish(payload); }
- finally {h.sql('drop trigger latest_test_failure on public.matchday_latest_news; drop function intent_test.fail_second_latest();');}
+ finally {globalThis.fetch=transport;h.sql('drop trigger latest_test_failure on public.matchday_latest_news; drop function intent_test.fail_second_latest();');}
  assert.equal(failed.error,'theme-continuity-latest-failed',JSON.stringify(failed));
  assert.equal(h.sql(`select last_value from intent_test.${sequence};`),'2');
  assert.equal(receiptCount(p.dossierId),0);assert.equal(events(p.dossierId),0);
  for(const id of ids){const a=h.record('editorial_articles',id);assert.ok(a);assert.equal(latest().filter(r=>r.link_url==='/noticias/'+a.slug).length,0);}
- assert.equal(h.rows(`select * from public.matchday_editorial_bank_items where source_id=any(${array}::text[])`).length,0);
+ assert.deepEqual(beforePlacement.map(r=>r.source_id).sort(),[...ids].sort());
+ assert.deepEqual(bank(),beforePlacement);
  assert.ok((await publish(payload)).ok);
  for(const id of ids){const a=h.record('editorial_articles',id);assert.equal(latest().filter(r=>r.link_url==='/noticias/'+a.slug).length,1);}
  assert.equal(receiptCount(p.dossierId),2);assert.equal(events(p.dossierId),1);

@@ -234,6 +234,7 @@ with sync_playwright() as playwright:
         expect(choices.nth(0)).not_to_be_checked();expect(choices.nth(1)).to_be_checked();expect(choices.nth(2)).to_be_checked()
         page.screenshot(path=str(output/'explicit-article-selection.png'),full_page=True)
         page.get_by_role('button',name='Ver seleção',exact=True).click()
+        page.get_by_label('Seleção e trabalho de Produção',exact=True).get_by_role('button',name='Fechar',exact=True).click()
         page.get_by_role('button',name='Adicionar a tema',exact=True).click()
         panel=page.get_by_role('region',name='Adicionar a tema',exact=True)
         panel.get_by_role('combobox').select_option(f['theme']);panel.get_by_role('button',name='Confirmar',exact=True).click()
@@ -245,6 +246,7 @@ with sync_playwright() as playwright:
         assert not any(c['method']=='POST' and c['path'].endswith('/preparar') for c in state['httpCalls'])
     def organization_only():
         f=start(sourceOnly=True);before=len(rpc({'kind':'state'})['groupingPreparations'])
+        page.get_by_label('Seleção e trabalho de Produção',exact=True).get_by_role('button',name='Fechar',exact=True).click()
         page.get_by_role('button',name='Adicionar a tema',exact=True).click();panel=page.get_by_role('region',name='Adicionar a tema',exact=True)
         panel.get_by_role('combobox').select_option(f['theme']);panel.get_by_role('button',name='Confirmar',exact=True).click()
         expect(page.get_by_role('button',name='PREPARAR PRODUÇÃO',exact=True)).to_have_count(0)
