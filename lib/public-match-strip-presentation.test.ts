@@ -33,114 +33,93 @@ test("J15 mostra o Sporting à direita quando o direto ou intervalo continua int
   for (const phase of ["live", "halftime"]) {
     matches[5].status = phase;
     matches[6].status = "live";
-    const first = getPublicMatchStripFocus(matches, NOW, true);
+    const first = getPublicMatchStripFocus(matches, true);
     assert.equal(first, matches[5]);
     const start = matches.indexOf(first!) * CARD_WIDTH;
     for (const clientWidth of [8 * CARD_WIDTH, 4 * CARD_WIDTH, 4 * CARD_WIDTH - 1, 390, 320]) {
       const end = scrollWidth - clientWidth;
-      for (const scrollLeft of [0, CARD_WIDTH, end]) {
-        const left = getMatchCarouselScrollLeft({ scrollLeft, scrollWidth, clientWidth }, start, CARD_WIDTH, true);
-        assert.ok(left <= start && start + CARD_WIDTH <= left + clientWidth);
-        assert.equal(left === end, clientWidth >= 4 * CARD_WIDTH);
-      }
+      const left = getMatchCarouselScrollLeft({ scrollWidth, clientWidth }, start);
+      assert.ok(left <= start && start + CARD_WIDTH <= left + clientWidth);
+      assert.equal(left === end, clientWidth >= 4 * CARD_WIDTH);
     }
   }
 });
 
-test("a barra conserva a agenda sem direto e não desloca uma fila que já cabe", () => {
-  const desktop = { scrollLeft: 0, scrollWidth: 9 * CARD_WIDTH, clientWidth: 8 * CARD_WIDTH };
-  assert.equal(getMatchCarouselScrollLeft(desktop, 0, CARD_WIDTH, false), 0);
-  assert.equal(getMatchCarouselScrollLeft(desktop, 5 * CARD_WIDTH, CARD_WIDTH, false), 0);
-  assert.equal(getMatchCarouselScrollLeft(desktop, 8 * CARD_WIDTH, CARD_WIDTH, false), CARD_WIDTH);
-  assert.equal(getMatchCarouselScrollLeft(desktop, 0, CARD_WIDTH, true), 0);
-  assert.equal(getMatchCarouselScrollLeft({ ...desktop, clientWidth: 1400 }, 5 * CARD_WIDTH, CARD_WIDTH, true), 0);
-});
-
-test("J15: de domingo em diante abre à direita, salvo um grande apenas à esquerda", () => {
-  const first = { scheduled_date: "2026-12-19", status: "finished", homeTeam: { name: "Alverca" } };
-  const next = { status: "scheduled", kickoff_at: "2026-12-21T18:45:00Z", awayTeam: { name: "Benfica" } };
-  const last = { status: "scheduled", kickoff_at: "2026-12-22T20:45:00Z", homeTeam: { slug: "sporting" } };
-  const now = new Date("2026-12-21T13:45:00Z");
-  const middle = [first, first, first, first, next, next, next];
-  const host = { ...first, awayTeam: { slug: "fc-porto" } };
-  const other = { ...last, homeTeam: { name: "Sporting Clube de Braga" } };
-  for (const [left, right, expected] of [
-    [first, last, last], [first, other, other], [host, last, last], [host, other, host]
-  ] as const) {
-    const matches = [left, ...middle, right];
-    assert.equal(getPublicMatchStripFocus(matches, now), expected);
-    assert.equal(matches[0], left);
-    assert.equal(matches[8], right);
+test("J16 começa ao domingo e só avança com a mudança de estado, também nos artigos", () => {
+  const matches = [
+    "2026-12-27T15:30", "2026-12-28T18:00", "2026-12-28T18:45",
+    "2026-12-28T20:45", "2026-12-29T18:45", "2026-12-29T20:45",
+    "2026-12-30T20:15", "2027-01-03T15:30", "2027-01-03T20:30"
+  ].map(time => ({ status: "scheduled", kickoff_at: time + ":00Z" }));
+  const original = [...matches];
+  const scrollWidth = matches.length * CARD_WIDTH;
+  for (const [i, match] of matches.entries()) {
+    for (const status of ["scheduled", "live", "halftime", "live"]) {
+      match.status = status;
+      assert.equal(getPublicMatchStripFocus(matches, true), match);
+      assert.equal(getPublicMatchStripFocus(matches), match);
+      const start = i * CARD_WIDTH;
+      for (const clientWidth of [147, 294, 320, 390, 768, 1176, 1323, 1440]) {
+        const left = getMatchCarouselScrollLeft({ scrollWidth, clientWidth }, start);
+        assert.ok(left <= start && start + CARD_WIDTH <= left + clientWidth);
+        assert.equal(left + clientWidth >= scrollWidth, scrollWidth - start <= clientWidth);
+      }
+    }
+    match.status = "finished";
   }
-  const benfica = { ...first, homeTeam: { name: "SL Benfica" } };
-  assert.equal(getPublicMatchStripFocus([benfica, next, other], now), benfica);
-  const reserves = { ...first, homeTeam: { name: "FC Porto B" } };
-  assert.equal(getPublicMatchStripFocus([reserves, next, other], now), other);
+  assert.deepEqual(matches, original);
+  assert.equal(getPublicMatchStripFocus(matches, true), matches[8]);
+  assert.equal(getPublicMatchStripFocus(matches, false), null);
+  assert.equal(getPublicMatchStripFocus(matches), null);
+  assert.equal(getPublicMatchStripFocus([], true), null);
 });
 
-test("muda à meia-noite de Lisboa e volta à agenda antes do domingo da nova jornada", () => {
-  const first = { status: "finished", kickoff_at: "2026-07-24T20:00:00Z" };
-  const next = { status: "scheduled", kickoff_at: "2026-07-26T15:00:00Z" };
-  const last = { status: "scheduled", kickoff_at: "2026-07-27T18:00:00Z" };
-  const matches = [first, next, last];
-  assert.equal(getPublicMatchStripFocus(matches, new Date("2026-07-25T22:59:59Z")), next);
-  assert.equal(getPublicMatchStripFocus(matches, new Date("2026-07-25T23:00:00Z")), last);
-  const friday = { status: "scheduled", scheduled_date: "2026-07-31", kickoff_at: "2026-07-31T20:00:00Z" };
-  const monday = { ...last, kickoff_at: "2026-08-03T19:00:00Z" };
-  assert.equal(getPublicMatchStripFocus([friday, monday], NOW), friday);
-  const midweek = { ...last, kickoff_at: "2026-07-29T19:00:00Z" };
-  assert.equal(getPublicMatchStripFocus([last, midweek], NOW), midweek);
-});
-
-test("o direto e o intervalo prevalecem sobre os extremos e a histórica não se desloca", () => {
-  const first = { status: "finished", scheduled_date: "2026-07-25" };
-  const active = { status: "live", kickoff_at: "2026-07-26T19:00:00Z" };
-  const last = { status: "scheduled", kickoff_at: "2026-07-27T20:00:00Z" };
-  const matches = [first, active, last];
-  assert.equal(getPublicMatchStripFocus(matches, NOW, true), active);
-  active.status = "halftime";
-  assert.equal(getPublicMatchStripFocus(matches, NOW, true), active);
-  active.status = "finished";
-  assert.equal(getPublicMatchStripFocus(matches, NOW, true), last);
+test("nem a hora ultrapassada nem o clube do extremo fazem saltar um jogo", () => {
+  const first = { status: "scheduled", kickoff_at: "2026-12-27T15:30:00Z" };
+  const last = { status: "scheduled", kickoff_at: "2026-12-28T20:45:00Z", homeTeam: { name: "Porto" } };
+  const games = [first, last];
+  assert.equal(getPublicMatchStripFocus(games), first);
+  last.status = "live";
+  assert.equal(getPublicMatchStripFocus(games), last);
   last.status = "finished";
-  assert.equal(getPublicMatchStripFocus(matches, NOW, true), last);
-  assert.equal(getPublicMatchStripFocus(matches, NOW, false), null);
-  assert.equal(getPublicMatchStripFocus(matches, NOW), null);
-  assert.equal(getPublicMatchStripFocus([], NOW, true), null);
+  assert.equal(getPublicMatchStripFocus(games), first);
+  first.status = "postponed";
+  assert.equal(getPublicMatchStripFocus(games, true), null);
+  first.status = last.status = "scheduled";
+  first.kickoff_at = "2027-01-04T20:00:00Z";
+  assert.equal(getPublicMatchStripFocus(games), last);
 });
 
 test("depois de oito finais a barra mostra o Benfica-Braga de segunda-feira", () => {
   const games = Array.from({ length: 8 }, () => ({ status: "finished", kickoff_at: null }));
   const next = { status: "scheduled", kickoff_at: "2026-12-14T20:15:00Z" };
-  const sunday = new Date("2026-12-13T22:30:00Z");
-  assert.equal(getPublicMatchStripFocus([...games, next], sunday), next);
-  assert.equal(getPublicMatchStripFocus(games, sunday), null);
+  assert.equal(getPublicMatchStripFocus([...games, next]), next);
+  assert.equal(getPublicMatchStripFocus(games), null);
 });
 
 test("um direto ou intervalo tem prioridade e o fim devolve a barra à agenda", () => {
   const next = { status: "scheduled", kickoff_at: "2026-07-28T15:00:00Z" };
   const active = { status: "live", kickoff_at: "2026-07-26T19:00:00Z" };
   const games = [next, active];
-  assert.equal(getPublicMatchStripFocus(games, NOW), active);
+  assert.equal(getPublicMatchStripFocus(games), active);
   active.status = "halftime";
-  assert.equal(getPublicMatchStripFocus(games, NOW), active);
+  assert.equal(getPublicMatchStripFocus(games), active);
   active.status = "finished";
-  assert.equal(getPublicMatchStripFocus(games, NOW), next);
+  assert.equal(getPublicMatchStripFocus(games), next);
 });
 
-test("escolhe a hora futura mais próxima, respeita empates e ignora jogos sem hora válida", () => {
+test("escolhe a primeira hora marcada, respeita empates e ignora jogos sem hora válida", () => {
   const first = { status: "scheduled", kickoff_at: "2026-07-26T21:15:00+01:00" };
   const later = { status: "scheduled", kickoff_at: "2026-07-26T21:00:00Z" };
   const invalid = [
     { status: "scheduled", kickoff_at: null },
     { status: "scheduled", kickoff_at: "inválido" },
-    { status: "scheduled", kickoff_at: "2026-07-25T18:00:00Z" },
     { status: "cancelled", kickoff_at: first.kickoff_at },
     { status: "postponed", kickoff_at: first.kickoff_at }
   ];
-  assert.equal(getPublicMatchStripFocus(invalid, NOW), null);
+  assert.equal(getPublicMatchStripFocus(invalid), null);
   const games = [...invalid, later, first, { ...first }];
-  assert.equal(getPublicMatchStripFocus(games, NOW), first);
+  assert.equal(getPublicMatchStripFocus(games), first);
   assert.equal(games[invalid.length], later);
 });
 

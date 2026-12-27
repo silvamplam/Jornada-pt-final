@@ -626,7 +626,7 @@ function MatchStripPanel({
   const { currentMatches, nowMs } = snapshot;
   const competitionTheme = getPublicMatchStripTheme(competitionSlug);
   const now = new Date(nowMs);
-  const focusedMatch = getPublicMatchStripFocus(currentMatches, now, currentMatchday);
+  const focusedMatch = getPublicMatchStripFocus(currentMatches, currentMatchday);
 
   if (currentMatches.length === 0) {
     return null;

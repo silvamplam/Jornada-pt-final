@@ -187,7 +187,7 @@ export default function PublicMatchStripCarousel({
     const bounds = viewport.getBoundingClientRect();
     const rect = card.getBoundingClientRect();
     const cardLeft = viewport.scrollLeft + rect.left - bounds.left;
-    const left = getMatchCarouselScrollLeft(viewport, cardLeft, rect.width, Boolean(live));
+    const left = getMatchCarouselScrollLeft(viewport, cardLeft);
     if (Math.abs(viewport.scrollLeft - left) < 0.5) return;
     viewport.scrollTo({
       left,
