@@ -86,9 +86,17 @@ begin
     values (d,a,'{"title":"Chamada da direita","extras":[{"text":"Ver a outra notícia"}]}',b);
   insert into public.matchday_live_layout_zones(id,matchday_id,public_title,visual_family)
     values (zone,d,'Atualidade','six_news');
+  set local role service_role;
+  assert public.newsroom_edition_layout_v1(d)->'companion' = 'null'::jsonb;
+  assert (select count(*)=2 and count(latest_id)=1 and min(next_position)=1002
+    from public.newsroom_latest_positions_v1(array[a,b],false));
+  reset role;
   insert into public.matchday_live_layout_latest_companion(matchday_id,zone_id) values(d,zone);
   insert into public.newsroom_editorial_article_sources(editorial_article_id,newsroom_article_id) values(b,n);
+  set local role service_role;
+  assert not has_table_privilege('public.matchday_live_layout_latest_companion','select');
   select edition into view1 from public.newsroom_mesa_edition_v1();
+  reset role;
   assert view1#>>'{page,slots,0,title}'='Chamada da direita';
   assert view1#>>'{page,slots,0,related,0}'='ensaio-onzes';
   assert view1#>>'{page,companion}'=zone::text;

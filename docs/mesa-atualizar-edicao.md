@@ -23,7 +23,7 @@ Esta vista da Mesa reúne o trabalho repetitivo de uma passagem da redação. A 
 
 ## Integração e testes locais
 
-Aplicar a migração `20261227153200_mesa_edicao.sql` antes de ativar a nova versão da aplicação. As funções são reservadas ao serviço do servidor. O acesso às páginas e às rotas depende da sessão administrativa existente e a confirmação exige a mesma origem. A migração substitui a função da barra em uso. Por isso, a sua aplicação já tem efeito público. A versão anterior da aplicação pode continuar a ler a base migrada. Em caso de recuo do código, a correção da barra mantém-se.
+Aplicar a migração `20261227164008_mesa_edicao.sql` antes de ativar a nova versão da aplicação. As funções são reservadas ao serviço do servidor. O acesso às páginas e às rotas depende da sessão administrativa existente e a confirmação exige a mesma origem. A migração substitui a função da barra em uso. Por isso, a sua aplicação já tem efeito público. A versão anterior da aplicação pode continuar a ler a base migrada. Em caso de recuo do código, a correção da barra mantém-se.
 
 A nova leitura de posições das Últimas devolve apenas as referências dos artigos pedidos e a próxima posição disponível por jornada. A publicação individual e a publicação em lote usam a mesma função. O cálculo da posição não constitui uma reserva contra escritas simultâneas.
 

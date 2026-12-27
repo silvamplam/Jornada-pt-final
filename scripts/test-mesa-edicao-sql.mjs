@@ -33,8 +33,28 @@ try {
   await db.exec(sql("20261220230831_match_press_conferences"));
   await db.exec(piece(sql("20261221001006_liga_official_lineups_provisional_reports"),"create table public.liga_match_coverage"));
   await db.exec(sql("20261227101000_matchday_live_side_compositions"));
-  await db.exec("grant select on all tables in schema public to service_role;");
-  await db.exec(sql("20261227153200_mesa_edicao"));
+  // A relação das Últimas é privada. Usar o leitor v22 real, com os dados
+  // alheios à relação simulados. A leitura direta deve falhar como no servidor.
+  await db.exec(`
+    grant select on all tables in schema public to service_role;
+    revoke all on public.matchday_live_layout_latest_companion from service_role;
+    create schema jornada_private;
+    create table public.matchday_live_layout_workspace_settings(matchday_id uuid, faixa_public_title text);
+    create table public.matchday_editorials(matchday_id uuid, roundup_video_heading text, video_highlight_section_title text);
+    create function jornada_private.matchday_live_layout_workspace_token_v22(uuid,text)
+      returns text language sql stable as $$ select 'local'::text $$;
+    create function public.read_matchday_live_layout_workspace_v13(uuid,text)
+      returns table(zones jsonb,blocks jsonb,placements jsonb,bank_items jsonb,state_memory jsonb,
+        explicit_bank_item_ids jsonb,displaced_bank_item_ids jsonb,worked_bank_item_ids jsonb,
+        legacy_zone_projection jsonb,workspace_settings jsonb,physical_cutover jsonb)
+      language sql stable as $$
+        select null::jsonb,null::jsonb,null::jsonb,null::jsonb,null::jsonb,null::jsonb,
+          null::jsonb,null::jsonb,null::jsonb,null::jsonb,null::jsonb
+        where $2 = 'public_physical_reader_v1'
+      $$;
+  `);
+  await db.exec(sql("20260924134717_matchday_public_reader_json_null_hotfix"));
+  await db.exec(sql("20261227164008_mesa_edicao"));
   await db.exec(readFileSync("supabase/sql/mesa-edicao-local-test.sql","utf8"));
   await db.exec("set role service_role");
   await assert.rejects(db.exec("select * from public.newsroom_mesa_edition_v1()"), /edition-ambiguous/);

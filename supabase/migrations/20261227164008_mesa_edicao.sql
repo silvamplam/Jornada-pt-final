@@ -189,7 +189,10 @@ returns jsonb language sql stable security invoker set search_path = '' as $$
         order by n.sort_order,n.id limit 25
       ) t
     ),'[]'::jsonb),
-    'companion',(select zone_id from public.matchday_live_layout_latest_companion where matchday_id=p_day),
+    -- O servidor não tem acesso direto à relação. O leitor da página
+    -- já valida a jornada e só o identificador da zona sai nesta resposta.
+    'companion',(select l.latest_companion->>'zone_id'
+      from public.read_matchday_live_layout_workspace_v22(p_day,'public_physical_reader_v1') l),
     'games',coalesce((
       select jsonb_agg(jsonb_build_object(
         'id',m.id,'home',h.name,'away',v.name,'phase',m.status,'kickoff',m.kickoff_at,
