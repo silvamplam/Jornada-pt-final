@@ -2,120 +2,115 @@
 
 import { useEffect, useRef } from "react";
 
-const intensity = { brand: 0.26, number: 0.26, date: 0.26 };
-type Target = keyof typeof intensity;
-// The 1540 × 155 reference corresponds to the 1232 × 124 CSS masthead.
+// Coordinates in the 1540 × 171 design, measured from the real header and active link.
 const scale = 1.25;
+const resolution = 2;
+const intensity = { brand: 0.51, number: 0.41, date: 0.42 };
+const reach = 0.96, spread = 1.04, detail = 0.82, spot = 0.96;
+type Target = keyof typeof intensity;
+type Destination = { tag: Target; x: number; y: number; width: number; height: number };
 
-function surface(width: number, height: number) {
-  const layer = document.createElement("canvas");
-  layer.width = width;
-  layer.height = height;
-  return layer.getContext("2d");
+// Angular limits, relative intensity, length and tint of each beam.
+// The number and date take only the first two.
+const beams = [
+  [-0.40, 0.36, 1, 1, 0.16],
+  [0.30, 0.79, 0.46, 0.96, 0.05],
+  [-0.79, -0.56, 0.47, 0.83, 0.17]
+] as const;
+
+function clamp(value: number) {
+  return Math.max(0, Math.min(1, value));
 }
 
-// Project the strokes already in the masthead, including the actual date range
-// and the transforms of the original wordmark. No copies of the artwork or fonts.
-function ink(element: Element, bounds: DOMRect, left: number, top: number) {
-  const box = element.getBoundingClientRect();
-  const pen = surface(Math.ceil(box.width * scale) + 4, Math.ceil(box.height * scale) + 4);
-  if (!pen) return;
-  pen.strokeStyle = pen.fillStyle = "#fff";
-  pen.lineCap = pen.lineJoin = "round";
-  if (element instanceof SVGSVGElement) {
-    for (const shape of element.querySelectorAll<SVGGeometryElement>("path, ellipse, circle")) {
-      const m = shape.getScreenCTM();
-      if (!m) continue;
-      pen.setTransform(m.a * scale, m.b * scale, m.c * scale, m.d * scale,
-        (m.e - bounds.left) * scale - left, (m.f - bounds.top) * scale - top);
-      const path = new Path2D(shape.getAttribute("d") || "");
-      if (shape.tagName !== "path") {
-        const radius = Number(shape.getAttribute("r"));
-        path.ellipse(Number(shape.getAttribute("cx")), Number(shape.getAttribute("cy")),
-          Number(shape.getAttribute("rx")) || radius, Number(shape.getAttribute("ry")) || radius, 0, 0, Math.PI * 2);
-      }
-      pen.lineWidth = parseFloat(getComputedStyle(shape).strokeWidth);
-      if (shape.tagName === "circle") pen.fill(path);
-      else pen.stroke(path);
-    }
-  } else {
-    pen.setTransform(scale, 0, 0, scale, -left, -top);
-    pen.textBaseline = "middle";
-    const nodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    const range = document.createRange();
-    while (nodes.nextNode()) {
-      const node = nodes.currentNode;
-      const parent = node.parentElement;
-      if (!parent || !node.textContent?.trim() || parent.getBoundingClientRect().width <= 1) continue;
-      const style = getComputedStyle(parent);
-      pen.font = [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily].join(" ");
-      range.selectNodeContents(node);
-      const r = range.getBoundingClientRect();
-      pen.fillText(node.textContent, r.left - bounds.left, r.top - bounds.top + r.height / 2);
-    }
+function palette(style: CSSStyleDeclaration) {
+  const rgb = (name: string) => {
+    const hex = style.getPropertyValue("--projection-" + name).trim();
+    return [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  };
+  const low = rgb("light"), high = rgb("source");
+  return (tint: number, power: number) => {
+    const color = low.map((c, i) => Math.round(c + (high[i] - c) * clamp(tint)));
+    return `rgba(${color.join(",")},${clamp(power)})`;
+  };
+}
+
+// Aim at the ellipse around each element. The nested wedges share a single
+// origin and one sharp edge. Their light fades before reaching the lettering.
+function project(ctx: CanvasRenderingContext2D, color: ReturnType<typeof palette>,
+  sx: number, sy: number, target: Destination, phase: number) {
+  const { tag, x, y, width, height } = target;
+  const brand = tag === "brand", number = tag === "number";
+  const index = brand ? 0 : number ? 1 : 2;
+  const dx = x - sx, dy = sy - y;
+  const distance = clamp((Math.abs(dx) - 5) / 475);
+  const near = 1 - distance * distance * (3 - 2 * distance);
+  const rx = width * (brand ? 0.52 - 0.12 * near : number ? 0.62 : 0.57);
+  const ry = height * (brand ? 0.57 : 0.61);
+  const mx = dx / (rx * rx), my = dy / (ry * ry);
+  const d = dx * mx + dy * my;
+  if (d <= 0) return;
+  const a = mx / d, b = my / d, norm = a * a + b * b;
+  const k = Math.sqrt(Math.max(0.01, d - 1)) / (d * rx * ry * spread);
+  const gain = intensity[tag] * (brand ? 1.22 - 0.50 * near : number ? 1.16 : 1.04);
+  const count = brand ? beams.length : 2;
+  const flip = number ? -1 : 1;
+
+  for (let i = 0; i < count; i++) {
+    const [start, end, energy, extent, tint] = beams[i];
+    const center = ((start + end) * 0.5 - (brand ? 0 : 0.048)) * flip;
+    const half = (end - start) * 0.5 * (brand ? 1 : 1.06)
+      * (1.15 - 0.27 * detail) * (1 + 0.48 / Math.sqrt(count) - 0.245);
+    const length = extent * reach * (brand ? 1 : 1.04);
+    const strength = energy * gain * (1 + phase * 0.24 * Math.cos((i + index) * 2.1 - 0.7));
+    const edge = (i === 1 ? -1 : 1) * flip;
+    const from = center - half * edge, to = center + half * edge;
+
+    const facet = (fraction: number, power: number, size: number, highlight: number) => {
+      const u = fraction === 1 ? from : to + (from - to) * fraction;
+      const len = length * size, alpha = strength * power;
+      const gradient = ctx.createLinearGradient(sx, sy, sx + len * a / norm, sy - len * b / norm);
+      gradient.addColorStop(0, color(tint + 0.27 + highlight, alpha * 1.35));
+      gradient.addColorStop(0.185, color(tint + 0.07 + highlight, alpha * 0.82));
+      gradient.addColorStop(0.48, color(tint + highlight, alpha * 0.45));
+      gradient.addColorStop(0.76, color(tint + highlight, alpha * 0.14));
+      gradient.addColorStop(0.94, color(tint, alpha * 0.025));
+      gradient.addColorStop(1, color(tint, 0));
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + (dx + b * u / k) * len, sy - (dy - a * u / k) * len);
+      ctx.lineTo(sx + (dx + b * to / k) * len, sy - (dy - a * to / k) * len);
+      ctx.closePath();
+      ctx.fillStyle = gradient;
+      ctx.fill();
+    };
+    facet(1, 0.66 - 0.20 * detail, 1, 0);
+    facet(0.54, 0.28, 1.03, 0);
+    facet(0.20, 0.34 * detail, 1.02, 0.08);
+    facet(0.07, 0.65 * detail, 0.90, 0.25);
   }
-  return pen;
 }
 
-// Accumulate the ink along converging rays. Each row samples the previous row
-// instead of tracing the full length of every ray for every output pixel.
-function beam(ctx: CanvasRenderingContext2D, mask: CanvasRenderingContext2D, left: number,
-  top: number, source: number, tag: Target, color: string) {
-  const { width, height } = mask.canvas;
-  const x0 = Math.floor(Math.min(left, source));
-  const span = Math.ceil(Math.max(left + width, source)) - x0;
-  const depth = ctx.canvas.height - top;
-  if (depth <= 0 || !span) return;
-  const field = surface(span, depth);
-  if (!field) return;
-  const pixels = field.createImageData(span, depth);
-  const alpha = mask.getImageData(0, 0, width, height).data;
-  const distance = Math.abs(source - left - width / 2);
-  const gain = (tag === "date" ? 1.9 : 1) * (1 + 0.8 * Math.min(1, distance / 720));
-  let prev = new Float32Array(span);
-  let next = new Float32Array(span);
-  for (let y = 0; y < depth; y++) {
-    const z = depth - y - 0.5;
-    const strength = gain * 4.4 / (0.45 + z / 95);
-    for (let x = 0; x < span; x++) {
-      const u = x + (x + 0.5 + x0 - source) / z;
-      const i = Math.floor(u);
-      const at = x + x0 - left;
-      const stroke = at >= 0 && at < width && y < height ? alpha[(y * width + at) * 4 + 3] / 255 : 0;
-      next[x] = stroke + (prev[i] || 0) * (1 - (u - i)) + (prev[i + 1] || 0) * (u - i);
-      pixels.data[(y * span + x) * 4 + 3] = Math.min(244, next[x] * strength);
-    }
-    [prev, next] = [next, prev];
-  }
-  field.putImageData(pixels, 0, 0);
-  field.globalCompositeOperation = "source-in";
-  field.fillStyle = color;
-  field.fillRect(0, 0, span, depth);
-  ctx.save();
-  ctx.globalAlpha = intensity[tag];
-  ctx.filter = "blur(1.6px)";
-  ctx.drawImage(field.canvas, x0, top);
-  ctx.restore();
+function paint(canvas: HTMLCanvasElement, width: number, height: number, sx: number,
+  targets: Destination[], color: ReturnType<typeof palette>, phase: number) {
+  const w = Math.round(width * resolution), h = Math.round(height * resolution);
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.setTransform(w / width, 0, 0, h / height, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  for (const target of targets) project(ctx, color, sx, height, target, phase);
+  ctx.beginPath();
+  ctx.arc(sx, height - 0.18, 1.98, 0, Math.PI * 2);
+  ctx.fillStyle = color(1, spot);
+  ctx.fill();
 }
 
-function halo(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, color: string, alpha: number) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(rx, ry);
-  const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-  gradient.addColorStop(0, color);
-  gradient.addColorStop(1, color + "00");
-  ctx.globalAlpha = alpha;
-  ctx.fillStyle = gradient;
-  ctx.fillRect(-1, -1, 2, 2);
-  ctx.restore();
-}
-
-function draw(canvas: HTMLCanvasElement, header: HTMLElement, rail: HTMLElement | null | undefined) {
+function draw(canvas: HTMLCanvasElement, alternate: HTMLCanvasElement, header: HTMLElement,
+  rail: HTMLElement | null | undefined, motion: boolean) {
   const bounds = header.getBoundingClientRect();
   if (!bounds.width || !bounds.height) return;
   const style = getComputedStyle(header);
-  const color = (name: string) => style.getPropertyValue("--projection-" + name).trim();
   const active = rail?.querySelector('a[aria-current="page"]')?.getBoundingClientRect();
   const track = rail?.getBoundingClientRect();
   const mid = active ? active.left + active.width / 2 : 0;
@@ -137,50 +132,45 @@ function draw(canvas: HTMLCanvasElement, header: HTMLElement, rail: HTMLElement 
     inset = Math.max(0, Math.min(space, edge - center - group / 2));
   }
   header.style.setProperty("--edition-inset", inset + "px");
-  const ctx = canvas.getContext("2d");
-  if (!ctx || height <= 0) return;
-  canvas.style.height = height + "px";
-  canvas.width = Math.round(bounds.width * scale);
-  canvas.height = Math.round(height * scale);
+
+  canvas.hidden = source === null || height <= 0;
+  alternate.hidden = canvas.hidden || !motion;
+  if (source === null || height <= 0) return;
+  const targets: Destination[] = [];
   for (const tag of Object.keys(intensity) as Target[]) {
-    const element = get(tag);
-    if (!element) continue;
-    const box = element.getBoundingClientRect();
-    if (!box.width || !box.height) continue;
-    const left = Math.floor((box.left - bounds.left) * scale) - 2;
-    const top = Math.floor((box.top - bounds.top) * scale) - 2;
-    const mask = ink(element, bounds, left, top);
-    if (!mask) continue;
-    if (source !== null) beam(ctx, mask, left, top, source, tag, color("light"));
-    const w = mask.canvas.width, h = mask.canvas.height;
-    halo(ctx, left + w / 2, top + h / 2, tag === "brand" ? w * 0.67 : w,
-      Math.min(tag === "brand" ? 88 : 70, h * 1.35), color("aura"), intensity[tag] * 0.74);
-    ctx.save();
-    ctx.shadowColor = color("glow");
-    ctx.shadowBlur = tag === "brand" ? 28 : 19;
-    ctx.globalAlpha = intensity[tag] * 0.72;
-    // Only the shadow is composited. The real text remains sharp and selectable.
-    ctx.shadowOffsetX = canvas.width;
-    ctx.drawImage(mask.canvas, left - canvas.width, top);
-    ctx.restore();
+    const box = get(tag)?.getBoundingClientRect();
+    if (!box?.width || !box.height) continue;
+    targets.push({
+      tag, x: (box.left + box.width / 2 - bounds.left) * scale,
+      y: (box.top + box.height / 2 - bounds.top) * scale,
+      width: box.width * scale, height: box.height * scale
+    });
   }
-  if (source !== null) {
-    const light = Math.max(...Object.values(intensity)) * 1.2;
-    halo(ctx, source, canvas.height, 16, 8, color("light"), light * 1.04);
-    halo(ctx, source, canvas.height - 0.6, 3.5, 2.05, color("source"), light * 1.9);
+
+  // Crossfade two fixed exposures in CSS. No animation loop or pixel readback.
+  const color = palette(style);
+  canvas.style.height = height + "px";
+  paint(canvas, bounds.width * scale, height * scale, source, targets, color, motion ? -1 : 0);
+  if (motion) {
+    alternate.style.height = canvas.style.height;
+    // On phones the round selector sits one row below the season controls.
+    // Keep the opaque part of the second exposure off the controls.
+    alternate.style.clipPath = height > bounds.height ? `inset(0 0 ${height - bounds.height}px)` : "none";
+    paint(alternate, bounds.width * scale, height * scale, source, targets, color, 1);
   }
 }
 
-function mountProjection(canvas: HTMLCanvasElement) {
+function mountProjection(canvas: HTMLCanvasElement, alternate: HTMLCanvasElement) {
   const header = canvas.parentElement;
   if (!header) return;
   const rail = header.parentElement?.querySelector<HTMLElement>(".public-matchday-nav-compact");
+  const motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
   let frame = 0;
   const schedule = () => {
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      draw(canvas, header, rail);
+      draw(canvas, alternate, header, rail, motion.matches);
     });
   };
   const observer = new ResizeObserver(schedule);
@@ -192,6 +182,7 @@ function mountProjection(canvas: HTMLCanvasElement) {
     selection.observe(rail, { subtree: true, childList: true, attributeFilter: ["aria-current"] });
   }
   rail?.addEventListener("scroll", schedule, { passive: true });
+  motion.addEventListener("change", schedule);
   document.fonts.addEventListener("loadingdone", schedule);
   schedule();
   return () => {
@@ -199,14 +190,21 @@ function mountProjection(canvas: HTMLCanvasElement) {
     observer.disconnect();
     selection.disconnect();
     rail?.removeEventListener("scroll", schedule);
+    motion.removeEventListener("change", schedule);
     document.fonts.removeEventListener("loadingdone", schedule);
   };
 }
 
 export default function PublicHeaderProjection({ className }: { className: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const alternate = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    if (canvas.current) return mountProjection(canvas.current);
+    if (canvas.current && alternate.current) return mountProjection(canvas.current, alternate.current);
   });
-  return <canvas aria-hidden="true" ref={canvas} className={className} />;
+  return (
+    <>
+      <canvas aria-hidden="true" ref={canvas} className={className} />
+      <canvas aria-hidden="true" ref={alternate} className={className} />
+    </>
+  );
 }

@@ -125,6 +125,23 @@ test("PublicContextPostTitle mantém o limite visual dos Destaques", () => {
   assert.match(contextPostTitle, /window\.matchMedia\("\(max-width: 1180px\)"\)/);
 });
 
+test("a manchete em papel começa a 16 px da foto, mesmo com uma entrada curta", () => {
+  const paper = publicLiveOpeningStyles.match(/img:only-child\) > \.public-cover-headline-copy \{([^}]+)\}/)?.[1] ?? "";
+  assert.match(paper, /--opening-title-top: calc\(16px \/ 1\.25\)/);
+  assert.match(paper, /--paper-start: [^;]*var\(--opening-ink-offset/);
+  assert.match(paper, /padding-block: var\(--paper-start\)/);
+  assert.match(paper, /align-content: start/);
+});
+
+test("o segundo assunto das Últimas muda de linha por inteiro e o ponto fica no intervalo", () => {
+  const latest = readFileSync("components/public/PublicLatestNewsBlock.tsx", "utf8");
+  assert.match(latest, /\.public-news-meta \.public-news-context \{[^}]*display: flex;[^}]*flex-wrap: wrap;[^}]*overflow: hidden;/);
+  assert.match(latest, /\.public-news-context > span \+ span::before \{[^}]*position: absolute;[^}]*inset-inline-start: -/);
+  assert.doesNotMatch(publicLiveOpeningStyles, /\.public-news-context \{[^}]*(display: block|overflow: visible)/);
+  assert.doesNotMatch(publicLiveOpeningStyles, /\.public-news-context > span \+ span::before \{[^}]*position: static/);
+  assert.match(publicLiveOpeningStyles, /\.public-news-context > span \{[^}]*flex: 0 1 max-content;[^}]*max-inline-size: 100%;/);
+});
+
 test("os títulos de Últimas na Jornada não são cortados por line-clamp", () => {
   assert.match(
     layout,

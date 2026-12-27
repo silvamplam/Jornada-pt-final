@@ -108,7 +108,8 @@ test("a variante Liga + Notícias não atravessa a fronteira da barra branca", (
   const stack = desktopRule(".topStack:global(.public-top-stack)");
   assert.match(stack, /background:\s*transparent/);
   assert.match(stack, /border:\s*0;/);
-  assert.match(stack, /--league-masthead-height:\s*124px/);
+  assert.match(stack, /--league-masthead-height:\s*136\.8px/);
+  assert.match(stack, /--masthead-lift:\s*1\.6px/);
   assert.match(stack, /--season-height:\s*46\.4px/);
   assert.match(stack, /--league-header-background:\s*#052243/);
   const premier = desktopRule('.topStack[data-competition="premier-league"]:global(.public-top-stack)');
@@ -173,7 +174,10 @@ test("só a jornada ativa recebe fundo de destaque na faixa da época de cada li
 
 test("a luz parte da jornada selecionada e não interceta a navegação", () => {
   const projection = readFileSync("components/public/PublicHeaderProjection.tsx", "utf8");
-  assert.match(projection, /brand: 0\.26, number: 0\.26, date: 0\.26/);
+  assert.match(projection, /brand: 0\.51, number: 0\.41, date: 0\.42/);
+  assert.doesNotMatch(projection, /shadowBlur|blur\(|getImageData\(/);
+  assert.match(projection, /prefers-reduced-motion: no-preference/);
+  assert.match(styles, /@media \(prefers-reduced-motion: no-preference\)[^@]+animation: projectionPass 5s ease-in-out infinite alternate/);
   assert.ok(projection.includes('a[aria-current="page"]'));
   assert.match(desktopRule(".projection"), /pointer-events:\s*none/);
 });

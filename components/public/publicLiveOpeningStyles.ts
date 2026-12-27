@@ -481,18 +481,21 @@ export const publicLiveOpeningStyles = `
       mask-image: var(--paper-mask);
     }
 
-    /* Extend the copy into the quiet start of the fade without narrowing
-       the media track. Let longer headlines grow the row naturally. */
+    /* Restore the first visible line to its original 16px inset at 125%.
+       Preserve the total padding so the photo and stories below stay put. */
     ${paperCopy} {
       --opening-title-size: clamp(24px, 2.38vw, 28px);
+      --opening-title-top: calc(16px / 1.25);
+      --paper-padding: calc(var(--opening-title-size) * 1.13 + 8.4px);
+      --paper-start: max(0px, var(--opening-title-top) - var(--opening-ink-offset, 5px));
       box-sizing: border-box;
       z-index: 2;
       inline-size: min(49.25cqw, calc(439px / 1.25));
       padding-inline-start: min(3.6cqw, calc(32px / 1.25));
       min-block-size: calc((60cqw - 23px) * .75);
-      padding-block: calc(var(--opening-title-size) * 1.13 + 8.4px);
+      padding-block: var(--paper-start) calc(2 * var(--paper-padding) - var(--paper-start));
       grid-template-columns: minmax(0, 1fr);
-      align-content: center;
+      align-content: start;
       text-rendering: geometricPrecision;
       row-gap: 9.6px;
       overflow-wrap: anywhere;
@@ -656,11 +659,18 @@ export const publicLiveOpeningStyles = `
       content: none;
     }
 
+    /* Keep the section and subject as separate flex items. The shared label
+       clips the dot in the gap when the subject starts a fresh line. */
     ${margemNews} .public-news-context {
-      display: block;
-      overflow: visible;
-      text-wrap: pretty;
+      align-items: baseline;
       color: #496073;
+    }
+
+    ${margemNews} .public-news-context > span {
+      flex: 0 1 max-content;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+      overflow-wrap: anywhere;
     }
 
     ${margemNews} .public-news-context > span:first-child {
@@ -669,9 +679,7 @@ export const publicLiveOpeningStyles = `
     }
 
     ${margemNews} .public-news-context > span + span::before {
-      position: static;
       color: #86919a;
-      margin-inline: 1px 4px;
     }
 
     ${margemNews} .public-news-normal-case {
