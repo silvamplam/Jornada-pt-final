@@ -149,6 +149,10 @@ test("viva a 125% · Últimas a 20, retrato a 55 e base 20 px acima da manchete"
 
 test("o segundo assunto das Últimas muda de linha por inteiro e o ponto fica no intervalo", () => {
   const latest = readFileSync("components/public/PublicLatestNewsBlock.tsx", "utf8");
+  // The clock cannot reserve a column on a wrapped line in the live opening.
+  assert.match(publicLiveOpeningStyles, /\.public-news-meta \{[^}]*display: flex;[^}]*flex-wrap: wrap;[^}]*overflow: hidden;/);
+  assert.match(publicLiveOpeningStyles, /\.public-news-context \{[^}]*display: contents;/);
+  assert.match(publicLiveOpeningStyles, /\.public-news-context > span:first-child \{[^}]*font-weight: 700;/);
   assert.match(latest, /\.public-news-meta \.public-news-context \{[^}]*display: flex;[^}]*flex-wrap: wrap;[^}]*overflow: hidden;/);
   assert.match(latest, /\.public-news-context > span \+ span::before \{[^}]*position: absolute;[^}]*inset-inline-start: -/);
   assert.doesNotMatch(publicLiveOpeningStyles, /\.public-news-context \{[^}]*(display: block|overflow: visible)/);

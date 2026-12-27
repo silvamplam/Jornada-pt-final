@@ -53,10 +53,10 @@ test("só a abertura de três colunas destaca Últimas na caixa, sem intervalo h
 test("a abertura com Últimas conserva o fluxo, a hora e o antetítulo completo, sem entradas nem miniaturas", () => {
   const $ = opening("matchday");
   assert.equal($(".public-news-meta time").first().attr("datetime"), "23:12");
-  assert.equal($(".public-news-meta span").text(), "Clube A 0-4 Clube B");
+  assert.equal($(".public-news-meta .public-news-context").first().children().first().text(), "REAÇÕES");
   assert.equal($(".public-news-meta").first().text(), "23:12 REAÇÕES Clube A 0-4 Clube B");
   assert.equal($(".public-news-meta time + .public-news-context").length, 1);
-  assert.equal($(".public-news-meta .public-news-context > span").text(), "Clube A 0-4 Clube B");
+  assert.equal($(".public-news-meta .public-news-context > span + span").text(), "Clube A 0-4 Clube B");
   assert.equal($(".public-news-meta time").length, 2);
   assert.equal($(".public-news-meta").last().text(), "Atualização");
   assert.equal($(".public-news-subtitle, .public-news-thumb").length, 0);
@@ -144,13 +144,36 @@ test("só a abertura integra a hora no separador acima do antetítulo e permite 
   const $ = load(renderToStaticMarkup(<PublicLatestNewsBlock items={items} fitLiveOpening />));
   const contexts = $(".public-news-meta > time + .public-news-context");
   assert.deepEqual(contexts.map((_, el) => $(el).text()).get(), ["BENFICA Roger Schmidt", "PORTO"]);
-  assert.equal(contexts.first().children("span").text(), "Roger Schmidt");
+  assert.deepEqual(contexts.first().children("span").map((_, el) => $(el).text()).get(), ["BENFICA", "Roger Schmidt"]);
   assert.equal($(".public-news-meta").eq(3).text(), "SPORTING Mercado");
   assert.equal($(".public-news-meta").last().text(), "1:05");
   const styles = $("style").text();
   assert.match(styles, /\.public-news-meta time::after\s*\{[^}]*border-top: 1px solid/);
   assert.match(styles, /\.public-news-meta \.public-news-context\s*\{[^}]*flex-wrap: wrap;/);
   assert.doesNotMatch(styles, /time \+ \.public-news-context::before/);
+});
+
+test("Últimas da abertura separam a secção do assunto tanto com ponto como com barra", () => {
+  const game = "Santa Clara 4-0 Estrela da Amadora";
+  const rows = [
+    ["18:38 · REAÇÕES | " + game, "REAÇÕES", game],
+    ["18:16 · 1ª Liga · Casa Pia-Famalicão", "1ª Liga", "Casa Pia-Famalicão"],
+    ["18:14 · Arbitragem · " + game, "Arbitragem", game],
+    ["9:02 | 1ª Liga\u00a0·\u00a0Dérbi · Antevisão", "1ª Liga", "Dérbi · Antevisão"],
+    ["00:00 · VÍDEO|Porto-Nacional", "VÍDEO", "Porto-Nacional"],
+  ];
+  const items = rows.map(([timeLabel], i) => ({ id: String(i), title: "Notícia", timeLabel }));
+  const $ = load(renderToStaticMarkup(<PublicLatestNewsBlock items={items} fitLiveOpening title="Últimas" />));
+  const contexts = $(".public-news-meta .public-news-context");
+  assert.equal(contexts.length, rows.length);
+  rows.forEach(([, section, subject], i) => {
+    const parts = contexts.eq(i).children("span");
+    assert.equal(parts.length, 2);
+    assert.equal(parts.eq(0).text(), section);
+    assert.equal(parts.eq(1).text(), subject);
+  });
+  const other = load(renderToStaticMarkup(<PublicLatestNewsBlock items={items} />));
+  assert.deepEqual(other(".public-news-label").map((_, el) => other(el).text()).get(), rows.map(([label]) => label));
 });
 
 test("na abertura cabem cinco Últimas completas depois de excluir a manchete e a lateral",()=>{

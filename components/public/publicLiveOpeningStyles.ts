@@ -636,9 +636,14 @@ export const publicLiveOpeningStyles = `
     }
 
     ${margemNews} .public-news-meta {
+      --news-clock-width: 36px;
+      --news-label-gap: 8px;
       display: flex;
+      flex-wrap: wrap;
       align-items: baseline;
-      column-gap: 8px;
+      column-gap: var(--news-label-gap);
+      min-inline-size: 0;
+      overflow: hidden;
       font: 400 11.2px/1.32 var(--margem-text);
       letter-spacing: -.015em;
       color: #284058;
@@ -648,6 +653,7 @@ export const publicLiveOpeningStyles = `
     ${margemNews} .public-news-meta time {
       display: inline;
       flex: none;
+      min-inline-size: var(--news-clock-width);
       font-size: 11.6px;
       font-weight: 700;
       letter-spacing: -.018em;
@@ -659,10 +665,10 @@ export const publicLiveOpeningStyles = `
       content: none;
     }
 
-    /* Keep the section and subject as separate flex items. The shared label
-       clips the dot in the gap when the subject starts a fresh line. */
+    /* Let the subject wrap beside the clock and section as a single item.
+       On a fresh line the dot falls outside the left edge of the label. */
     ${margemNews} .public-news-context {
-      align-items: baseline;
+      display: contents;
       color: #496073;
     }
 
@@ -678,7 +684,13 @@ export const publicLiveOpeningStyles = `
       color: #284058;
     }
 
+    ${margemNews} time + .public-news-context > span:first-child {
+      max-inline-size: calc(100% - var(--news-clock-width) - var(--news-label-gap));
+    }
+
     ${margemNews} .public-news-context > span + span::before {
+      inset-inline-start: calc(var(--news-label-gap) / -2);
+      transform: translateX(-50%);
       color: #86919a;
     }
 

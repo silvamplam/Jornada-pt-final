@@ -232,7 +232,10 @@ function LatestTimeLabel({ label, color, opening }: {
   const clock = text.match(/^([01]?\d|2[0-3]):[0-5]\d(?=$|[\s·|])/u)?.[0];
   const context = text.slice(clock?.length ?? 0).trim();
   const heading = opening && clock ? context.replace(/^[·|–—-]\s*/u, "") : context;
-  const [first, ...rest] = opening ? heading.split(" | ") : [heading];
+  // Split once, after removing the time. The rest is one editorial subject.
+  const separator = opening ? heading.search(/[|·]/u) : -1;
+  const first = separator > 0 ? heading.slice(0, separator).trimEnd() : heading;
+  const subject = separator > 0 ? heading.slice(separator + 1).trimStart() : "";
 
   return (
     <div className={opening ? "public-news-label public-news-meta" : "public-news-label"}>
@@ -245,7 +248,7 @@ function LatestTimeLabel({ label, color, opening }: {
       {opening && first ? (
         <div className="public-news-context">
           <span>{openingLabelParts(first)}</span>
-          {rest.length > 0 && <> <span>{openingLabelParts(rest.join(" | "), true)}</span></>}
+          {subject && <> <span>{openingLabelParts(subject, true)}</span></>}
         </div>
       ) : first}
     </div>
