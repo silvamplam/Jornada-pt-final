@@ -8,7 +8,7 @@ import PublicMatchSummaryDialog from "@/components/public/PublicMatchSummaryDial
 import PublicTeamBadge from "@/components/public/PublicTeamBadge";
 import { publicTeamBadgeAsset } from "@/lib/public-team-badge-asset";
 import PublicMatchStripProvider, { useMatchStripSnapshot } from "./PublicMatchStripProvider";
-import { formatKickoffTime, getPublicMatchStripFocus, getPublicMatchStripLivePhase, getPublicMatchStripPresentation } from "@/lib/public-match-strip-presentation";
+import { formatKickoffTime, getPublicMatchStripLivePhase, getPublicMatchStripPresentation } from "@/lib/public-match-strip-presentation";
 import type { PublicMatchSummary } from "@/lib/public-match-summary-links";
 import { getPublicMatchStripTheme } from "@/lib/public-match-strip-theme";
 import { getPublicTeamName } from "@/lib/public-team-name";
@@ -288,13 +288,11 @@ type StripOptions = {
 function CompactMatchCard({
   match,
   chronicleHref,
-  focus,
   now,
   visualVariant
 }: {
   match: PublicMatchStripMatch;
   chronicleHref?: string;
-  focus?: boolean;
   now: Date;
   visualVariant: PublicMatchStripVariant;
 }) {
@@ -483,8 +481,7 @@ function CompactMatchCard({
   return (
     <article
       className={`${styles.card} public-matchday-mini-card public-matchday-mini-card-${kind}`}
-      data-live-focus={focus && (kind === "live" || kind === "halftime") ? "true" : undefined}
-      data-opening-focus={focus && kind !== "live" && kind !== "halftime" ? "true" : undefined}
+      data-live-focus={kind === "live" || kind === "halftime" ? "true" : undefined}
       data-public-match-card
       data-has-team-scores={cleanTeamScores ? "true" : undefined}
       data-visual-variant={visualVariant}
@@ -620,7 +617,6 @@ export default function PublicMatchStrip({ matches, initialNowMs, ...options }: 
 function MatchStripPanel({
   competitionSlug,
   chronicleLinks,
-  currentMatchday,
   carouselLayout = "fixed",
   variant = "clean"
 }: StripOptions) {
@@ -629,7 +625,6 @@ function MatchStripPanel({
   const { currentMatches, nowMs } = snapshot;
   const competitionTheme = getPublicMatchStripTheme(competitionSlug);
   const now = new Date(nowMs);
-  const focusedMatch = getPublicMatchStripFocus(currentMatches, currentMatchday);
 
   if (currentMatches.length === 0) {
     return null;
@@ -645,11 +640,10 @@ function MatchStripPanel({
     >
       <div className={`${styles.shell} public-matchday-strip-shell`}>
         {variant === "clean" ? (
-          <PublicMatchStripCarousel layout={carouselLayout}>
+          <PublicMatchStripCarousel key={currentMatches[0]?.matchdayNumber} layout={carouselLayout}>
             {currentMatches.map((match) => (
               <CompactMatchCard
                 chronicleHref={chronicleLinks?.[match.id] ?? match.chronicleHref}
-                focus={focusedMatch?.id === match.id}
                 key={match.id}
                 match={match}
                 now={now}
@@ -666,7 +660,6 @@ function MatchStripPanel({
             {currentMatches.map((match) => (
               <CompactMatchCard
                 chronicleHref={chronicleLinks?.[match.id] ?? match.chronicleHref}
-                focus={focusedMatch?.id === match.id}
                 key={match.id}
                 match={match}
                 now={now}

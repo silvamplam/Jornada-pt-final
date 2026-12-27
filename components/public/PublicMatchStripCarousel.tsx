@@ -71,7 +71,7 @@ export default function PublicMatchStripCarousel({
   const availableWidthRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
-  const lastFocus = useRef<{ card: HTMLElement; live: boolean; width: number; trackWidth: number } | null>(null);
+  const lastFocus = useRef<{ cards: HTMLElement[]; width: number; trackWidth: number } | null>(null);
   const [visibleCardCount, setVisibleCardCount] = useState<VisibleCardCount>(1);
   const [canMoveBack, setCanMoveBack] = useState(false);
   const [canMoveForward, setCanMoveForward] = useState(false);
@@ -169,25 +169,25 @@ export default function PublicMatchStripCarousel({
     const viewport = viewportRef.current;
     if (!viewport || !viewport.clientWidth) return;
 
-    const live = viewport.querySelector<HTMLElement>("[data-live-focus='true']");
-    const card = live ?? viewport.querySelector<HTMLElement>("[data-opening-focus='true']");
-    if (!card) {
+    const cards = Array.from(viewport.querySelectorAll<HTMLElement>("[data-live-focus='true']"));
+    if (!cards.length) {
+      // Fim do jogo: o cartão mantém-se no lugar, com a crónica e o resumo.
       lastFocus.current = null;
       return;
     }
 
-    // Uma atualização do relógio não deve desfazer a navegação manual do leitor.
+    // O relógio e a passagem pelo intervalo preservam a navegação do leitor.
     const previous = lastFocus.current;
     const width = viewport.clientWidth;
     const trackWidth = viewport.scrollWidth;
-    if (previous?.card === card && previous.live === Boolean(live)
-      && previous.width === width && previous.trackWidth === trackWidth) return;
-    lastFocus.current = { card, live: Boolean(live), width, trackWidth };
+    if (previous && previous.width === width && previous.trackWidth === trackWidth
+      && previous.cards.length === cards.length
+      && cards.every((card, index) => previous.cards[index] === card)) return;
+    lastFocus.current = { cards, width, trackWidth };
 
-    const bounds = viewport.getBoundingClientRect();
-    const rect = card.getBoundingClientRect();
-    const cardLeft = viewport.scrollLeft + rect.left - bounds.left;
-    const left = getMatchCarouselScrollLeft(viewport, cardLeft);
+    const origin = viewport.getBoundingClientRect().left - viewport.scrollLeft;
+    const starts = cards.map(card => Math.round(card.getBoundingClientRect().left - origin));
+    const left = getMatchCarouselScrollLeft(viewport, starts);
     if (Math.abs(viewport.scrollLeft - left) < 0.5) return;
     viewport.scrollTo({
       left,

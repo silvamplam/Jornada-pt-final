@@ -27,12 +27,24 @@ export function selectMatchCarouselVisibleCardCount(availableWidth: number): Vis
   ) ?? 1;
 }
 
-// Começar pelo cartão prioritário. Se já couber o último, encostar à
-// direita sem cortar o primeiro. A navegação manual fica a cargo do leitor.
+// Só um direto fora do enquadramento pode deslocar a barra. Usar passos
+// inteiros para o scroll-snap não voltar a cortar o cartão no telemóvel.
 export function getMatchCarouselScrollLeft(
-  { scrollWidth, clientWidth }: Pick<HTMLElement, "scrollWidth" | "clientWidth">,
-  cardLeft: number
+  { scrollLeft, scrollWidth, clientWidth }: Pick<HTMLElement, "scrollLeft" | "scrollWidth" | "clientWidth">,
+  liveStarts: readonly number[]
 ) {
   const end = Math.max(0, scrollWidth - clientWidth);
-  return Math.min(Math.max(0, Math.round(cardLeft)), end);
+  const current = Math.min(end, Math.max(0, scrollLeft));
+  if (!liveStarts.length) return current;
+
+  const first = liveStarts[0];
+  let right = first + CARD_WIDTH;
+  for (const start of liveStarts) {
+    if (start + CARD_WIDTH - first > clientWidth) break;
+    right = start + CARD_WIDTH;
+  }
+  if (current > first) return Math.max(0, first);
+  if (current + clientWidth >= right) return current;
+  const minimum = Math.ceil((right - clientWidth) / CARD_STEP) * CARD_STEP;
+  return Math.min(end, first, minimum);
 }
