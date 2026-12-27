@@ -125,12 +125,21 @@ test("PublicContextPostTitle mantém o limite visual dos Destaques", () => {
   assert.match(contextPostTitle, /window\.matchMedia\("\(max-width: 1180px\)"\)/);
 });
 
-test("a manchete em papel começa a 16 px da foto, mesmo com uma entrada curta", () => {
+test("a manchete em papel começa a 26 px do topo, mesmo com uma entrada curta", () => {
   const paper = publicLiveOpeningStyles.match(/img:only-child\) > \.public-cover-headline-copy \{([^}]+)\}/)?.[1] ?? "";
-  assert.match(paper, /--opening-title-top: calc\(16px \/ 1\.25\)/);
+  assert.match(paper, /--opening-title-top: calc\(26px \/ 1\.25\)/);
   assert.match(paper, /--paper-start: [^;]*var\(--opening-ink-offset/);
   assert.match(paper, /padding-block: var\(--paper-start\)/);
   assert.match(paper, /align-content: start/);
+});
+
+test("só o retrato sem placar desce em relação às Últimas e mantém a base à largura de referência", () => {
+  const portrait = publicLiveOpeningStyles.match(/\.public-side-editorial-block:has\(\.public-side-editorial-image > img:only-child\) \{([^}]+)\}/)?.[1] ?? "";
+  const drop = Number(portrait.match(/var\(--opening-side-drop\) \+ (\d+)px \/ 1\.25/)?.[1]);
+  const height = Number(portrait.match(/--side-frame-height:[^;]+calc\((\d+)px \/ 1\.25\)/)?.[1]);
+  assert.equal(drop, 16);
+  assert.equal(height + drop, 390);
+  assert.match(publicLiveOpeningStyles, /grid-template-rows: var\(--side-frame-height\) auto/);
 });
 
 test("o segundo assunto das Últimas muda de linha por inteiro e o ponto fica no intervalo", () => {

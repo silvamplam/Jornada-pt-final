@@ -108,8 +108,9 @@ test("a variante Liga + Notícias não atravessa a fronteira da barra branca", (
   const stack = desktopRule(".topStack:global(.public-top-stack)");
   assert.match(stack, /background:\s*transparent/);
   assert.match(stack, /border:\s*0;/);
-  assert.match(stack, /--league-masthead-height:\s*136\.8px/);
-  assert.match(stack, /--masthead-lift:\s*1\.6px/);
+  assert.match(stack, /--league-masthead-height:\s*124px/);
+  assert.match(styles, /@media \(max-width: 1144px\)[^{]*\{[^{]*\{[^}]*--league-masthead-height:\s*113\.6px/);
+  assert.match(styles, /@media \(max-width: 888px\)[^{]*\{[^{]*\{[^}]*--league-masthead-height:\s*107\.2px/);
   assert.match(stack, /--season-height:\s*46\.4px/);
   assert.match(stack, /--league-header-background:\s*#052243/);
   const premier = desktopRule('.topStack[data-competition="premier-league"]:global(.public-top-stack)');
@@ -193,6 +194,7 @@ test("a marca fica centrada, o número à direita e o ponto herda a cor de pt em
   assert.match(desktopRule('.number:has(~ .context [data-projection="date"])::after'), /width:\s*1px;/);
   assert.doesNotMatch(desktopRule(".number"), /border/);
   const brand = desktopRule(".topStack .matchdayBrand");
+  assert.match(brand, /top:\s*50%/);
   assert.match(brand, /left:\s*50%/);
   assert.match(brand, /transform:\s*translate\(-50%, -53%\)/);
   assert.doesNotMatch(styles, /--brand-shift/);

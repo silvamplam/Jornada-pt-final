@@ -481,11 +481,11 @@ export const publicLiveOpeningStyles = `
       mask-image: var(--paper-mask);
     }
 
-    /* Restore the first visible line to its original 16px inset at 125%.
+    /* Keep the first visible line 26px below the photo's top edge at 125%.
        Preserve the total padding so the photo and stories below stay put. */
     ${paperCopy} {
       --opening-title-size: clamp(24px, 2.38vw, 28px);
-      --opening-title-top: calc(16px / 1.25);
+      --opening-title-top: calc(26px / 1.25);
       --paper-padding: calc(var(--opening-title-size) * 1.13 + 8.4px);
       --paper-start: max(0px, var(--opening-title-top) - var(--opening-ink-offset, 5px));
       box-sizing: border-box;
@@ -555,7 +555,7 @@ export const publicLiveOpeningStyles = `
     }
 
     /* Margem, only the live three-column opening. At the reference scale
-       the lead starts at 33px, Últimas at 53px and the portrait at 64px. */
+       the lead starts at 33px, Últimas at 53px and a plain portrait at 80px. */
     ${liveWithLabel} {
       --margem-title: "Jornada Papel Titulo", Georgia, serif;
       --margem-text: "Jornada Papel Texto", Arial, sans-serif;
@@ -696,13 +696,21 @@ export const publicLiveOpeningStyles = `
     /* Keep a definite upper bound on the portrait, independent of the
        length of the five headlines. Scale the frame down on narrow desktops. */
     ${margemSide} {
+      --side-frame-height: clamp(264px, 25.47vw, calc(390px / 1.25));
       margin-block: var(--opening-side-drop) var(--opening-list-drop);
       align-self: start;
       font-family: var(--margem-text);
     }
 
+    /* Start below the Últimas heading. At full width the 16px taken off
+       the portrait keep its lower edge and caption in place. */
+    ${margemSide}:has(.public-side-editorial-image > img:only-child) {
+      margin-block-start: calc(var(--opening-side-drop) + 16px / 1.25);
+      --side-frame-height: clamp(264px, 30vw - 84px, calc(374px / 1.25));
+    }
+
     ${margemSide} .public-side-editorial-inner:has(> .public-side-editorial-image) {
-      grid-template-rows: clamp(264px, 25.47vw, calc(390px / 1.25)) auto;
+      grid-template-rows: var(--side-frame-height) auto;
       gap: calc(16px / 1.25);
       align-content: start;
       border-radius: 6px;

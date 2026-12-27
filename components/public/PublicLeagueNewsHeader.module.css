@@ -27,9 +27,7 @@
 }
 
 .topStack:global(.public-top-stack) {
-  /* At the reference width, 171 px high with the group raised by 2 px. */
-  --league-masthead-height: 136.8px;
-  --masthead-lift: 1.6px;
+  --league-masthead-height: 124px;
   --league-header-background: #052243;
   --league-header-season: #021730;
   --league-header-active: #075689;
@@ -96,7 +94,6 @@
   align-items: center;
   gap: 0;
   min-height: var(--league-masthead-height);
-  padding-bottom: calc(2 * var(--masthead-lift));
   background: var(--league-header-background);
 }
 
@@ -111,7 +108,7 @@
 
 .topStack .matchdayBrand {
   position: absolute;
-  top: calc(50% - var(--masthead-lift));
+  top: 50%;
   left: 50%;
   transform: translate(-50%, -53%);
   width: calc(100% * 45 / 154);
@@ -416,7 +413,7 @@
 
 @media (max-width: 1144px) {
   .topStack:global(.public-top-stack) {
-    --league-masthead-height: 125.3px;
+    --league-masthead-height: 113.6px;
     --wordmark-number-height: clamp(36px, 4.16vw, 48px);
     --number-slot: 9.35vw;
     --date-slot: clamp(120px, 12.5vw, 145.6px);
@@ -435,7 +432,7 @@
 
 @media (max-width: 888px) {
   .topStack:global(.public-top-stack) {
-    --league-masthead-height: 118.3px;
+    --league-masthead-height: 107.2px;
     --season-context: 236px;
     --season-height: 44px;
   }
@@ -456,7 +453,6 @@
 @media (max-width: 799px) {
   .topStack:global(.public-top-stack) {
     --brand-row-height: clamp(74px, 18vw, 108px);
-    --masthead-lift: 0px;
     --wordmark-number-height: clamp(30px, 8vw, 49px);
     --number-slot: clamp(54px, 14.6vw, 88px);
     --date-slot: clamp(102px, 22vw, 140px);

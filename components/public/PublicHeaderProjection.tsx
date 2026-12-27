@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-// Coordinates in the 1540 × 171 design, measured from the real header and active link.
+// Measure the header and active link at the 125% reference scale.
 const scale = 1.25;
 const resolution = 2;
 const intensity = { brand: 0.51, number: 0.41, date: 0.42 };
