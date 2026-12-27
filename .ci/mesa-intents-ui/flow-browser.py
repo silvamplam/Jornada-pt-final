@@ -49,6 +49,9 @@ with sync_playwright() as pw:
         f=rpc(dict(kind='setup',**kw))
         context=browser.new_context(viewport={'width':1440,'height':1100},locale='pt-PT',timezone_id='Europe/Lisbon',
             service_workers='block',permissions=['clipboard-read','clipboard-write'])
+        key='editorial/sha256/'+'a'*64+'.jpg'
+        bucket='https://mesa-intents.test.invalid/storage/v1/object/public/editorial-images/'
+        registered=[bucket+key]+[bucket+'previews/v1/'+key+f'/w{width}.webp' for width in (320,640,960,1280)]
         def route(r):
             url=r.request.url
             if url==origin+'/':r.fulfill(status=200,content_type='text/html',body='<html><head></head><body><div id="root"></div></body></html>')
@@ -65,7 +68,7 @@ with sync_playwright() as pw:
                     assert value['counts']['novas']['total']==33 and len(value['sources'])==33
                     body+='<p>33 fontes novas</p>'
                 r.fulfill(status=200,content_type='text/html',body=body)
-            elif url in ['https://example.invalid/image.jpg','https://example.invalid/old.jpg','https://example.invalid/new.jpg'] and r.request.resource_type=='image':
+            elif url in registered+['https://example.invalid/image.jpg','https://example.invalid/old.jpg','https://example.invalid/new.jpg'] and r.request.resource_type=='image':
                 images.append(url);r.fulfill(status=200,content_type='image/png',body=image)
             else:unexpected.append(url);r.abort()
         context.route('**/*',route)
@@ -152,6 +155,9 @@ with sync_playwright() as pw:
             expect(classifications.first).to_be_visible()
             for index in range(classifications.count()):
                 if not classifications.nth(index).is_disabled():classifications.nth(index).check()
+            for card in page.locator('li').filter(has_text=re.compile(r'NEW_\d+ ')).all():
+                if 'EM FALTA' in card.inner_text().upper():
+                    card.get_by_role('button',name=re.compile('^Escolher imagem · NOVA')).first.click()
         return text
     def select_new_context():
         page.locator('#batch-competition').select_option('b0000000-0000-4000-8000-000000000900')

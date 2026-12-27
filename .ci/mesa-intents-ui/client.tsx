@@ -34,7 +34,7 @@ window.__mount=(fixture,mode='selection')=>{
     : <MesaSelectionProvider themes={fixture.themes}><section className={styles.sourceContributions} aria-label="Artigos publicados disponíveis">{fixture.publishedChoices?.articles.map(article=><div className={styles.sourceContribution} key={article.id}>
         <MesaPublishedArticleSelection material={fixture.publishedChoices!.material} articleId={article.id} title={article.title}/>
         <a href={'/admin/editorial/artigos/'+article.id+'/editar'}>{article.title}</a>
-      </div>)}</section><MesaSelectionTray sourceThemeActions/></MesaSelectionProvider>);
+      </div>)}</section><span id="mesa-selection-control" className={styles.sourceSelectionControl}/><MesaSelectionTray sourceThemeActions/></MesaSelectionProvider>);
 };
 window.__mountGrouping=(grouping)=>{
   window.__unmount();

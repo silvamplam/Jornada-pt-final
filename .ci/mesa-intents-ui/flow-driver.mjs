@@ -1,5 +1,5 @@
 /** Browser -> actual server page tree -> real UI -> publication handlers -> disposable SQL.
- * Next routing/RSC wire format, image bytes and the historical API response are
+ * Next routing/RSC wire format, the fixture image endpoint and the historical API response are
  * declared boundaries, not simulated publication services.
  */
 import assert from 'node:assert/strict';
@@ -28,20 +28,28 @@ if(h.sql("select to_regclass('public.newsroom_editorial_profiles') is null;")===
  const stop='\ninsert into public.newsroom_editorial_profiles (';
  assert.equal(profile.split(stop).length,2);h.sql(profile.split(stop)[0]+'\nCOMMIT;');
 }
-// Current workspace columns and article->Bank dependencies, loaded verbatim only in this guarded fixture.
-if(h.sql("select count(*) from information_schema.columns where table_schema='public' and table_name='newsroom_editorial_dossier_article_plans' and column_name='classification_mode';")==='0'){
- for(const migration of ['20260924162021_newsroom_article_plan_output_classification_authority.sql','20260924213644_newsroom_article_plan_classification_decision.sql'])
-  h.sql(readFileSync(root+'/supabase/migrations/'+migration,'utf8'));
- h.sql(`alter table public.matchday_editorial_bank_items add column if not exists classification_key text,
-  add column if not exists classification_source text,add column if not exists classified_at timestamptz,
-  add column if not exists continuity_revalidated_at timestamptz;`);
- const classification=readFileSync(root+'/supabase/migrations/20260831155606_matchday_editorial_bank_contextual_classification.sql','utf8').replace(/\r\n/g,'\n');
- const authorizationStart=classification.indexOf('create table\njornada_private.matchday_editorial_bank_classification_authorizations');
- assert.ok(authorizationStart>0);h.sql(classification.slice(authorizationStart,classification.indexOf('-- 5. GUARDA UNIVERSAL',authorizationStart)));
- const articleBank=readFileSync(root+'/supabase/steps/73-composicao-historica-banco-automatico-apply.sql','utf8');
- const syncStart=articleBank.indexOf('create or replace function public.sync_published_editorial_source_to_matchday_bank()');
- assert.ok(syncStart>0);h.sql(articleBank.slice(syncStart,articleBank.indexOf('drop trigger if exists sync_published_editorial_content_to_matchday_bank',syncStart)));
+// The real return to the Mesa also reads the canonical article/source links.
+h.tableNames.add('newsroom_editorial_article_sources');
+if(h.sql("select to_regclass('public.newsroom_editorial_article_sources') is null;")==='t'){
+ h.sql('alter table public.editorial_articles add column if not exists newsroom_article_id uuid references public.newsroom_articles(id);');
+ h.sql(readFileSync(root+'/supabase/migrations/20260926205936_newsroom_canonical_article_sources.sql','utf8'));
+ h.sql(readFileSync(root+'/supabase/migrations/20260926224911_restore_legacy_mesa_lifecycle_publications.sql','utf8'));
 }
+// The same isolated save schema as the image suite. Production triggers are outside this fixture.
+for(const rpc of ['newsroom_production_save_state_v1','newsroom_save_production_batch_v1'])h.rpcNames.add(rpc);
+if(h.sql("select to_regclass('public.newsroom_production_save_receipts') is null;")==='t'){
+ const images=readFileSync(root+'/supabase/migrations/20260929084410_editorial_image_authority.sql','utf8');
+ const end=images.indexOf('do $guard_image_only$');
+ assert.ok(end>0);h.sql(images.slice(0,end)+'\ncommit;');
+ h.sql("create schema storage; create table storage.objects(bucket_id text,name text,primary key(bucket_id,name)); grant usage on schema storage to service_role; grant select on storage.objects to service_role;");
+ h.sql(readFileSync(root+'/supabase/migrations/20260930092202_newsroom_production_images_atomic_save.sql','utf8'));
+}
+// The only available photo is a local synthetic asset. No image fetch is possible.
+h.sql(`insert into public.editorial_image_assets(public_url,storage_path,sha256,byte_size,content_type)
+ values(${h.q(h.assetUrl)},${h.q(h.assetPath)},repeat('a',64),68,'image/jpeg') on conflict do nothing;
+ insert into storage.objects values('editorial-images',${h.q(h.assetPath)}) on conflict do nothing;
+ insert into public.editorial_image_decisions(decision_key,source_url,state,image)
+ values('fixture',${h.q(h.assetUrl)},'ready',${h.json({publicUrl:h.assetUrl})}) on conflict do nothing;`);
 // Read the real historical decisions RPC; the composition write response remains a declared boundary.
 if(h.sql("select to_regclass('jornada_private.matchday_historical_article_decisions') is null;")==='t')
  h.sql(readFileSync(root+'/supabase/migrations/20260922171755_matchday_historical_article_selection.sql','utf8'));
@@ -121,7 +129,7 @@ async function execute(input){
   if(/^\/admin\/editorial\/redacao-automatica\/mesa\/producao\/[a-f0-9-]{36}$/.test(path))tree=await f.workspacePage({
    params:Promise.resolve({dossierId:path.split('/').pop()}),searchParams:Promise.resolve({}),
   });
-  else if(path==='/admin/editorial/redacao-automatica/publicacao-lote')tree=await f.batchPage();
+  else if(path==='/admin/editorial/redacao-automatica/publicacao-lote')tree=await f.batchPage({searchParams:Promise.resolve({})});
   else throw new Error('Unapproved page '+path);
   flowCalls.push({page:path});return serialize(tree);
  }
@@ -135,6 +143,14 @@ async function execute(input){
   let response;
   if(u.pathname==='/api/admin/editorial/redacao-automatica/mesa/workspace')response=await f.workspacePOST(req);
   else if(u.pathname==='/api/admin/editorial/redacao-automatica/publicacao-lote')response=await h.app.publishBatchPOST(req);
+  else if(u.pathname==='/api/admin/editorial/images/freeze'&&req.method==='POST'){
+   const {dossierImageId,sourceUrl,select,confirm}=transportBody;
+   if(!dossierImageId||sourceUrl!==h.assetUrl||!select||!confirm)return {status:409,body:{ok:false}};
+   h.sql(`select public.editorial_confirm_dossier_image_v1(${h.q(dossierImageId)},'fixture');`);
+   const image=h.record('newsroom_editorial_dossier_images',dossierImageId);
+   assert.equal(image.frozen_url,h.assetUrl);
+   response=Response.json({ok:true,image:{publicUrl:image.frozen_url}});
+  }
   else if(u.pathname==='/api/admin/editorial/composicao'){
    if(historicalFailures>0){historicalFailures-=1;response=Response.json({ok:false,message:'Falha histórica sintética recuperável.'},{status:503});}
    else {

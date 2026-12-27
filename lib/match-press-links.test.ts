@@ -39,7 +39,7 @@ test("o editor reserva o lado ocupado e valida mudanças no servidor sem regrava
     const target = new URL(url);
     if (target.pathname === "/rest/v1/matches") {
       assert.equal(target.searchParams.get("matchday_id"), "eq." + day);
-      assert.equal(target.searchParams.get("status"), "eq.scheduled");
+      assert.equal(target.searchParams.get("status"), "in.(scheduled,live,halftime)");
       return Response.json([{ id: game, home: { name: "Famalicão" }, away: { name: "Porto" },
         links: [{ article_id: "other", home_coach: "Ricardo Silva" }] }]);
     }

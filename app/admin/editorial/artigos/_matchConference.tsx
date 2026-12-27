@@ -11,7 +11,7 @@ type Fixture = {
 const url = "/api/admin/editorial/artigos/conferencias";
 const messages: Record<string, string> = {
   invalid: "Confirma a jornada, a publicação, a fotografia e o nome do treinador.",
-  closed: "Os onzes ou o direto já substituíram a antevisão.",
+  closed: "O jogo já não admite ligações de antevisão.",
   occupied: "Já existe uma peça para esse treinador. Revê a ligação anterior.",
   changed: "Outro editor alterou esta ligação. Volta a consultar os jogos.",
   unavailable: "Não foi possível confirmar a ligação. Consulta os jogos antes de repetir.",
@@ -43,7 +43,7 @@ export default function MatchConferenceEditor({ article, day }: { article: strin
       if (!Array.isArray(items)) throw new Error();
       setFixtures(items);
       choose(items.find(f => f.revision));
-      if (!items.length) setMessage("Esta jornada já não tem jogos agendados.");
+      if (!items.length) setMessage("Esta jornada já não tem jogos agendados ou em curso.");
     } catch { setMessage("Não foi possível carregar os jogos."); }
     finally { setBusy(false); }
   }
@@ -72,7 +72,7 @@ export default function MatchConferenceEditor({ article, day }: { article: strin
   return (
     <details className={styles.box} onToggle={e => { if (e.currentTarget.open && !fixtures.length && !busy) void load(); }}>
       <summary>CI · Conferência de imprensa na barra</summary>
-      <p>Publica uma peça por conferência e preenche apenas o nome do treinador desta peça. Com duas peças, o microfone permite escolher o treinador. A ligação termina com os onzes ou o direto.</p>
+      <p>Publica uma peça por conferência e preenche apenas o nome do treinador desta peça. Com duas peças, o microfone permite escolher o treinador. O microfone fica disponível até ao apito final, incluindo o intervalo e os descontos.</p>
       <form onSubmit={e => { e.preventDefault(); if (!busy && game && (home.trim() || away.trim())) void save(false); }}>
         <fieldset disabled={busy}>
           {fixtures.length ? (

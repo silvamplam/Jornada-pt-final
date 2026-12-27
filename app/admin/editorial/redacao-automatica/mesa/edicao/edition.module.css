@@ -1,0 +1,71 @@
+.page {
+  --ink: #162e24;
+  --green: #15583b;
+  --muted: #52665c;
+  --rule: #d3dad2;
+  min-height: 100vh;
+  background: #f5f5ef;
+  padding: 0 clamp(12px,4vw,48px) 55px;
+  color: var(--ink);
+  font: 14px/1.5 system-ui,sans-serif;
+  accent-color: var(--green);
+}
+.page, .page * { box-sizing: border-box; }
+.wrap { margin: auto; max-width: 1140px; }
+.page :is(h1,h2,h3,p) { margin: 0; overflow-wrap: anywhere; }
+.page h1,.page h2 { font-family: Georgia,serif; line-height: 1.18; letter-spacing: -.025em; }
+.page h1 { font-size: clamp(30px,4vw,42px); margin: 4px 0 7px; }
+.page h2 { font-size: 23px; }
+.page h3 { margin-top: 24px; }
+.page a { color: var(--green); font-weight: 650; text-decoration: none; }
+.page h2 a, .rail a { color: inherit; }
+.page a:hover { text-decoration: underline; }
+.page :is(a,button,input):focus-visible { outline: 3px solid #be711c; outline-offset: 3px; }
+.page button,.page .primary,.page input[type=search] {
+  font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; border: 1px solid #bbc9bf;
+  border-radius: 5px; background: white; padding: 9px 13px; color: var(--ink);
+}
+.page button:hover { border-color: var(--green); }
+.page button:disabled { opacity: .6; cursor: progress; }
+.page input[type=search] { cursor: auto; width: 100%; padding: 12px; font-size: 15px; font-weight: 400; }
+.page .primary { color: white; background: var(--green); border-color: var(--green); }
+.nav,.header,.actions,.meta,.tabs,.filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.nav { gap: 18px; font-size: 13px; padding: 18px 0; border-bottom: 3px solid var(--ink); }
+.nav a:first-child { margin-right: auto; }
+.header { padding: 26px 0; gap: 14px; justify-content: space-between; }
+.header p,.rail b { color: var(--green); font-size: 12px; font-weight: 750; letter-spacing: .045em; text-transform: uppercase; }
+.header span,.page .note,.old,.meta { color: var(--muted); font-size: 13px; }
+.tabs { gap: 2px; border-bottom: 1px solid var(--rule); }
+.tabs button { padding: 11px 16px; background: transparent; border: none; border-radius: 0; border-bottom: 3px solid transparent; font-size: 15px; }
+.tabs button[aria-pressed=true] { border-color: var(--green); color: var(--green); }
+.tabs span { display: inline-block; font-size: 12px; padding: 1px 6px; background: #e2e8de; border-radius: 4px; }
+.status:not(:empty), .page .notice,.page .warning { padding: 12px; margin: 14px 0; background: #e2eee3; color: #134a31; }
+.page .warning, .page .hint { background: #fff3d8; color: #70430e; }
+.grid { display: grid; grid-template-columns: minmax(0,1fr) 315px; gap: clamp(22px,4vw,52px); align-items: start; padding-top: 26px; }
+.filters { margin: 13px 0; gap: 5px; }
+.filters button { padding: 5px 10px; font-size: 12px; }
+.filters button[aria-pressed=true] { color:white; background:var(--ink); border-color: var(--ink); }
+.page .note { margin: 10px 0 18px; }
+.story { padding: 17px 0; border-top: 1px solid var(--rule); }
+.story h2 { font-size: 21px; margin: 5px 0 8px; }
+.story p,.rail p { margin: 4px 0 8px; }
+.story b { color: var(--green); }
+.story .hint { padding: 7px 10px; font-size: 13px; }
+.story .actions { justify-content: space-between; font-size: 13px; }
+.rail { background: #fff; border: 1px solid var(--rule); min-width: 0; padding: 0 20px; }
+.rail section { padding: 19px 0; }
+.rail section + section { border-top: 2px solid var(--ink); }
+.rail h2 { margin-bottom: 12px; }
+.rail p { line-height: 1.35; }
+.rail b { font-size: 11px; }
+.rail div + div { border-top: 1px solid var(--rule); padding-top: 6px; }
+@media (max-width:780px) {
+  .grid { grid-template-columns: minmax(0,1fr); padding-top: 16px; }
+  .nav { gap: 10px 14px; }
+  .nav a:first-child { flex-basis: 100%; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; }
+  .tabs button { text-align: left; padding: 8px; font-size: 14px; }
+  .page h2 { font-size:20px; }
+  .rail { display:flex; flex-direction:column; }
+  .rail section:last-child { order:-1; border-top:none; border-bottom:2px solid var(--ink); }
+}

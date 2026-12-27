@@ -4,7 +4,6 @@ import PublicMasthead from "@/components/public/PublicMasthead";
 import { PublicEditorialLayout, type PublicEditorialHighlight, type PublicEditorialLatestNews } from "@/components/public/PublicEditorialLayout";
 import PublicHorizontalNewsStrip from "@/components/public/PublicHorizontalNewsStrip";
 import { readMatchSummariesForDays } from "@/lib/public-match-strip-summaries.server";
-import { fetchStripRows } from "@/lib/match-conference-rows";
 import type { PressLink } from "@/lib/match-press-links";
 import { readPublicMatchChronicleLinks } from "@/lib/public-match-chronicles";
 import PublicMatchStrip, { type PublicMatchStripMatch } from "@/components/public/PublicMatchStrip";
@@ -341,10 +340,11 @@ async function readHomeFeaturedMatches(): Promise<FeaturedStripMatch[]> {
     return [];
   }
 
-  const strip = await fetchStripRows<HomeMatchRow>(
-    `matches?select=id,competition_id,season_id,matchday_id,home_team_id,away_team_id,scheduled_date,kickoff_at,status,minute,live_revision,live_started_at,live_base_minute,is_clock_running,home_score,away_score,broadcast_channel_id,match_press_links&id=${inFilter(matchIds)}`,
-  ).catch(() => []);
-  const matchesById = new Map(strip.map(row => [row.id, row]));
+  const matchesById = await readRowsById<HomeMatchRow>(
+    "matches",
+    "id,matchday_id,home_team_id,away_team_id,scheduled_date,kickoff_at,status,minute,live_revision,live_started_at,live_base_minute,is_clock_running,home_score,away_score,broadcast_channel_id,match_press_links",
+    matchIds
+  );
   const matches = Array.from(matchesById.values());
   const [teamsById, matchdaysById, broadcastChannelsByMatchId] = await Promise.all([
     readRowsById<HomeTeamRow>(

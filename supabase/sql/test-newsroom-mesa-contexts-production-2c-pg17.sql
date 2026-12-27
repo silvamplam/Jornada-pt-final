@@ -122,7 +122,7 @@ begin
     'public.newsroom_mesa_consolidate_publication_v4(uuid)'::regprocedure
   ) into v_definition;
   if v_definition not ilike '%newsroom_mesa_consolidate_publication_v3%'
-    or v_definition not ilike '%source_scope not in (''workspace'', ''context'')%'
+    or v_definition !~* $scope$\mv_source_scope\s+not\s+in\s*\(\s*'workspace'\s*,\s*'context'\s*\)$scope$
     or v_definition not ilike '%newsroom_mesa_production_context_items%'
     or v_definition not ilike '%newsroom_editorial_theme_articles%'
   then

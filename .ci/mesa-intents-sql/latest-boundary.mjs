@@ -18,6 +18,7 @@ const DAY='b0000000-0000-4000-8000-000000000902';
 const definitions=JSON.parse(readFileSync(out+'/latest-definitions.json','utf8'));
 h.sql('create schema if not exists intent_test;');
 h.rpcNames.add('set_matchday_latest_news_settings_v15');h.rpcNames.add('normalize_matchday_latest_news_order');
+h.rpcNames.add('newsroom_latest_positions_v1');
 h.tableNames.add('matchday_latest_news');
 const originalFetch=globalThis.fetch;
 const placementCalls=[];
@@ -57,7 +58,7 @@ function report(){writeFileSync(out+'/latest-boundary-report.json',JSON.stringif
  definitions,placementCalls,forbidden:h.forbidden,boundaries:['strict PostgREST over IPC; real SQL functions/Latest and bank writes','thematic allocation and full public-page rendering are not changed or certified by this suite']},null,2));}
 await test('Milan/Amorim null-jornada UPDATE + Pote: only NEW enters real Latest and bank',async()=>{
  const f=h.fixture(),before=h.record('editorial_articles',f.articles[0]),p=await h.prepare(f,{independent:true}),pkg=await h.makePackage(p);
- const payload=h.publicationPayload(p,pkg);assert.equal((await publish(payload)).ok,true);
+ const payload=h.publicationPayload(p,pkg),result=await publish(payload);assert.equal(result.ok,true,JSON.stringify(result));
  const old=h.record('editorial_articles',f.articles[0]);assert.equal(old.slug,before.slug);assert.equal(old.matchday_id,null);
  const n=p.outputs.find(o=>o.kind==='new'),fresh=h.record('editorial_articles',n.outputId),link='/noticias/'+fresh.slug;
  assert.equal(latest().filter(r=>r.link_url===link).length,1);assert.equal(latest().filter(r=>r.link_url==='/noticias/'+old.slug).length,0);
@@ -90,14 +91,23 @@ await test('Failure on the second real Latest insert rolls back both Latest and 
      and nextval('intent_test.${sequence}')=2 then raise exception 'injected-latest-write-failure'; end if;
    return new; end; $$;
  create trigger latest_test_failure before insert on public.matchday_latest_news for each row execute function intent_test.fail_second_latest();`);
- let failed;
+ // Publishing already registers each article in the bank. Verify the later
+ // Latest transaction rolls back every field to that exact earlier state.
+ const bank=()=>h.rows(`select * from public.matchday_editorial_bank_items where source_id=any(${array}::text[]) order by id`);
+ const transport=globalThis.fetch;
+ let failed,beforePlacement;
+ globalThis.fetch=async (input,init)=>{
+   if(new URL(String(input)).pathname==='/rest/v1/rpc/newsroom_place_mesa_intent_latest_v1')beforePlacement=bank();
+   return transport(input,init);
+ };
  try { failed=await publish(payload); }
- finally {h.sql('drop trigger latest_test_failure on public.matchday_latest_news; drop function intent_test.fail_second_latest();');}
+ finally {globalThis.fetch=transport;h.sql('drop trigger latest_test_failure on public.matchday_latest_news; drop function intent_test.fail_second_latest();');}
  assert.equal(failed.error,'theme-continuity-latest-failed',JSON.stringify(failed));
  assert.equal(h.sql(`select last_value from intent_test.${sequence};`),'2');
  assert.equal(receiptCount(p.dossierId),0);assert.equal(events(p.dossierId),0);
  for(const id of ids){const a=h.record('editorial_articles',id);assert.ok(a);assert.equal(latest().filter(r=>r.link_url==='/noticias/'+a.slug).length,0);}
- assert.equal(h.rows(`select * from public.matchday_editorial_bank_items where source_id=any(${array}::text[])`).length,0);
+ assert.deepEqual(beforePlacement.map(r=>r.source_id).sort(),[...ids].sort());
+ assert.deepEqual(bank(),beforePlacement);
  assert.ok((await publish(payload)).ok);
  for(const id of ids){const a=h.record('editorial_articles',id);assert.equal(latest().filter(r=>r.link_url==='/noticias/'+a.slug).length,1);}
  assert.equal(receiptCount(p.dossierId),2);assert.equal(events(p.dossierId),1);
@@ -229,11 +239,13 @@ await test('Atomic projection matches the unchanged TS presentation, including w
   assert.deepEqual({title:row.title,subtitle:row.subtitle,imageUrl:row.image_url,label:row.time_label,linkUrl:row.link_url},projection);
  }
 });
-await test('Unchanged legacy Latest writer still inserts and updates the same entry and bank',async()=>{
+await test('Latest positions RPC finds the same entry for a second write and preserves the bank',async()=>{
  const f=h.fixture();h.sql(`update public.editorial_articles set matchday_id=${h.q(DAY)},scope='matchday' where id=${h.q(f.articles[0])};`);
+ const start=h.calls.length;
  const a=h.record('editorial_articles',f.articles[0]);await app.ensurePublishedArticlesInLatestBatch([a]);
  const row=latest().find(r=>r.link_url==='/noticias/'+a.slug);assert.ok(row);
  const modified={...a,title:'Título legado revisto'};await app.ensurePublishedArticlesInLatestBatch([modified]);
+ assert.equal(h.calls.slice(start).filter(x=>x.path==='rpc/newsroom_latest_positions_v1'&&x.method==='GET').length,2);
  const again=latest().filter(r=>r.link_url==='/noticias/'+a.slug);assert.equal(again.length,1);assert.equal(again[0].id,row.id);assert.equal(again[0].title,modified.title);
  assert.equal(h.rows(`select * from public.matchday_editorial_bank_items where source_id=${h.q(a.id)}`).length,1);
 });
