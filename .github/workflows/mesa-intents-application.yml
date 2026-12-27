@@ -27,7 +27,8 @@ permissions:
   contents: read
 jobs:
   application-sql:
-    runs-on: ubuntu-latest
+    # Playwright 1.57 instala o Chromium em 24.04, mas não em 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       NEXT_TELEMETRY_DISABLED: '1'
