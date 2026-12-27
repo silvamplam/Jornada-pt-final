@@ -108,35 +108,6 @@ function isScheduledStatus(status?: string | null) {
   return !normalized || normalized === "scheduled";
 }
 
-type FocusMatch = {
-  status?: string | null;
-  kickoff_at?: string | null;
-};
-
-// Só a mudança de estado retira um jogo da fila. A hora serve para ordenar
-// os encontros, incluindo os remarcados, nunca para presumir o apito final.
-export function getPublicMatchStripFocus<T extends FocusMatch>(
-  matches: readonly T[], currentMatchday?: boolean
-): T | null {
-  let next: T | null = null;
-  let nextTime = Infinity;
-  for (const match of matches) {
-    const kind = statusKind(match.status);
-    if (kind === "live" || kind === "halftime") return match;
-    if (!isScheduledStatus(match.status) || !match.kickoff_at) continue;
-    const time = Date.parse(match.kickoff_at);
-    if (time < nextTime) {
-      next = match;
-      nextTime = time;
-    }
-  }
-  if (next) return next;
-  // Conservar o último resultado na jornada viva, sem deslocar a histórica.
-  return currentMatchday && matches.length && matches.every(m => statusKind(m.status) === "finished")
-    ? matches[matches.length - 1]
-    : null;
-}
-
 export function formatPublicMatchStripScore(
   homeScore?: number | null,
   awayScore?: number | null
