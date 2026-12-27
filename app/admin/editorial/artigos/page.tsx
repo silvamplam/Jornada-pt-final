@@ -1,3 +1,5 @@
+import { ResponsibilityFields } from "./_responsibilityFields";
+import Responsibility from "./_responsibility";
 import MatchConferenceEditor from "./_matchConference";
 import { fetchSupabaseAdminTable } from "@/lib/supabase";
 import { singleLink } from "@/lib/editorial-chronicle";
@@ -1213,8 +1215,10 @@ export default async function AdminEditorialArticlesPage({ searchParams }: PageP
               </p>
             ) : null}
 
+            {selectedArticle && <Responsibility key={selectedArticle.id} article={selectedArticle.id} />}
             {selectedArticle || canCreate ? (
               <ArticleEditorForm
+                responsibilityFields={<ResponsibilityFields key={selectedArticle?.id ?? "new"} />}
                 mode={isEditing ? "edit" : "create"}
                 article={selectedArticle}
                 competitions={context.competitions}

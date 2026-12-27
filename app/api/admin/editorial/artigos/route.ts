@@ -1,3 +1,5 @@
+import { withArticleResponsibility } from "@/lib/editorial-responsibility.server";
+import { declarationFromForm } from "@/lib/editorial-responsibility";
 import {
   ARTICLE_ADMIN_PATH,
   articleAdminRedirect,
@@ -565,11 +567,11 @@ export async function POST(request: Request) {
     }
 
     if (actionType === "create_article") {
-      return await createArticle(formData);
+      return await withArticleResponsibility(request, "editor", declarationFromForm(formData), () => createArticle(formData));
     }
 
     if (actionType === "update_article") {
-      return await updateArticle(formData);
+      return await withArticleResponsibility(request, "editor", declarationFromForm(formData), () => updateArticle(formData));
     }
 
     if (actionType === "delete_article") {

@@ -1,0 +1,33 @@
+.panel,.fields {
+  background:white; border:1px solid #d5dee6; border-radius:8px; padding:14px 16px;
+  color:#182739; text-align:left; font-size:14px; line-height:1.45; overflow-wrap:anywhere; min-width:0;
+}
+.panel { margin:0 0 16px; }
+.panel summary,.fields summary { font-weight:650; cursor:pointer; }
+.panel>summary span { color:#576877; margin-left:8px; font-size:12px; font-weight:500; }
+.panel small,.panel time,.muted,.fields p,.head p { color:#526372; font-size:13px; font-weight:400; }
+.panel small { display:block; }
+.panel h3 { margin:20px 0 8px; font-size:16px; }
+.panel p,.fields p { margin:10px 0; }
+.head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.panel button { background:#173952; color:white; border:0; border-radius:5px; font:inherit; cursor:pointer; padding:7px 12px; white-space:nowrap; }
+.panel button:disabled { opacity:.65; }
+.row { display:grid; grid-template-columns:minmax(135px,28%) minmax(0,1fr); align-items:start; gap:8px; padding:9px 0; border-top:1px solid #e1e7eb; }
+.event,.sources { border-top:1px solid #d5dee6; padding:10px 0; }
+.event summary span,.event summary strong { margin-left:9px; }
+.event summary span { font-weight:400; }
+.event summary small { margin:4px 0 0 17px; }
+.event[open] summary { padding-bottom:8px; }
+.diff { background:#f4f7f9; padding:9px 12px; margin:6px 0; border-left:3px solid #698498; }
+.diff span { font-weight:600; display:inline-block; min-width:58px; }
+.diff div { padding-top:4px; white-space:pre-wrap; }
+.fields fieldset { display:grid; gap:10px; padding:0; border:none; margin:0; min-width:0; }
+.fields .entry { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:10px; }
+.fields label { display:grid; gap:4px; margin:0; min-width:0; font-size:13px; font-weight:600; }
+.fields label input,.fields label select { font:inherit; font-weight:400; border-radius:5px; border:1px solid #c1ccd5; padding:8px; color:#152b3e; background:white; min-width:0; width:100%; box-sizing:border-box; }
+@media(max-width:620px){
+  .head {display:block}
+  .row { grid-template-columns:1fr; gap:3px; }
+  .event summary span { display:block; margin:3px 0 0 17px; }
+  .panel,.fields { padding:12px; }
+}

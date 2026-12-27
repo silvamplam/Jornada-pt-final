@@ -1,4 +1,5 @@
 import "server-only";
+import { articleResponsibilityHeaders } from "@/lib/editorial-responsibility.server";
 import { requirePublishableEditorialImage } from "../editorial-image-publication.server";
 import { fetchSupabaseAdminTable, writeSupabaseAdminReturning } from "@/lib/supabase";
 import { mesaProductionIntentsService } from "./newsroom-mesa-production-intents-service-internal";
@@ -11,7 +12,10 @@ export const mesaIntentService = mesaProductionIntentsService({
       const article = args.p_article as { id: string; imageUrl: string | null };
       await requirePublishableEditorialImage(article.imageUrl, article.id);
     }
-    return writeSupabaseAdminReturning<unknown>(`rpc/${name}`, { method: "POST", body: JSON.stringify(args) });
+    return writeSupabaseAdminReturning<unknown>(`rpc/${name}`, {
+      method: "POST", body: JSON.stringify(args),
+      ...(name === "newsroom_publish_mesa_intent_output_v2" && { headers: articleResponsibilityHeaders() }),
+    });
   },
   get: (name, args) => fetchSupabaseAdminTable<unknown>(`rpc/${name}?${new URLSearchParams(args)}`),
 });

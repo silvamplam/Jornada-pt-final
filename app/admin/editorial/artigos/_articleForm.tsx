@@ -60,6 +60,7 @@ export type MatchdayOption = {
 const DEFAULT_ARTICLE_AUTHOR = "Silvestre Chícharo";
 
 type ArticleEditorFormProps = {
+  responsibilityFields?: React.ReactNode;
   mode: "create" | "edit";
   article?: EditorialArticle | null;
   competitions: CompetitionOption[];
@@ -427,6 +428,7 @@ export function ArticleEditorForm({
   seasons,
   matchdays,
   message,
+  responsibilityFields,
   returnTo,
 }: ArticleEditorFormProps) {
   const publicHref = publicArticleHref(article?.slug);
@@ -674,6 +676,8 @@ export function ArticleEditorForm({
           ) : null}
         </label>
       </details>
+
+      {responsibilityFields}
 
       <div className="article-admin-form-actions">
         <a className="article-admin-secondary" href="/admin/editorial/artigos">

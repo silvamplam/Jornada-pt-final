@@ -1,3 +1,4 @@
+import { withArticleResponsibility } from "@/lib/editorial-responsibility.server";
 import { mesaProductionIntentSlots, sameMesaIntentJson } from "@/lib/redacao-automatica/newsroom-mesa-production-intents-contract";
 import { mesaIntentService } from "@/lib/redacao-automatica/newsroom-mesa-production-intents-service";
 import { NextResponse } from "next/server";
@@ -83,6 +84,7 @@ type BatchArticlePayload = Readonly<{
 }>;
 
 type BatchPublicationPayload = Readonly<{
+  responsibility?: unknown;
   action?: unknown;
   historicalMatchdayIds?: unknown;
   matchdayId?: unknown;
@@ -2283,10 +2285,10 @@ export async function POST(request: Request) {
     return preflightPublication(payload);
   }
   if (action === "publish_item") {
-    return publishItem(payload);
+    return withArticleResponsibility(request, "batch", payload.responsibility, () => publishItem(payload));
   }
   if (action === "publish_theme_continuity") {
-    return publishThemeContinuityBatch(payload);
+    return withArticleResponsibility(request, "batch", payload.responsibility, () => publishThemeContinuityBatch(payload));
   }
 
   if (action === "finalize_batch") {
@@ -2323,7 +2325,7 @@ export async function POST(request: Request) {
     }
   }
   if (action === "reconcile_source_times") {
-    return reconcileSourcePackageTimes(payload);
+    return withArticleResponsibility(request, "batch", undefined, () => reconcileSourcePackageTimes(payload));
   }
 
   return jsonError("invalid-action");

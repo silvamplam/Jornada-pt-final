@@ -1,4 +1,5 @@
 import "server-only";
+import { articleResponsibilityHeaders } from "@/lib/editorial-responsibility.server";
 
 import { randomUUID } from "node:crypto";
 import { requirePublishableEditorialImage } from "./editorial-image-publication.server";
@@ -75,6 +76,7 @@ async function writeChronicle(
     "rpc/save_editorial_match_chronicle",
     {
       method: "POST",
+      headers: articleResponsibilityHeaders(),
       body: JSON.stringify({
         p_article: article,
         p_create: "created_at" in article,
@@ -133,6 +135,7 @@ const service = createEditorialArticleService({
       "editorial_articles?select=id,slug",
       {
         method: "POST",
+        headers: articleResponsibilityHeaders(),
         body: JSON.stringify(payload),
       },
     );
@@ -147,6 +150,7 @@ const service = createEditorialArticleService({
       `editorial_articles?id=eq.${encodeURIComponent(articleId)}`,
       {
         method: "PATCH",
+        headers: articleResponsibilityHeaders(),
         body: JSON.stringify(payload),
       },
     );

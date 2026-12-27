@@ -1,5 +1,7 @@
 "use client";
 
+import { ResponsibilityFields } from "../../artigos/_responsibilityFields";
+import type { Declaration } from "@/lib/editorial-responsibility";
 import BackofficeImage from "@/components/admin/BackofficeImage";
 import { completeEditorialImagePreviews } from "@/lib/editorial-image-preview-upload";
 import { mesaProductionIntentSlots } from "@/lib/redacao-automatica/newsroom-mesa-production-intents-contract";
@@ -1142,6 +1144,7 @@ export default function BatchPreflightClient({
   ] = useState<Readonly<Record<string, number>>>({});
   const [imagePreviewUrls, setImagePreviewUrls] = useState<ReadonlyMap<File, string>>(new Map());
   const [author, setAuthor] = useState(DEFAULT_BATCH_AUTHOR);
+  const [responsibility, setResponsibility] = useState<Declaration>({});
   const [sourcePackage, setSourcePackage] = useState<EditorialBatchTransferSourcePackage | null>(null);
   const [isCheckingPublication, setIsCheckingPublication] = useState(false);
   const [preflightRetryVersion, setPreflightRetryVersion] = useState(0);
@@ -1895,6 +1898,7 @@ export default function BatchPreflightClient({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         action: "publish_item",
+        responsibility,
         matchdayId,
         author: author.trim(),
         article,
@@ -1988,6 +1992,7 @@ export default function BatchPreflightClient({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         action: "publish_theme_continuity",
+        responsibility,
         matchdayId,
         author: author.trim(),
         articles: preflight.articles,
@@ -2543,6 +2548,7 @@ export default function BatchPreflightClient({
             onChange={(event) => handleAuthorChange(event.target.value)}
           />
         </label>
+        <ResponsibilityFields batch disabled={isPublishing} onChange={setResponsibility} />
       </section>
 
       <section className={styles.panel} aria-labelledby="batch-articles-input-title">

@@ -1,6 +1,7 @@
 import { mesaIntentService } from "./newsroom-mesa-production-intents-service";
 import type { MesaProductionIntentsFrozen } from "./newsroom-mesa-production-intents-contract";
 import "server-only";
+import { articleResponsibilityHeaders } from "@/lib/editorial-responsibility.server";
 import { requirePublishableEditorialImage } from "../editorial-image-publication.server";
 
 import {
@@ -521,6 +522,7 @@ export async function publishEditorialMesaOutput(input: Readonly<{
       consolidated: boolean;
     }>("rpc/newsroom_publish_mesa_output_v3", {
       method: "POST",
+      headers: articleResponsibilityHeaders(),
       body: JSON.stringify({
         p_dossier_id: input.dossierId,
         p_output_id: input.outputId,
