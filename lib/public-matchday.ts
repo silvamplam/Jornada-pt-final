@@ -1,4 +1,5 @@
 import type { PressLink } from "@/lib/match-press-links";
+import { SIDE_SELECT, type SideRow } from "@/lib/live-side-composition";
 import { PUBLIC_LATEST_NEWS_READ_LIMIT } from "@/lib/public-four-news-latest-dedup";
 import type { ClassificationMatch } from "@/lib/classification";
 import { readClassificationMatches } from "@/lib/public-classification-matches";
@@ -126,6 +127,7 @@ export type PublicMatchdayEditorialCarryover = {
 };
 
 export type PublicMatchdayEditorialDeskControl = {
+  sideComposition?: SideRow | null;
   isManaged: boolean;
   authorityIsManaged: boolean | null;
   faixaVisible: boolean;
@@ -434,24 +436,27 @@ function normalizeEditorialCarryover(
 async function readMatchdayEditorialDeskControl(
   matchdayId: string,
 ): Promise<PublicMatchdayEditorialDeskControl> {
-  const rows = await fetchSupabaseAdminTable<{
+  type Desk = {
+    side?: SideRow | null;
     is_managed: boolean;
     faixa_visible: boolean;
     revision: number;
     live_public_zone_order: unknown;
     carryover_source_composition_id: string | null;
     carryover_snapshot: unknown;
-  }>(
-    `matchday_editorial_desk_control?select=is_managed,faixa_visible,revision,live_public_zone_order,carryover_source_composition_id,carryover_snapshot&matchday_id=eq.${encodeURIComponent(
-      matchdayId,
-    )}&limit=1`,
-  ).catch(() => []);
+  };
+  const base = "matchday_editorial_desk_control?select=is_managed,faixa_visible,revision,live_public_zone_order,carryover_source_composition_id,carryover_snapshot";
+  const filter = `&matchday_id=eq.${encodeURIComponent(matchdayId)}&limit=1`;
+  // Keep the original desk intact if the relation is missing during a rollout.
+  const rows = await fetchSupabaseAdminTable<Desk>(base + "," + SIDE_SELECT + filter)
+    .catch(() => fetchSupabaseAdminTable<Desk>(base + filter).catch(() => []));
 
   const control = rows[0] ?? null;
 
   if (control) {
     return {
       isManaged: control.is_managed === true,
+      sideComposition: control.is_managed ? control.side ?? null : null,
       authorityIsManaged: control.is_managed,
       faixaVisible: control.faixa_visible !== false,
       revision: Number.isSafeInteger(control.revision)

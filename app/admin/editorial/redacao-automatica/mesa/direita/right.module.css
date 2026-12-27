@@ -1,0 +1,124 @@
+@font-face {
+  font-family: "Jornada Papel Titulo";
+  src: url("../../../../../../components/public/fonts/papel-dejavu-serif-bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Jornada Papel Texto";
+  src: url("../../../../../../components/public/fonts/papel-inter-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Jornada Papel Texto";
+  src: url("../../../../../../components/public/fonts/papel-inter-bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+.page {
+  --ink: #0c2b43;
+  --rule: #d3dee6;
+  min-height: 100vh;
+  background: #f6f8fa;
+  color: var(--ink);
+  font: 14px/1.45 "Jornada Papel Texto", Arial, sans-serif;
+  padding: 0 clamp(12px, 3vw, 48px) 40px;
+  accent-color: #14546e;
+}
+.page *, .page { box-sizing: border-box; }
+.page :is(h1, h2, p, fieldset) { margin: 0; }
+.page :is(a, button, select, input, textarea):focus-visible { outline: 2px solid #177b9a; outline-offset: 3px; }
+.page a { color: #155878; text-decoration: none; font-weight: 700; }
+.page a:hover { text-decoration: underline; }
+.page :where(button, select, textarea, input[type="search"]) {
+  border-radius: 5px;
+  border: 1px solid #c1d0da;
+  font: inherit;
+  color: var(--ink);
+  background: white;
+  padding: 8px 11px;
+  max-width: 100%;
+}
+.page :is(button,select) { cursor: pointer; font-size: 13px; font-weight: 700; }
+.page select { padding-right: 21px; }
+.page button:disabled { opacity: .46; cursor: default; }
+.page button:enabled:hover { background: #eff6fa; border-color: #155878; }
+.page button.primary { background: #092e49; color: white; border-color: #092e49; }
+.page button.primary:enabled:hover { background: #124e6b; }
+.page label { color: #304b5e; font-size: 13px; font-weight: 700; }
+.page textarea { display: block; width: 100%; margin-top: 6px; resize: vertical; font-size: 15px; font-weight: 400; }
+.page input { margin: 0; vertical-align: middle; }
+.top, .workspace, .notice { margin: 0 auto; max-width: 1110px; }
+.top, .top nav, .row, .buttons, .tools, .extra label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.top { padding: 18px 0; justify-content: space-between; font-size: 13px; }
+.top nav { gap: 22px; }
+.workspace { display: grid; grid-template-columns: minmax(0,1fr) 336px; gap: clamp(18px, 3vw, 40px); align-items: start; }
+.controls, .preview, .notice { min-width: 0; border: 1px solid var(--rule); border-radius: 9px; background: white; }
+.controls, .notice { padding: clamp(16px, 2.5vw, 32px); }
+.kicker { font-weight: 700; font-size: 12px; color: #536978; }
+.page h1 { font: 700 28px/1.16 "Jornada Papel Titulo", Georgia, serif; margin: 6px 0 12px; letter-spacing: -.035em; }
+.original { display: inline-block; margin-bottom: 6px; overflow-wrap: anywhere; }
+.hint, .summary, .info, .warning { font-size: 12.5px; line-height: 1.5; color: #4a6374; }
+.controls fieldset { display: grid; gap: 16px; border: 0; padding: 0; min-width: 0; margin-top: 20px; }
+.tools { gap: 14px; padding: 14px 0; border-block: 1px solid var(--rule); }
+.tools label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.extra { padding-top: 12px; border-top: 1px solid #e4ecf1; }
+.extra .row > :last-child:not(:first-child) { margin-left: auto; }
+.extra textarea { margin-top: 10px; }
+.sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.slider { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.slider input { grid-column: 1/-1; width: 100%; min-width: 0; cursor: pointer; }
+.slider output { color: var(--ink); font-variant-numeric: tabular-nums; }
+.buttons { padding-top: 18px; border-top: 1px solid var(--rule); }
+.buttons .primary { margin-left: auto; }
+.preview { overflow: hidden; position: sticky; top: 10px; }
+.preview .row { justify-content: space-between; padding: 12px 16px; }
+.paper {
+  position: relative;
+  min-height: 560px;
+  padding: 0 max(0px, (100% - 207.2px) / 2) 12px;
+  zoom: 1.25;
+  background: linear-gradient(#eeeae1, #faf9f6 76%, #fff);
+}
+.base { position: absolute; top: 558.4px; height: 1px; border-bottom: 1px dashed #7fa8b6; inset-inline: 0; pointer-events: none; }
+.photo { overflow: hidden; border-radius: 6px; }
+.photo img { display: block; object-fit: cover; object-position: 37% center; width: 100%; height: 100%; transform-origin: 50% 15%; transform: translateY(-8px) scale(1.205); }
+.copy { padding: 12.8px 1.6px 0; display: grid; gap: 8.8px; overflow-wrap: anywhere; }
+.copy > strong {
+  font: 700 17.2px/1.185 "Jornada Papel Titulo", Georgia, serif;
+  letter-spacing: -.032em;
+  color: #101d2a;
+  text-wrap: balance;
+}
+.copy small { display: flex; align-items: center; gap: 7.2px; margin-top: 3.2px; font: 700 10.6px/1.35 "Jornada Papel Texto", Arial, sans-serif; color: #384c60; letter-spacing: -.01em; }
+.copy small::after { content: ""; height: 1px; flex: 1; background: linear-gradient(90deg, rgb(53 68 79 / 23%),transparent); }
+.summary { padding: 14px 18px; border-top: 1px solid var(--rule); }
+.summary p { margin-top: 3px; }
+.warning { color: #9e2739; font-weight: 700; }
+.info { color: #13546d; }
+.dialog { border: none; border-radius: 10px; width: min(94vw, 580px); padding: 24px; max-height: 82vh; overflow-y: auto; color: var(--ink); }
+.dialog::backdrop { background: rgb(5 29 49 / .44); }
+.dialog .row { justify-content: space-between; }
+.dialog h2 { font-size: 20px; }
+.dialog form { display: flex; gap: 8px; margin-block: 16px; }
+.dialog form input { min-width: 0; flex: 1; }
+.dialog button.result { display: block; text-align: left; width: 100%; padding: 12px 6px; border: 0; border-top: 1px solid var(--rule); border-radius: 0; font-size: 15px; }
+.dialog small { display: block; font-size: 12px; color: #5b7182; margin-bottom: 4px; }
+@media (max-width: 865px) {
+  .workspace { grid-template-columns: 1fr; }
+  .preview { margin: 0 auto; width: min(100%, 336px); position: static; }
+  .buttons .primary { width: 100%; }
+}
+@media (max-width: 480px) {
+  .sliders { grid-template-columns: 1fr; gap: 12px; }
+  .top nav { gap: 12px; }
+  .page h1 { font-size: 23px; }
+  .page select { padding-right: 8px; }
+}

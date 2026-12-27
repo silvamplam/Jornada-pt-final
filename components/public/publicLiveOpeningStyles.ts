@@ -481,11 +481,11 @@ export const publicLiveOpeningStyles = `
       mask-image: var(--paper-mask);
     }
 
-    /* Keep the first visible line 26px below the photo's top edge at 125%.
+    /* Keep the first visible line 30px below the photo's top edge at 125%.
        Preserve the total padding so the photo and stories below stay put. */
     ${paperCopy} {
       --opening-title-size: clamp(24px, 2.38vw, 28px);
-      --opening-title-top: calc(26px / 1.25);
+      --opening-title-top: calc(30px / 1.25);
       --paper-padding: calc(var(--opening-title-size) * 1.13 + 8.4px);
       --paper-start: max(0px, var(--opening-title-top) - var(--opening-ink-offset, 5px));
       box-sizing: border-box;
@@ -555,7 +555,7 @@ export const publicLiveOpeningStyles = `
     }
 
     /* Margem, only the live three-column opening. At the reference scale
-       the lead starts at 33px, Últimas at 53px and a plain portrait at 80px. */
+       the lead starts at 33px, Últimas at 53px and a plain portrait at 88px. */
     ${liveWithLabel} {
       --margem-title: "Jornada Papel Titulo", Georgia, serif;
       --margem-text: "Jornada Papel Texto", Arial, sans-serif;
@@ -702,11 +702,21 @@ export const publicLiveOpeningStyles = `
       font-family: var(--margem-text);
     }
 
-    /* Start below the Últimas heading. At full width the 16px taken off
-       the portrait keep its lower edge and caption in place. */
+    /* Portrait only. At 125% its top is 55px below the lead and its
+       bottom is 20px above the base of a 411px lead. */
     ${margemSide}:has(.public-side-editorial-image > img:only-child) {
-      margin-block-start: calc(var(--opening-side-drop) + 16px / 1.25);
-      --side-frame-height: clamp(264px, 30vw - 84px, calc(374px / 1.25));
+      margin-block-start: calc(var(--opening-side-drop) + 24px / 1.25 + var(--side-top-adjust, 0px));
+      --side-frame-height: clamp(232px, 21.95vw, calc(336px / 1.25));
+    }
+
+    /* Measure against the three stories, never against a row stretched by
+       the very copy being measured. */
+    ${liveWithLabel}:has(> .public-side-editorial-block .public-side-editorial-image > img:only-child) > .public-matchday-main-column:has(.public-editorial-main-image > img:only-child) {
+      align-self: start;
+    }
+
+    ${margemSide}[data-side-composed]:has(.public-side-editorial-image > img:only-child) .public-side-editorial-inner:has(> .public-side-editorial-image) {
+      grid-template-rows: calc(var(--side-frame-height) * var(--side-scale)) auto;
     }
 
     ${margemSide} .public-side-editorial-inner:has(> .public-side-editorial-image) {

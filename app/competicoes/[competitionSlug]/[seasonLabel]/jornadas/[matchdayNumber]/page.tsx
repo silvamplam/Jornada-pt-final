@@ -63,6 +63,7 @@ import PublicMatchStrip from "@/components/public/PublicMatchStrip";
 import PublicMatchStripProvider from "@/components/public/PublicMatchStripProvider";
 import PublicOpeningScore from "@/components/public/PublicOpeningScore";
 import { projectLigaPreviews } from "@/lib/public-liga-preview-relevance";
+import { resolveSidePublication } from "@/lib/live-side-composition";
 import { openingMatchForLabel } from "@/lib/public-opening-score";
 import { readMatchSummariesForDays } from "@/lib/public-match-strip-summaries.server";
 import PublicSideAdvertisement from "@/components/public/PublicSideAdvertisement";
@@ -2713,6 +2714,11 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
   };
   const physicalHeadline = physicalOpeningItem(1);
   const physicalContext = physicalOpeningItem(5);
+  const sideScore = openingScore(physicalContext?.label);
+  const sidePublication = resolveSidePublication(
+    context.editorialDeskControl.sideComposition, physicalContext,
+    isManagedByEditorialDesk && !usePublishedReferenceComposition, Boolean(sideScore),
+  );
 
   const carryoverLiveLayoutItemBySlotType = new Map(
     (editorialCarryover?.liveLayoutItems ?? []).map(
@@ -3895,11 +3901,12 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
             label: hasAvailablePublishedReferenceComposition ? sideBlockLabel : null,
             text: sideBlockText,
             labelColor: sideBlockLabelColor,
-            title: sideBlockTitle,
+            title: sidePublication?.title ?? sideBlockTitle,
+            composition: sidePublication?.copy,
             titleColor: sideBlockTitleColor,
             author: sideBlockAuthor,
             imageUrl: sideBlockImageUrl,
-            score: openingScore(physicalContext?.label),
+            score: sideScore,
             linkUrl: sideBlockLinkUrl
           }}
           headline={{

@@ -1,9 +1,11 @@
 import PublicEditorialImage from "./PublicEditorialImage";
 import { publicLiveOpeningStyles } from "./publicLiveOpeningStyles";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { excludeSelectedEditorialItemsFromLatest } from "@/lib/public-four-news-latest-dedup";
 import { editorialImageFramingProps } from "@/lib/editorial-image-framing";
 import PublicContextPostTitle from "./PublicContextPostTitle";
+import LiveSideCopy from "./LiveSideCopy";
+import { PORTRAIT, type SideCopy } from "@/lib/live-side-composition";
 import PublicLatestNewsBlock from "./PublicLatestNewsBlock";
 import PublicOpeningTitle from "./PublicOpeningTitle";
 import PublicLiveCopy, { LiveHeadline } from "./PublicLiveCopy";
@@ -32,6 +34,7 @@ export type PublicEditorialLatestNews = {
 };
 
 export type PublicSideBlockData = {
+  composition?: SideCopy;
   score?: ReactNode;
   isPublished: boolean;
   label?: string | null;
@@ -830,7 +833,12 @@ export function PublicSideBlock({
   constrainTextToMainColumn?: boolean;
 }) {
   return (
-    <aside className="public-matchday-feature public-side-editorial-block" aria-label={ariaLabel}>
+    <aside className="public-matchday-feature public-side-editorial-block" aria-label={ariaLabel}
+      data-side-composed={data.composition ? "true" : undefined}
+      style={data.composition ? {
+        "--side-top-adjust": (data.composition.top - PORTRAIT.top) / 1.25 + "px",
+        "--side-scale": data.composition.height / PORTRAIT.height,
+      } as CSSProperties : undefined}>
       {sectionTitle ? <h3 className="public-context-title">{sectionTitle}</h3> : null}
       <div className="public-side-editorial-inner">
         {data.isPublished ? (
@@ -861,7 +869,9 @@ export function PublicSideBlock({
                 )
               ) : null}
               {data.author ? <small>{data.author}</small> : null}
-              {data.text ? (
+              {data.composition ? (
+                data.composition.lines.length ? <LiveSideCopy copy={data.composition} /> : null
+              ) : data.text ? (
                 <PublicContextPostTitle text={data.text} constrainToMainColumn={constrainTextToMainColumn} />
               ) : null}
             </div>
@@ -1149,6 +1159,7 @@ export function PublicEditorialLayout({
         ...(showHeadline ? [headline] : []),
         ...belowHeadline.highlights,
         ...(hasSideBlock ? [sideBlock] : []),
+        ...(hasSideBlock ? sideBlock.composition?.lines.map(line => ({ linkUrl: line.href })) ?? [] : []),
       ])
     : [];
   const hasLatestNews = visibleLatestNews.length > 0;
