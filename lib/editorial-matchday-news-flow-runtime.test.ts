@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   ensurePublishedArticleInLatest,
+  ensurePublishedArticlesInLatestBatch,
   finalizePublishedArticlesInLatestBatch,
 } from "@/lib/editorial-matchday-news-flow";
 
@@ -22,6 +23,11 @@ const article = {
   created_at: "2026-09-05T10:00:00.000Z",
   matchday_id: matchdayId,
   status: "published",
+};
+
+const position = {
+  article: articleId, matchday_id: matchdayId, path: "/noticias/" + article.slug,
+  latest_id: null, next_position: 1002,
 };
 
 type RecordedRequest = Readonly<{
@@ -88,8 +94,8 @@ test("create de lote entra em Ultimas sem placement e finalize completa", async 
     if (url.includes("editorial_articles?")) {
       return Response.json([article]);
     }
-    if (url.includes("matchday_latest_news?") && method === "GET") {
-      return Response.json([]);
+    if (url.includes("rpc/newsroom_latest_positions_v1?") && method === "GET") {
+      return Response.json([position]);
     }
     return new Response(null, { status: 204 });
   });
@@ -102,6 +108,9 @@ test("create de lote entra em Ultimas sem placement e finalize completa", async 
     mock.restore();
   }
 
+  const insert = mock.requests.find(r => r.url.endsWith("/matchday_latest_news") && r.method === "POST");
+  assert.equal((insert?.body as { sort_order: number }).sort_order, 1002);
+  assert.equal(mock.requests.some(r => r.url.includes("/matchday_latest_news?select=")), false);
   assert.equal(
     mock.requests.filter(({ url, method }) => (
       url.includes("/matchday_latest_news") && method === "POST"
@@ -129,15 +138,8 @@ test("resume atualiza a mesma row de Ultimas sem duplicar nem colocar", async ()
     if (url.includes("editorial_articles?")) {
       return Response.json([article]);
     }
-    if (url.includes("matchday_latest_news?") && method === "GET") {
-      return Response.json([{
-        id: "8a000000-0000-4000-8000-000000000201",
-        article_id: null,
-        link_url: "/noticias/boundary-runtime-article",
-        sort_order: 1,
-        status: "published",
-        created_at: "2026-09-05T10:30:00.000Z",
-      }]);
+    if (url.includes("rpc/newsroom_latest_positions_v1?") && method === "GET") {
+      return Response.json([{ ...position, latest_id: "8a000000-0000-4000-8000-000000000201" }]);
     }
     return new Response(null, { status: 204 });
   });
@@ -163,4 +165,33 @@ test("resume atualiza a mesma row de Ultimas sem duplicar nem colocar", async ()
     mock.requests.some(({ url }) => url.includes("apply_matchday_live_layout")),
     false,
   );
+});
+
+test("lote lê apenas as posições pedidas uma vez e atribui as duas seguintes", async () => {
+  const other = { ...article, id: "8a000000-0000-4000-8000-000000000102", slug: "outra" };
+  const mock = withSupabaseFetch((url, method) => {
+    if (method === "GET") {
+      assert.equal(new URL(url).pathname, "/rest/v1/rpc/newsroom_latest_positions_v1");
+      assert.equal(new URL(url).searchParams.get("p_articles"), "{" + article.id + "," + other.id + "}");
+      assert.equal(new URL(url).searchParams.get("p_legacy"), "false");
+      return Response.json([{ ...position, article: other.id, path: "/noticias/outra" }, position]);
+    }
+    return new Response(null, { status: 204 });
+  });
+  try {
+    await ensurePublishedArticlesInLatestBatch([article, other]);
+    assert.equal(mock.requests.filter(r => r.method === "GET").length, 1);
+    assert.deepEqual(mock.requests.filter(r => r.url.endsWith("/matchday_latest_news"))
+      .map(r => (r.body as { sort_order: number }).sort_order), [1002,1003]);
+  } finally { mock.restore(); }
+});
+
+test("lote com uma posição ausente ou deslocada não começa a escrever", async () => {
+  for (const response of [[], [{ ...position, path: "/noticias/mudou" }]]) {
+    const mock = withSupabaseFetch(() => Response.json(response));
+    try {
+      await assert.rejects(ensurePublishedArticlesInLatestBatch([article]), /Confere o artigo/);
+      assert.deepEqual(mock.requests.map(r => r.method), ["GET"]);
+    } finally { mock.restore(); }
+  }
 });

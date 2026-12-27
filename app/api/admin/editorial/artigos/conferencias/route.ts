@@ -1,3 +1,4 @@
+import { CONFERENCE_PHASES } from "@/lib/match-press-links";
 import { isArticleAdminUuid } from "@/lib/admin-article-redirect";
 import { sameOrigin } from "@/lib/newsroom-access";
 import { fetchSupabaseAdminTable, writeSupabaseAdminReturning } from "@/lib/supabase";
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
     const games = await fetchSupabaseAdminTable<Game>(
       "matches?select=id,home:teams!home_team_id(name,public_name),away:teams!away_team_id(name,public_name),"
       + "links:match_press_conferences(article_id,home_coach,away_coach,revision)"
-      + `&matchday_id=eq.${day}&status=eq.scheduled&order=kickoff_at.asc.nullslast,id.asc&limit=50`
+      + `&matchday_id=eq.${day}&status=in.(${CONFERENCE_PHASES.join(",")})&order=kickoff_at.asc.nullslast,id.asc&limit=50`
     );
     return Response.json(games.map(game => {
       const current = game.links.find(row => row.article_id === article);

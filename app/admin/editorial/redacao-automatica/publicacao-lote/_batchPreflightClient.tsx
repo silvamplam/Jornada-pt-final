@@ -1,6 +1,6 @@
 "use client";
 
-import { editionCredits } from "@/lib/redacao-automatica/mesa-edicao";
+import { editionCredits, editionPath, saveBatchReceipt, type Receipt } from "@/lib/redacao-automatica/mesa-edicao";
 import { ResponsibilityFields } from "../../artigos/_responsibilityFields";
 import type { Declaration } from "@/lib/editorial-responsibility";
 import BackofficeImage from "@/components/admin/BackofficeImage";
@@ -1830,6 +1830,22 @@ export default function BatchPreflightClient({
   }
 
   function returnToMesaAfterSuccessfulPublication() {
+    if (matchdayId) {
+      const receipts: Receipt[] = [];
+      for (const item of publicationPlanRef.current ?? []) {
+        const saved = publicationStatesRef.current[item.key];
+        const article = preflight.articles.find(a => a.key === item.key);
+        if (saved?.status === "published" && saved.articleId && article) {
+          receipts.push({ id: saved.articleId, slug: item.slug, title: article.title, published: item.publishedAt });
+        }
+      }
+      // A storage failure after successful publication can never cause a retry.
+      try { saveBatchReceipt(window.sessionStorage, matchdayId, receipts); } catch { /* Reconcile on the server. */ }
+    }
+    if (editionDay && matchdayId === editionDay) {
+      window.location.assign(editionPath + "?lote=1");
+      return;
+    }
     window.location.assign(MESA_ROUTE);
   }
 

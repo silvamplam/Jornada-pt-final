@@ -322,6 +322,28 @@ export async function normalizeLatestNewsOrder(
 
 }
 
+type LatestPosition = {
+  article: string;
+  matchday_id: string;
+  path: string;
+  latest_id: string | null;
+  next_position: number;
+};
+
+function latestPositionsPath(ids: string[], legacy: boolean) {
+  return "rpc/newsroom_latest_positions_v1?p_articles=" + encodeURIComponent("{" + ids.join(",") + "}")
+    + "&p_legacy=" + legacy;
+}
+
+function checkedPosition(rows: LatestPosition[], article: NewsFlowArticle, path: string | null) {
+  const match = rows.find(row => row.article === article.id && row.matchday_id === article.matchday_id);
+  if (!match || match.path !== path || !Number.isSafeInteger(match.next_position) || match.next_position < 1
+      || (match.latest_id !== null && !match.latest_id)) {
+    throw new EditorialMatchdayNewsFlowError("news-flow-article-invalid", "Confere o artigo e a jornada antes de atualizar as Últimas.");
+  }
+  return match;
+}
+
 export type EnsurePublishedArticleInLatestOptions =
   Readonly<{
     deferGlobalSync?: boolean;
@@ -334,11 +356,9 @@ export async function ensurePublishedArticleInLatest(
 ) {
   const article = await readPublishedCompleteArticle(articleId, matchdayId);
   const projection = projectEditorialArticleToZone(article, "editorial_line_item");
-  const articlePath = projection.linkUrl;
-  const rows = await readLatestNewsRows(matchdayId);
-  const existing = rows.find(
-    (row) => row.article_id === articleId || Boolean(articlePath && cleanText(row.link_url) === articlePath),
-  );
+  const positions = await fetchSupabaseAdminTable<LatestPosition>(latestPositionsPath([articleId], true));
+  const position = checkedPosition(positions, article, projection.linkUrl);
+  const existing = position.latest_id;
   const now = new Date().toISOString();
 
   if (!options.deferGlobalSync) {
@@ -364,7 +384,7 @@ export async function ensurePublishedArticleInLatest(
   };
 
   if (existing) {
-    await writeSupabaseAdmin(`matchday_latest_news?id=eq.${encodeURIComponent(existing.id)}`, {
+    await writeSupabaseAdmin(`matchday_latest_news?id=eq.${encodeURIComponent(existing)}`, {
       method: "PATCH",
       body: JSON.stringify(payload),
     });
@@ -373,7 +393,7 @@ export async function ensurePublishedArticleInLatest(
       method: "POST",
       body: JSON.stringify({
         ...payload,
-        sort_order: rows.length + 1,
+        sort_order: position.next_position,
         created_at: now,
       }),
     });
@@ -421,26 +441,19 @@ export async function ensurePublishedArticlesInLatestBatch(
     return { article, projection };
   });
   const matchdayIds = [...new Set(articles.map((article) => article.matchday_id!))];
-  const rows = await fetchSupabaseAdminTable<LatestNewsRow>(
-    "matchday_latest_news"
-    + "?select=id,matchday_id,article_id,time_label,title,subtitle,image_url,link_url,sort_order,status,created_at"
-    + `&matchday_id=in.(${matchdayIds.map(encodeURIComponent).join(",")})`
-    + "&order=matchday_id.asc,sort_order.asc&limit=1000",
+  const positions = await fetchSupabaseAdminTable<LatestPosition>(
+    latestPositionsPath(articles.map(article => article.id), false),
   );
-  const nextSortOrder = new Map(matchdayIds.map((matchdayId) => [
-    matchdayId,
-    rows.reduce((maximum, row) => (
-      row.matchday_id === matchdayId ? Math.max(maximum, row.sort_order) : maximum
-    ), 0) + 1,
-  ]));
+  // Validar o lote completo antes da primeira escrita.
+  const current = new Map(projections.map(({ article, projection }) =>
+    [article.id, checkedPosition(positions, article, projection.linkUrl)] as const,
+  ));
+  const nextSortOrder = new Map(positions.map(item => [item.matchday_id, item.next_position]));
   const now = new Date().toISOString();
 
   for (const { article, projection } of projections) {
     const matchdayId = article.matchday_id!;
-    const existing = rows.find((row) => (
-      row.matchday_id === matchdayId
-      && Boolean(projection.linkUrl && cleanText(row.link_url) === projection.linkUrl)
-    ));
+    const existing = current.get(article.id)!.latest_id;
     const payload = {
       matchday_id: matchdayId,
       time_label: projection.label,
@@ -454,7 +467,7 @@ export async function ensurePublishedArticlesInLatestBatch(
       updated_at: now,
     };
     if (existing) {
-      await writeSupabaseAdmin(`matchday_latest_news?id=eq.${encodeURIComponent(existing.id)}`, {
+      await writeSupabaseAdmin(`matchday_latest_news?id=eq.${encodeURIComponent(existing)}`, {
         method: "PATCH",
         body: JSON.stringify(payload),
       });
