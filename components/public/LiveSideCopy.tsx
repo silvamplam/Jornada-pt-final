@@ -1,12 +1,14 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
-import { fitSideLines, type SideCopy } from "@/lib/live-side-composition";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { fitSideLines, SIDE_REFERENCE_SCALE, TOP_RANGE, type SideCopy } from "@/lib/live-side-composition";
 
 type Props = {
-  copy: SideCopy;
+  copy?: SideCopy;
+  className: string;
+  children: ReactNode;
   // The desk preview uses the same component, at the screenshot scale.
-  onMeasure?: (shown: number, free: number) => void;
+  onMeasure?: (shown: number, free: number, lift: number) => void;
 };
 
 const styles = `
@@ -57,32 +59,46 @@ const styles = `
   }
 `;
 
-export default function LiveSideCopy({ copy, onMeasure }: Props) {
+export default function LiveSideCopy({ copy, onMeasure, className, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
+  const points = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const node = box.current;
-    if (!node) return;
-    const container = node.closest("[data-side-preview],.public-matchday-lead-grid");
+    if (!node || (!onMeasure && !node.closest("[data-live-edition]"))) return;
+    const side = node.closest<HTMLElement>("[data-side-preview],.public-side-editorial-block");
+    const container = node.closest<HTMLElement>("[data-side-preview],.public-matchday-lead-grid");
     const boundary = container?.querySelector<HTMLElement>(
       '[data-preview-base],.public-matchday-main-column [data-editorial-slot="destaques-da-manchete"]',
     );
-    if (!boundary) return;
-    const children = Array.from(node.children) as HTMLElement[];
-    const minimum = copy.lines.some(line => line.href) ? 8.8 : 11.2;
+    if (!side || !container || !boundary) return;
+    const portrait = side.querySelector<HTMLElement>("[data-preview-photo],.public-side-editorial-image");
+    const lead = onMeasure ? side : container.querySelector<HTMLElement>(".public-cover-headline");
+    const list = points.current;
+    const items = list ? Array.from(list.children) as HTMLElement[] : [];
+    const minimum = copy?.lines.some(line => line.href) ? 8.8 : 11.2;
+    const scale = onMeasure ? SIDE_REFERENCE_SCALE : 1;
     const measure = () => {
-      children.forEach(item => { item.hidden = false; });
+      // Start from the editor's preferred position on every pass, including
+      // when a late font or a shorter headline gives space back.
+      side.style.removeProperty("--side-lift");
+      items.forEach(item => { item.hidden = false; });
       if (!onMeasure && !window.matchMedia("(min-width: 1051px)").matches) {
-        node.style.removeProperty("--side-space");
+        list?.style.removeProperty("--side-space");
         return;
       }
-      const scale = onMeasure ? 1.25 : 1;
+      const canMove = !!onMeasure || getComputedStyle(side).getPropertyValue("--side-auto-lift").trim() === "1";
+      const distance = canMove && lead && portrait
+        ? (portrait.getBoundingClientRect().top - lead.getBoundingClientRect().top) / scale : 0;
+      const limit = Math.max(0, distance - TOP_RANGE[0] / SIDE_REFERENCE_SCALE);
       const bottom = boundary.getBoundingClientRect().bottom;
-      const room = (bottom - node.getBoundingClientRect().top) / scale;
-      const heights = children.map(item => item.getBoundingClientRect().height / scale);
-      const { count, gap } = fitSideLines(heights, room, minimum, copy.fit);
-      children.forEach((item, index) => { item.hidden = index >= count; });
-      node.style.setProperty("--side-space", gap + "px");
-      onMeasure?.(count, Math.round(bottom - node.getBoundingClientRect().bottom));
+      // A regular story (or a title without an intro) has no list to fit.
+      const start = list ? list.getBoundingClientRect().top : node.getBoundingClientRect().bottom;
+      const heights = items.map(item => item.getBoundingClientRect().height / scale);
+      const { count, gap, lift } = fitSideLines(heights, (bottom - start) / scale, minimum, !!copy?.fit, limit);
+      if (lift > 0) side.style.setProperty("--side-lift", lift + "px");
+      items.forEach((item, index) => { item.hidden = index >= count; });
+      list?.style.setProperty("--side-space", gap + "px");
+      onMeasure?.(count, Math.round(bottom - node.getBoundingClientRect().bottom), Math.round(lift * scale));
     };
     let frame = 0;
     const schedule = () => {
@@ -91,23 +107,29 @@ export default function LiveSideCopy({ copy, onMeasure }: Props) {
     };
     const observer = new ResizeObserver(schedule);
     observer.observe(boundary);
-    if (node.parentElement) observer.observe(node.parentElement);
+    observer.observe(node);
+    if (portrait) observer.observe(portrait);
+    if (lead && !onMeasure) observer.observe(lead);
     window.addEventListener("resize", schedule);
     document.fonts?.addEventListener("loadingdone", schedule);
     measure();
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
+      side.style.removeProperty("--side-lift");
       window.removeEventListener("resize", schedule);
       document.fonts?.removeEventListener("loadingdone", schedule);
     };
   }, [copy, onMeasure]);
-  return <>
-    <style>{styles}</style>
-    <div className="jornada-side-points" ref={box} data-rules={copy.rules} data-fit={copy.fit}>
-      {copy.lines.map((line, i) => line.href
-        ? <a key={i} href={line.href} target={onMeasure ? "_blank" : undefined} rel={onMeasure ? "noopener" : undefined}>{line.text}</a>
-        : <span key={i}>{line.text}</span>)}
-    </div>
-  </>;
+  return <div className={className} ref={box}>
+    {children}
+    {copy && copy.lines.length > 0 && <>
+      <style>{styles}</style>
+      <div className="jornada-side-points" ref={points} data-rules={copy.rules} data-fit={copy.fit}>
+        {copy.lines.map((line, i) => line.href
+          ? <a key={i} href={line.href} target={onMeasure ? "_blank" : undefined} rel={onMeasure ? "noopener" : undefined}>{line.text}</a>
+          : <span key={i}>{line.text}</span>)}
+      </div>
+    </>}
+  </div>;
 }

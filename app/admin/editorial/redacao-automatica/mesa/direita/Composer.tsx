@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import LiveSideCopy from "@/components/public/LiveSideCopy";
 import PublicEditorialImage from "@/components/public/PublicEditorialImage";
-import { PORTRAIT, HEIGHT_RANGE, TOP_RANGE, type SideDraft, type SideCopy } from "@/lib/live-side-composition";
+import { PORTRAIT, HEIGHT_RANGE, SIDE_REFERENCE_SCALE, TOP_RANGE, type SideDraft, type SideCopy } from "@/lib/live-side-composition";
 import { findRelated, publishRight, type Choice } from "./actions";
 import type { Desk } from "./desk";
 import s from "./right.module.css";
@@ -72,9 +72,9 @@ export default function Composer({ desk }: { desk: Desk }) {
   const [message, setMessage] = useState("");
   const [problem, setProblem] = useState("");
   const [compare, setCompare] = useState(false);
-  const [size, setSize] = useState({ shown: 0, free: 0 });
-  const measure = useCallback((shown: number, free: number) => {
-    setSize(old => old.shown === shown && old.free === free ? old : { shown, free });
+  const [size, setSize] = useState({ shown: 0, free: 0, lift: 0 });
+  const measure = useCallback((shown: number, free: number, lift: number) => {
+    setSize(old => old.shown === shown && old.free === free && old.lift === lift ? old : { shown, free, lift });
   }, []);
   const modal = useRef<HTMLDialogElement>(null);
   const [slot, setSlot] = useState(0);
@@ -194,9 +194,9 @@ export default function Composer({ desk }: { desk: Desk }) {
           {field.kind === "phrase" && <textarea aria-label={"Frase " + (i + 2)} rows={2} maxLength={450} placeholder="Uma frase completa da peça" value={field.phrase} onChange={e => update(i, { phrase: e.target.value })} />}
           {field.kind === "news" && field.id && <textarea aria-label={"Chamada " + (i + 2)} rows={2} maxLength={450} value={field.text} onChange={e => update(i, { text: e.target.value })} />}
         </div>)}
-        <p className={s.hint}>O primeiro texto mantém-se. Com «Adaptar ao espaço», os restantes entram por ordem de prioridade e só se couberem por inteiro.</p>
+        <p className={s.hint}>A foto sobe apenas o necessário e mantém pelo menos {TOP_RANGE[0]} px de distância do topo da manchete. Se ainda faltar espaço, «Adaptar ao espaço» retira os complementos a partir do último.</p>
         <div className={s.sliders}>
-          <Slider name="Topo da foto" n={form.top} range={TOP_RANGE} onChange={top => change({ top })} />
+          <Slider name="Topo inicial da foto" n={form.top} range={TOP_RANGE} onChange={top => change({ top })} />
           <Slider name="Altura da foto" n={form.height} range={HEIGHT_RANGE} onChange={height => change({ height })} />
         </div>
         <div className={s.buttons}>
@@ -217,18 +217,18 @@ export default function Composer({ desk }: { desk: Desk }) {
       </div>
       <div className={s.paper} data-side-preview="">
         <div data-preview-base="" className={s.base} />
-        <div style={{ paddingTop: preview.top / 1.25 }}>
-          <div className={s.photo} style={{ height: preview.height / 1.25 }}>
+        <div style={{ paddingTop: `calc(${preview.top / SIDE_REFERENCE_SCALE}px - var(--side-lift, 0px))` }}>
+          <div className={s.photo} data-preview-photo="" style={{ height: preview.height / SIDE_REFERENCE_SCALE }}>
             <PublicEditorialImage src={story.imageUrl} alt="" imageSize="card" />
           </div>
-          <div className={s.copy}>
+          <LiveSideCopy className={s.copy} copy={copy} onMeasure={measure}>
             <strong>{current.title ?? story.title}</strong>
             {story.author && <small>{story.author}</small>}
-            {copy.lines.length > 0 && <LiveSideCopy copy={copy} onMeasure={measure} />}
-          </div>
+          </LiveSideCopy>
         </div>
       </div>
       <div className={s.summary}>
+        {size.lift > 0 && <div>A foto subiu {size.lift} px e começa {preview.top - size.lift} px abaixo da manchete.</div>}
         {lost > 0 && <div className={s.warning}>{lost === 1 ? "Um complemento de fora" : "Dois complementos de fora"}</div>}
         {spare !== null && <strong className={spare < -1 ? s.warning : s.info}>
           {spare > 1 ? spare + " px livres" : spare < -1 ? -spare + " px abaixo dos destaques" : "Base alinhada com os destaques"}

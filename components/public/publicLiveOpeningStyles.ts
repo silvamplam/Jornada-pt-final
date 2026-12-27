@@ -702,10 +702,11 @@ export const publicLiveOpeningStyles = `
       font-family: var(--margem-text);
     }
 
-    /* Portrait only. At 125% its top is 55px below the lead and its
-       bottom is 20px above the base of a 411px lead. */
+    /* Only the live desktop portrait can move. Keep its crop and height
+       fixed and close just the gap needed by its copy. */
     ${margemSide}:has(.public-side-editorial-image > img:only-child) {
-      margin-block-start: calc(var(--opening-side-drop) + 24px / 1.25 + var(--side-top-adjust, 0px));
+      --side-auto-lift: 1;
+      margin-block-start: calc(var(--opening-side-drop) + 24px / 1.25 + var(--side-top-adjust, 0px) - var(--side-lift, 0px));
       --side-frame-height: clamp(232px, 21.95vw, calc(336px / 1.25));
     }
 

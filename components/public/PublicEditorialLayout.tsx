@@ -5,7 +5,7 @@ import { excludeSelectedEditorialItemsFromLatest } from "@/lib/public-four-news-
 import { editorialImageFramingProps } from "@/lib/editorial-image-framing";
 import PublicContextPostTitle from "./PublicContextPostTitle";
 import LiveSideCopy from "./LiveSideCopy";
-import { PORTRAIT, type SideCopy } from "@/lib/live-side-composition";
+import { PORTRAIT, SIDE_REFERENCE_SCALE, type SideCopy } from "@/lib/live-side-composition";
 import PublicLatestNewsBlock from "./PublicLatestNewsBlock";
 import PublicOpeningTitle from "./PublicOpeningTitle";
 import PublicLiveCopy, { LiveHeadline } from "./PublicLiveCopy";
@@ -836,7 +836,7 @@ export function PublicSideBlock({
     <aside className="public-matchday-feature public-side-editorial-block" aria-label={ariaLabel}
       data-side-composed={data.composition ? "true" : undefined}
       style={data.composition ? {
-        "--side-top-adjust": (data.composition.top - PORTRAIT.top) / 1.25 + "px",
+        "--side-top-adjust": (data.composition.top - PORTRAIT.top) / SIDE_REFERENCE_SCALE + "px",
         "--side-scale": data.composition.height / PORTRAIT.height,
       } as CSSProperties : undefined}>
       {sectionTitle ? <h3 className="public-context-title">{sectionTitle}</h3> : null}
@@ -853,7 +853,7 @@ export function PublicSideBlock({
                 {data.score}
               </div>
             ) : null}
-            <div className="public-side-editorial-copy">
+            <LiveSideCopy className="public-side-editorial-copy" copy={data.composition}>
               {data.label ? (
                 <span className="public-side-editorial-label" style={data.labelColor ? { color: data.labelColor } : undefined}>
                   {data.label}
@@ -869,12 +869,10 @@ export function PublicSideBlock({
                 )
               ) : null}
               {data.author ? <small>{data.author}</small> : null}
-              {data.composition ? (
-                data.composition.lines.length ? <LiveSideCopy copy={data.composition} /> : null
-              ) : data.text ? (
+              {!data.composition && data.text ? (
                 <PublicContextPostTitle text={data.text} constrainToMainColumn={constrainTextToMainColumn} />
               ) : null}
-            </div>
+            </LiveSideCopy>
           </>
         ) : (
           <div className="public-side-editorial-placeholder">{data.placeholder ?? "Espaco editorial por definir"}</div>

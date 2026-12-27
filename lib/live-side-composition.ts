@@ -2,7 +2,8 @@
 // link must disappear, never turn into an unattributed sentence.
 export type SideExtra = { text: string; articleId: string | null };
 export const PORTRAIT = { top: 55, height: 336 };
-export const TOP_RANGE = [0, 148] as const;
+export const TOP_RANGE = [25, 148] as const;
+export const SIDE_REFERENCE_SCALE = 1.25;
 export const HEIGHT_RANGE = [224, 488] as const;
 export type SideDraft = {
   top: number;
@@ -43,7 +44,8 @@ function clean(value: string) {
 export function parseSideDraft(input: unknown, story: SideStory): SideDraft | null {
   if (!input || typeof input !== "object") return null;
   const { title, intro, extras, rules, fit, top, height } = input as Partial<SideDraft>;
-  if (typeof top !== "number" || !Number.isInteger(top) || top < TOP_RANGE[0] || top > TOP_RANGE[1] ||
+  // Old drafts allowed a zero offset. Keep their contents and raise the minimum.
+  if (typeof top !== "number" || !Number.isInteger(top) || top < 0 || top > TOP_RANGE[1] ||
       typeof height !== "number" || !Number.isInteger(height) || height < HEIGHT_RANGE[0] || height > HEIGHT_RANGE[1]) return null;
   if ((title !== null && (typeof title !== "string" || title.length > 225)) ||
       (intro !== null && (typeof intro !== "string" || intro.length > 450)) ||
@@ -64,7 +66,7 @@ export function parseSideDraft(input: unknown, story: SideStory): SideDraft | nu
   return {
     title: !heading || heading === clean(story.title) ? null : heading,
     intro: lead === clean(story.subtitle) ? null : lead,
-    rules, fit, top, height, extras: rows,
+    rules, fit, top: Math.max(TOP_RANGE[0], top), height, extras: rows,
   };
 }
 
@@ -94,11 +96,16 @@ export function resolveSidePublication(
     copy: { lines, rules: draft.rules, fit: draft.fit, top: draft.top, height: draft.height } };
 }
 
-export function fitSideLines(heights: number[], room: number, min: number, adaptive: boolean) {
+// All measurements here are in CSS pixels. Try the full travel before
+// dropping a line, then move only as far as the retained content needs.
+export function fitSideLines(heights: number[], room: number, min: number, adaptive: boolean, maxLift = 0) {
   let count = heights.length;
   let height = heights.reduce((sum, h) => sum + h, 0);
-  while (adaptive && count > 1 && height + (count - 1) * min > room + .4) {
+  const required = () => height + Math.max(0, count - 1) * min;
+  while (adaptive && count > 1 && required() > room + maxLift + .4) {
     height -= heights[--count];
   }
-  return { count, gap: count > 1 ? Math.max(min, Math.min(24, (room - height) / (count - 1))) : min };
+  const lift = Math.max(0, Math.min(maxLift, required() - room));
+  const gap = count > 1 ? Math.max(min, Math.min(24, (room + lift - height) / (count - 1))) : min;
+  return { count, gap, lift };
 }
