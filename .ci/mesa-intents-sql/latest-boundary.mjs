@@ -18,6 +18,7 @@ const DAY='b0000000-0000-4000-8000-000000000902';
 const definitions=JSON.parse(readFileSync(out+'/latest-definitions.json','utf8'));
 h.sql('create schema if not exists intent_test;');
 h.rpcNames.add('set_matchday_latest_news_settings_v15');h.rpcNames.add('normalize_matchday_latest_news_order');
+h.rpcNames.add('newsroom_latest_positions_v1');
 h.tableNames.add('matchday_latest_news');
 const originalFetch=globalThis.fetch;
 const placementCalls=[];
@@ -229,11 +230,13 @@ await test('Atomic projection matches the unchanged TS presentation, including w
   assert.deepEqual({title:row.title,subtitle:row.subtitle,imageUrl:row.image_url,label:row.time_label,linkUrl:row.link_url},projection);
  }
 });
-await test('Unchanged legacy Latest writer still inserts and updates the same entry and bank',async()=>{
+await test('Latest positions RPC finds the same entry for a second write and preserves the bank',async()=>{
  const f=h.fixture();h.sql(`update public.editorial_articles set matchday_id=${h.q(DAY)},scope='matchday' where id=${h.q(f.articles[0])};`);
+ const start=h.calls.length;
  const a=h.record('editorial_articles',f.articles[0]);await app.ensurePublishedArticlesInLatestBatch([a]);
  const row=latest().find(r=>r.link_url==='/noticias/'+a.slug);assert.ok(row);
  const modified={...a,title:'Título legado revisto'};await app.ensurePublishedArticlesInLatestBatch([modified]);
+ assert.equal(h.calls.slice(start).filter(x=>x.path==='rpc/newsroom_latest_positions_v1'&&x.method==='GET').length,2);
  const again=latest().filter(r=>r.link_url==='/noticias/'+a.slug);assert.equal(again.length,1);assert.equal(again[0].id,row.id);assert.equal(again[0].title,modified.title);
  assert.equal(h.rows(`select * from public.matchday_editorial_bank_items where source_id=${h.q(a.id)}`).length,1);
 });
