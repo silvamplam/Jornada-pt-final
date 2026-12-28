@@ -546,7 +546,7 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
       videos.push(async()=>{
         const clips=await confirmedClips(m,report,catalogueItems(),now,leagueRead,boards.get(pair)?.url);
         const old=m.coverage?.clips ?? [];
-        if (!clips || clips.map(c=>c.id).join()===old.map(c=>c.id).join()) return;
+        if (!clips || (clips.length===old.length && clips.every((c,i)=>c===old[i]))) return;
         await write("rpc/liga_goal_clips_v1",{method:"POST",body:JSON.stringify({
           p_id:m.id,p_kickoff:m.kickoff_at,p_home:m.home_score,p_away:m.away_score,p_old:old,p_new:clips
         })});

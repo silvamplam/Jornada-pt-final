@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {confirmedClips,missingGoal,validGoalPlayer} from "./liga-goal-clips";
 import type {Fixture,Report} from "./liga-match-automation";
+import {confirmedGoals} from "./liga-match-report";
 import type {VsportsVideoSummaryDiscovery} from "./vsports-video-summary-discovery";
 
 const kickoff_at="2026-12-21T20:45:00Z";
@@ -93,4 +94,21 @@ test("o resultado final, evento, hora, autor e vídeos anteriores têm de coinci
   const [first]=(await confirmedClips(m,r,[a],now,read))!;
   const changed={...done,coverage:{clips:[{...first,title:"Outro marcador"}]}};
   assert.equal(await confirmedClips(changed,final,[a,b],now,read,gameUrl),null);
+});
+
+test("grava quem marcou e usa a hora do lance, com recurso ao relógio da parte sem hora exata", async () => {
+  const match={...m,live_base_minute:1,live_started_at:"2026-12-21T20:47:00Z"};
+  const scoredAt=Date.parse("2026-12-21T21:01:14Z");
+  const goals=confirmedGoals(r.feed!.goals!.map((g,i)=>({
+    scoringPlay:true,scoreValue:1,team:{id:"b"},athletesInvolved:[{displayName:g.player}],
+    clock:{displayValue:i?"45+2′":"15′"},wallclock:i?undefined:new Date(scoredAt).toISOString()
+  })),"a","b",0,2);
+  const report={...r,feed:{...r.feed!,goals}};
+  const clips=await confirmedClips(match,report,[a,b],now,read);
+  assert.deepEqual(clips?.map(c=>[c.side,c.scoredAt]),[
+    ["away",Date.parse("2026-12-21T21:33:00Z")],["away",scoredAt]
+  ]);
+  assert.notEqual(clips![0].scoredAt,clips![0].published);
+  const old=clips!.map(({side,scoredAt,...v})=>v);
+  assert.deepEqual(await confirmedClips({...match,coverage:{clips:old}},report,[],now,async()=>assert.fail()),clips);
 });

@@ -1,4 +1,5 @@
 import { key, type Fixture, type Report } from "./liga-match-automation";
+import type { Goal } from "./liga-match-report";
 import { publicClub } from "./liga-match-copy";
 import { scorerName, videoScorerMatches } from "./liga-match-names";
 import type { VsportsVideoSummaryDiscovery as Video } from "./vsports-video-summary-discovery";
@@ -6,7 +7,23 @@ import type { VsportsVideoSummaryDiscovery as Video } from "./vsports-video-summ
 export type GoalClip = {
   id:string; embedUrl:string; title:string; pair:string; home:number; away:number;
   kickoff:number; published:number;
+  // Optional for confirmed clips written before the scoring metadata was added.
+  side?:Goal["side"]; scoredAt?:number;
 };
+
+// Keep the video timestamp for its visible label only. When the feed gives
+// just a football minute, map it onto the running half's clock if available.
+function goalInstant(m:Fixture,g:Goal,kickoff:number,now:number) {
+  if (g.scoredAt != null && g.scoredAt>=kickoff && g.scoredAt<=now) return g.scoredAt;
+  const base=m.live_base_minute;
+  const started=Date.parse(m.live_started_at??"");
+  const minute=g.minute+g.added;
+  if (base!=null && base>0 && started>=kickoff && started<=now && (base>45)===(g.minute>45)) {
+    const at=started+(minute-base)*60000;
+    if (at>=kickoff && at<=now) return at;
+  }
+  return kickoff+(minute-1+(g.minute>45?15:0))*60000;
+}
 
 export function validGoalPlayer(html:string,id:string) {
   return /^\d+$/.test(id) && /\bdata\.tp\s*=\s*["']goal["']/.test(html)
@@ -55,7 +72,13 @@ export async function confirmedClips(m:Fixture,r:Report,items:readonly Video[],n
     const title="Golo de "+player+" "+(minute==="1"?"ao minuto 1":"aos "+minute+"′");
     const pair=publicClub(m.home)+" "+home+"-"+away+" "+publicClub(m.away);
     const known=previous.find(c=>c.kickoff===kickoff && c.title===title && c.pair===pair);
-    if (known) return {clip:known,verified:true};
+    const timing={side:g.side,scoredAt:goalInstant(m,g,kickoff,now.getTime())};
+    if (known) {
+      // The final RPC is additive only. Keep the saved object and clock on replays.
+      const clip=final || (known.side===g.side && known.scoredAt!=null)
+        ? known : {...known,...timing};
+      return {clip,verified:true};
+    }
     const matches:GoalClip[]=[];
     for (const item of items) {
       const t=goalTitle.exec(item.title);
@@ -70,7 +93,7 @@ export async function confirmedClips(m:Fixture,r:Report,items:readonly Video[],n
         || !/^https:\/\/(?:ligaportugal\.)?vsports\.pt\/liga\/jogo\/i-liga\/[^/]+\/\d+\/?$/.test(item.matchUrl??"")
         || (matchNumber && item.matchUrl?.replace(/\/$/,"").split("/").at(-1)!==matchNumber)
         || !(published>=kickoff && published<=now.getTime()+60000)) continue;
-      if (!matches.some(c=>c.id===id)) matches.push({id,embedUrl,title,pair,home,away,kickoff,published});
+      if (!matches.some(c=>c.id===id)) matches.push({id,embedUrl,title,pair,home,away,kickoff,published,...timing});
     }
     return matches.length===1 ? {clip:matches[0],verified:false} : null;
   });
@@ -84,7 +107,8 @@ export async function confirmedClips(m:Fixture,r:Report,items:readonly Video[],n
   const clips=checked.filter(c=>c!==null);
   for (const c of previous) {
     if (clips.length===5) break;
-    if (events.some(e=>e?.verified && e.clip.id===c.id) && !clips.includes(c)) clips.push(c);
+    const saved=events.find(e=>e?.verified && e.clip.id===c.id)?.clip;
+    if (saved && !clips.includes(saved)) clips.push(saved);
   }
   // Only additive corrections are allowed once the whistle has gone.
   if (final && (clips.length<=previous.length || previous.some(c=>!clips.includes(c))

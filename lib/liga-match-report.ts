@@ -6,10 +6,10 @@ import { publicClub } from "./liga-match-copy";
 export type ScoringPlay = {
   type?: {id?:string;text?:string};
   scoringPlay?: boolean; scoreValue?: number; shootout?: boolean; ownGoal?: boolean;
-  penaltyKick?: boolean; clock?: { displayValue?: string }; team?: { id?: string };
+  penaltyKick?: boolean; wallclock?: string; clock?: { displayValue?: string }; team?: { id?: string };
   athletesInvolved?: { displayName?: string; jersey?:string; team?:{id?:string} }[];
 };
-export type Goal = { side:"home"|"away"; player:string; minute:number; added:number; penalty:boolean; shirt?:number; volley?:boolean; freeKick?:boolean };
+export type Goal = { side:"home"|"away"; scoredAt?:number; player:string; minute:number; added:number; penalty:boolean; shirt?:number; volley?:boolean; freeKick?:boolean };
 
 // The same player can score twice. A correction to the match, player,
 // time or score sequence must not inherit evidence from a different goal.
@@ -44,7 +44,8 @@ export function confirmedGoals(events: ScoringPlay[] | undefined, homeId: string
     if (side === "home") hosts++;
     const participant=e.athletesInvolved?.[0];
     const shirt=participant?.team?.id===e.team?.id && /^[1-9]\d?$/.test(participant?.jersey??"") ? Number(participant?.jersey) : null;
-    goals.push({ side,minute,added,...(shirt?{shirt}:{}),player:player.trim(),penalty:e.penaltyKick === true,
+    const scoredAt=Date.parse(e.wallclock??"");
+    goals.push({ side,minute,added,...(Number.isFinite(scoredAt)?{scoredAt}:{}),...(shirt?{shirt}:{}),player:player.trim(),penalty:e.penaltyKick === true,
       ...(e.type?.id==="138" && e.type.text==="Goal - Free-kick" && !e.penaltyKick ? {freeKick:true} : {}),
       ...(e.type?.id==="173" && e.type.text==="Goal - Volley" && !e.penaltyKick ? {volley:true} : {}) });
   }
