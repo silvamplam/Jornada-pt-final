@@ -10,3 +10,12 @@
 - Identificar no relatório final as operações remotas efetuadas e a respetiva justificação. Caso não tenham sido efetuadas, indicar zero operações remotas.
 
 Esta regra é permanente, independentemente da quota disponível ou do plano contratado.
+
+## Consulta de registos remotos do Supabase (Log Query)
+
+Esta regra é permanente e aplica-se a todos os agentes da Jornada.pt, incluindo os que executam tarefas delegadas ou agendadas, independentemente do plano, da quota disponível ou da ferramenta utilizada.
+
+- Privilegiar a inspeção do código, os registos já disponíveis e os testes locais com dados simulados. Consultar os logs remotos do Supabase apenas quando forem indispensáveis ao diagnóstico.
+- Reutilizar os resultados já obtidos. Não repetir uma consulta se os resultados disponíveis já responderem à questão. Ao delegar, transmitir esta regra e as conclusões relevantes.
+- Limitar cada consulta ao projeto em causa e ao menor intervalo de tempo necessário. Aplicar os filtros relevantes na própria consulta, antes da leitura dos dados.
+- Não configurar nem executar monitorização periódica dos logs remotos, incluindo consultas automáticas repetidas, sem autorização expressa do utilizador.
