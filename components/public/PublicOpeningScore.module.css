@@ -42,8 +42,7 @@ div:has(> .board) > img {
   mask-image: radial-gradient(ellipse 15% 23% at 36% 9%, #0001 16%, black 97%);
 }
 
-/* Only move the lead copy while its own photo actually has a placard.
-   When the placard unmounts the normal headline positioning takes over. */
+/* The three-column desktop paper layout owns its own copy position. */
 [data-live-edition] [data-live-opening] :global(.public-cover-headline):has(> :global(.public-editorial-main-image) > .board) > :global(.public-cover-headline-copy) {
   translate: 0 5px;
 }
@@ -85,6 +84,29 @@ div:has(> .board) > img {
     var(--score-body) calc(var(--score-top) + 9.5cqw),
     var(--score-body) calc(var(--score-top) + 33.3cqw),
     transparent calc(var(--score-top) + 43.9cqw));
+}
+
+/* Keep the scoreboard on the opaque half of the paper photo. Give the
+   overlay a landscape frame even when a long lead makes the photo tall. */
+@media (min-width: 1051px) {
+  [data-live-edition] [data-live-opening][data-top-columns="3"] :global(.public-editorial-main-image) > .board {
+    bottom: auto;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+  }
+
+  [data-live-edition] [data-live-opening][data-top-columns="3"] :global(.public-editorial-main-image) > .board::before {
+    /* The clock and goals now sit nearest the outer edge. */
+    --score-ramp: 5%;
+    opacity: .74;
+    transform: scaleX(-1);
+  }
+
+  [data-live-edition] [data-live-opening][data-top-columns="3"] :global(.public-editorial-main-image) > .board > .panel {
+    left: auto;
+    right: 4.1cqw;
+    transform: translateX(-5px);
+  }
 }
 
 @container (orientation: portrait) {

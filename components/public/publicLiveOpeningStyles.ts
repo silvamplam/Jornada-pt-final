@@ -7,9 +7,7 @@ const liveWithLabel = `${liveLatest}:has(> .public-matchday-news > .public-openi
 const margemNews = `${liveWithLabel} > .public-matchday-news`;
 const margemSide = `${liveWithLabel} > .public-side-editorial-block`;
 const margemTrio = `${liveWithLabel} .public-below-headline-highlights[data-highlight-count="3"]`;
-const latestPhoto = `${liveLatest} .public-cover-headline:has(> .public-editorial-main-image > img)`;
-const scorePhotoCopy = `${latestPhoto}:has(> .public-editorial-main-image > [data-match-score]) > .public-cover-headline-copy`;
-const paperPhoto = `${liveLatest} .public-cover-headline:has(> .public-editorial-main-image > img:only-child)`;
+const paperPhoto = `${liveLatest} .public-cover-headline:has(> .public-editorial-main-image > img)`;
 const paperCopy = `${paperPhoto} > .public-cover-headline-copy`;
 const openingStrip = `[data-live-edition] .public-league-match-strip-scroll:has(+ ${latestOpening} > .public-matchday-news > .public-opening-latest-title)`;
 const balancedOpening = `${opening}[data-top-columns="2"][data-has-latest="false"][data-has-context="true"]`;
@@ -414,37 +412,8 @@ export const publicLiveOpeningStyles = `
     }
 
     /* Let the edition paper run uninterrupted under the headline. */
-    ${latestPhoto}::before {
+    ${paperPhoto}::before {
       content: none;
-    }
-
-    /* Keep the existing placement when a match has a scoreboard. The ruler
-       uses the 1500px reference capture of the 1200 CSS px edition. */
-    ${scorePhotoCopy} {
-      --opening-title-size: clamp(24px, 2.38vw, 28px);
-      --opening-line: calc(var(--opening-title-size) * var(--opening-title-leading));
-      --opening-copy-top: calc(12px / 1.25);
-      min-block-size: calc((60cqw - 23px) * 0.75);
-      align-content: start;
-      padding-block: var(--opening-line);
-    }
-
-    /* Keep the byline and summary in place when adjusting only the title. */
-    ${scorePhotoCopy} > * {
-      position: relative;
-      inset-block-start: calc(-1 * var(--opening-line));
-      transform: translateY(calc(var(--opening-title-top, var(--opening-copy-top)) - var(--opening-ink-offset, 5px)));
-    }
-
-    /* Borrow 8px from the gap for the title alone. */
-    ${scorePhotoCopy} > :is(h1, h2) {
-      --opening-title-top: calc(16px / 1.25);
-      margin: 0;
-      width: calc(100% + 8px);
-      max-width: none;
-      font-size: var(--opening-title-size);
-      text-wrap: balance;
-      overflow-wrap: anywhere;
     }
 
     /* Papel, live three-column photo lead only. The edition shell already
@@ -463,8 +432,8 @@ export const publicLiveOpeningStyles = `
       background: transparent;
     }
 
-    /* Fade only the photograph. The mask scales down with the media track.
-       A scoreboard or player keeps its own treatment. */
+    /* The score is a sibling of the photo. Fade only the photo, so the
+       board can appear and disappear without changing the composition. */
     ${paperPhoto} > .public-editorial-main-image > img {
       --paper-fade: min(50.2%, calc(254px / 1.25));
       --paper-mask: linear-gradient(to right,
@@ -489,6 +458,7 @@ export const publicLiveOpeningStyles = `
       --paper-padding: calc(var(--opening-title-size) * 1.13 + 8.4px);
       --paper-start: max(0px, var(--opening-title-top) - var(--opening-ink-offset, 5px));
       box-sizing: border-box;
+      translate: none;
       z-index: 2;
       inline-size: min(49.25cqw, calc(439px / 1.25));
       padding-inline-start: min(3.6cqw, calc(32px / 1.25));
@@ -724,7 +694,7 @@ export const publicLiveOpeningStyles = `
 
     /* Measure against the three stories, never against a row stretched by
        the very copy being measured. */
-    ${liveWithLabel}:has(> .public-side-editorial-block .public-side-editorial-image > img:only-child) > .public-matchday-main-column:has(.public-editorial-main-image > img:only-child) {
+    ${liveWithLabel}:has(> .public-side-editorial-block .public-side-editorial-image > img:only-child) > .public-matchday-main-column:has(.public-editorial-main-image > img) {
       align-self: start;
     }
 

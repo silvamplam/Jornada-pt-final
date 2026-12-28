@@ -62,34 +62,37 @@ test("a apresentação compacta mantém a ocupação editorial sem criar peças 
   }
 });
 
-test("na Viva a três colunas, o título e a coluna de Últimas mantêm posições independentes da assinatura e da entrada", () => {
+test("na Viva a três colunas, a manchete em papel e as Últimas mantêm a posição com e sem placar", () => {
   const title = "Jardim vê o Sporting a dez pontos e lembra como foi campeão no Brasil";
-  const $ = load(renderToStaticMarkup(<PublicEditorialLayout
+  const opening = (score?: React.ReactNode) => load(renderToStaticMarkup(<PublicEditorialLayout
     scope="matchday"
     headline={{
       title, titleTag: "h1", titleColor: "#146b3a", author: "Redação Jornada",
+      score, liveLabel: "Direto | Sporting-Estoril",
       subtitle: "Entrada", imageUrl: "/jardim.jpg", linkUrl: "/jardim", fallbackTitle: "", fallbackSubtitle: "",
     }}
     sideBlock={{ isPublished: true, title: "Lateral" }}
     belowHeadline={{ highlightHeading: "", highlights, roundupItems: [], showRoundupVideo: false, complementary: { isPublished: false } }}
     latestNews={[{ id: "ultima", title: "Última" }]}
   />));
-  const headline = $('[data-live-opening="true"][data-top-columns="3"] a.public-cover-headline');
-  const copy = headline.children(".public-cover-headline-copy");
-  assert.equal(headline.attr("href"), "/jardim");
-  assert.equal(headline.find(".public-editorial-main-image > img").attr("src"), "/jardim.jpg");
-  assert.equal(copy.children("h1").text(), title);
-  assert.equal(copy.children("h1").attr("style"), "color:#146b3a");
-  assert.deepEqual(copy.children().map((_, el) => $(el).text()).get(), [title, "Redação Jornada", "Entrada"]);
-  const desktop = $("style").text().split("@media (min-width: 1051px)").slice(1).join("");
+  const regular = opening();
+  const live = opening(<div data-match-score="j16">Direto 25′</div>);
+  assert.equal(live(".public-editorial-main-image > img + [data-match-score]").text(), "Direto 25′");
+  for (const $ of [regular, live]) {
+    const headline = $('[data-live-opening="true"][data-top-columns="3"] a.public-cover-headline');
+    const copy = headline.children(".public-cover-headline-copy");
+    assert.equal(headline.attr("href"), "/jardim");
+    assert.equal(headline.find(".public-editorial-main-image > img").attr("src"), "/jardim.jpg");
+    assert.equal(copy.children("h1").attr("style"), "color:#146b3a");
+    assert.deepEqual(copy.children().map((_, el) => $(el).text()).get(), [title, "Redação Jornada", "Entrada"]);
+  }
+  const desktop = live("style").text().split("@media (min-width: 1051px)").slice(1).join("");
   const rules = desktop.split("}");
-  const titleRule = rules.find(block => block.includes("--opening-title-top:"));
-  assert.ok(titleRule?.includes("[data-live-edition]"));
-  assert.ok(titleRule?.includes(".public-cover-headline-copy > :is(h1, h2)"));
-  assert.ok(titleRule?.includes("--opening-title-top: calc(16px / 1.25)"));
-  const copyRule = rules.find(block => block.includes("--opening-copy-top:"));
-  assert.ok(copyRule?.includes("--opening-copy-top: calc(12px / 1.25)"));
-  assert.ok(copyRule?.includes("padding-block: var(--opening-line)"));
+  const copyRule = rules.find(block => block.includes("--opening-title-top:"));
+  assert.ok(copyRule?.includes("[data-live-edition]"));
+  assert.ok(copyRule?.includes(".public-editorial-main-image > img) > .public-cover-headline-copy"));
+  assert.ok(copyRule?.includes("padding-inline-start: min(3.6cqw, calc(32px / 1.25))"));
+  assert.ok(copyRule?.includes("translate: none"));
   const latestRule = rules.find(block => block.includes(".public-matchday-news:has(> .public-opening-latest-title)"));
   assert.ok(latestRule?.includes("position: relative"));
   assert.ok(latestRule?.includes("top: calc(10px / 1.25)"));

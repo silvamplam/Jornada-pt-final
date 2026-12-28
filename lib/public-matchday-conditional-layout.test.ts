@@ -126,11 +126,19 @@ test("PublicContextPostTitle mantém o limite visual dos Destaques", () => {
 });
 
 test("a manchete em papel começa a 30 px do topo, mesmo com uma entrada curta", () => {
-  const paper = publicLiveOpeningStyles.match(/img:only-child\) > \.public-cover-headline-copy \{([^}]+)\}/)?.[1] ?? "";
+  const paper = publicLiveOpeningStyles.match(/\.public-editorial-main-image > img\) > \.public-cover-headline-copy \{([^}]+)\}/)?.[1] ?? "";
   assert.match(paper, /--opening-title-top: calc\(30px \/ 1\.25\)/);
   assert.match(paper, /--paper-start: [^;]*var\(--opening-ink-offset/);
   assert.match(paper, /padding-block: var\(--paper-start\)/);
   assert.match(paper, /align-content: start/);
+});
+
+test("a fusão só atinge a foto e deixa o placar na metade opaca da manchete", () => {
+  const score = readFileSync("components/public/PublicOpeningScore.module.css", "utf8");
+  assert.match(publicLiveOpeningStyles, /\.public-editorial-main-image > img\) > \.public-editorial-main-image > img \{[^}]*mask-image: var\(--paper-mask\)/);
+  assert.doesNotMatch(publicLiveOpeningStyles, /\.public-editorial-main-image > img:only-child/);
+  const desktop = score.split("@media (min-width: 1051px)")[1];
+  assert.match(desktop, /\[data-top-columns="3"\] :global\(\.public-editorial-main-image\) > \.board > \.panel \{[^}]*left: auto;[^}]*right: 4\.1cqw;/);
 });
 
 test("viva a 125% · Últimas a 20, retrato a 55 e base 20 px acima da manchete", () => {
