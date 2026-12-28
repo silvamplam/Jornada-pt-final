@@ -9,7 +9,7 @@ import { renderPublicAdvertisingBoundary } from "@/components/public/renderPubli
 import { buildAccumulatedClassification } from "@/lib/classification";
 import PublicMatchdayClassification from "@/components/public/PublicMatchdayClassification";
 import { getPublicLiveMinute } from "@/lib/live-match-clock";
-import { getPublicMatchdayDiagnostic, seasonLabelToUrlSegment, type PublicMatchdayContext, type PublicMatchdayDiagnostic, type PublicReferenceCompositionItem, type PublicSeasonMatch } from "@/lib/public-matchday";
+import { getPublicMatchdayDiagnostic, seasonLabelToUrlSegment, type PublicMatchdayContext, type PublicReferenceCompositionItem, type PublicSeasonMatch } from "@/lib/public-matchday";
 import {
   readPublicMatchdayEditorialSnapshot,
   resolvePublicMatchdayEditorialAuthority,
@@ -69,6 +69,9 @@ import { readMatchSummariesForDays } from "@/lib/public-match-strip-summaries.se
 import PublicSideAdvertisement from "@/components/public/PublicSideAdvertisement";
 import PublicTeamBadge, { type PublicTeamBadgeVariant } from "@/components/public/PublicTeamBadge";
 import PublicThematicZoneLayout from "@/components/public/PublicThematicZoneLayout";
+import { withPublicContinuity, publicMissing, PublicReadFailure } from "@/components/public/PublicContinuity";
+import { makeEdition, saveEdition, forgetEdition } from "@/lib/public-edition.server";
+import { currentPublicReader } from "@/lib/public-read-context";
 import { redirect } from "next/navigation";
 import type { CSSProperties } from "react";
 import styles from "./page.module.css";
@@ -1772,35 +1775,6 @@ const publicMatchdayStyles = `
     font-size: 11px;
   }
 
-  .public-diagnostic {
-    margin-top: 18px;
-    padding: 18px 20px;
-    border: 1px solid #ffd3a3;
-    border-radius: 8px;
-    background: #fff8ee;
-    color: #4a2d00;
-  }
-
-  .public-diagnostic h2,
-  .public-diagnostic p {
-    margin: 0;
-  }
-
-  .public-diagnostic p {
-    margin-top: 8px;
-  }
-
-  .public-diagnostic pre {
-    overflow-x: auto;
-    margin: 14px 0 0;
-    padding: 14px;
-    border-radius: 6px;
-    background: #ffffff;
-    color: #10151b;
-    font-size: 13px;
-    white-space: pre-wrap;
-  }
-
   .public-logo-diagnostic {
     margin-top: 18px;
     padding: 16px;
@@ -2473,19 +2447,6 @@ function MatchCard({ match }: { match: PublicSeasonMatch }) {
   );
 }
 
-function DiagnosticPanel({ diagnostic }: { diagnostic: PublicMatchdayDiagnostic }) {
-  return (
-    <main className="public-matchday-shell">
-      <style>{publicMatchdayStyles}</style>
-      <section className="public-diagnostic">
-        <h2>Diagnóstico temporário da página pública</h2>
-        <p>A rota foi carregada, mas os dados necessários não foram encontrados ou ocorreu um erro de leitura.</p>
-        <pre>{JSON.stringify(diagnostic, null, 2)}</pre>
-      </section>
-    </main>
-  );
-}
-
 function logoDiagnosticStatus(logoUrl?: string | null) {
   const value = logoUrl?.trim();
 
@@ -2596,6 +2557,14 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
     redirect(`/competicoes/la-liga/${seasonLabel}/jornadas/${matchdayNumber}`);
   }
 
+  const path = `/competicoes/${competitionSlug}/${seasonLabel}/jornadas/${matchdayNumber}`;
+  return withPublicContinuity(path, () => renderMatchday({ competitionSlug, seasonLabel, matchdayNumber }, query, path, initialNowMs));
+}
+
+async function renderMatchday(
+  { competitionSlug, seasonLabel, matchdayNumber }: Awaited<PublicMatchdayPageProps["params"]>,
+  query: { debug_logos?: string }, path: string, initialNowMs: number,
+) {
   const matchdayNumberValue = Number(matchdayNumber);
   const structure = createPublicMatchdayStructuralReaders();
   const { context, diagnostic } = await getPublicMatchdayDiagnostic({
@@ -2605,7 +2574,8 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
   }, structure.diagnostic);
 
   if (!context) {
-    return <DiagnosticPanel diagnostic={diagnostic} />;
+    if (diagnostic.step === "load-error") throw new PublicReadFailure();
+    return publicMissing(path);
   }
   const liveContext = context;
   const isManagedByEditorialDesk = context.editorialDeskControl.isManaged;
@@ -2663,6 +2633,13 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
       )
     );
 
+  if (publicEditorialUnavailable) {
+    if (currentPublicReader()?.unavailable || currentPublicReader()?.denied ||
+        (editorialRead.kind === "invalid_physical_snapshot" && editorialRead.reason === "workspace-read-failed")) {
+      throw new PublicReadFailure();
+    }
+    await forgetEdition(path);
+  }
   const showLogoDiagnostic = query.debug_logos === "1";
 
   const seasonSegment = seasonLabelToUrlSegment(context.season.label);
@@ -4124,6 +4101,21 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
       </section>
     </main>
   );
+  if (!publicEditorialUnavailable && !showLogoDiagnostic) {
+    const stories = [
+      ...(editorialVisibility.showHeadline ? [{ title: headlineTitle, subtitle: headlineSummary, linkUrl: headlineLinkUrl }] : []),
+      ...(editorialVisibility.showHighlights ? visibleHighlights : []),
+      ...(editorialVisibility.showSideBlock ? [{ title: sidePublication?.title ?? sideBlockTitle, linkUrl: sideBlockLinkUrl }] : []),
+      ...(editorialVisibility.showLatestZone ? latestNewsItems : []),
+      ...(editorialVisibility.showImportantNews ? importantNewsItems : []),
+      ...(physicalSnapshot?.zones.flatMap(zone => zone.slots.flatMap(s => s.item ? [s.item] : [])) ?? []),
+    ];
+    const edition = makeEdition(path, initialNowMs,
+      `${context.competition.name} · ${context.season.label} · Jornada ${context.matchday.number}`,
+      stories, context.matchesForMatchday);
+    if (edition.stories.length) await saveEdition(edition, isManagedByEditorialDesk && !!context.season.is_current);
+    else if (currentPublicReader()?.unavailable) throw new PublicReadFailure();
+  }
   return (
     <PublicMatchStripProvider initialNowMs={initialNowMs}
       followReports={previews ? Object.keys(chronicleLinks).filter(id =>

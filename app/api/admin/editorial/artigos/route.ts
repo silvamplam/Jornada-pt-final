@@ -1,3 +1,5 @@
+import { waitUntil } from "@vercel/functions";
+import { forgetEdition } from "@/lib/public-edition.server";
 import { withArticleResponsibility } from "@/lib/editorial-responsibility.server";
 import { declarationFromForm } from "@/lib/editorial-responsibility";
 import {
@@ -468,6 +470,7 @@ async function deleteArticle(formData: FormData) {
     method: "DELETE",
   });
 
+  if (article.slug) waitUntil(forgetEdition(publicArticlePath(article.slug)));
   return articleAdminRedirect(ARTICLE_ADMIN_PATH, { removed: "1" });
 }
 

@@ -1,3 +1,5 @@
+import { waitUntil } from "@vercel/functions";
+import { reconcileAfterLiga } from "@/lib/jornada-classification.server";
 import { NextResponse } from "next/server";
 
 import { syncRelevantMatchVideoSummaries } from "@/lib/match-video-summary-sync.server";
@@ -40,6 +42,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: "unauthorized" }, { status: 401 });
   }
 
+  const started = Date.now();
   const result = await syncRelevantMatchVideoSummaries();
+  // Independent request, after all live score and editorial work. Never retry a write.
+  waitUntil(reconcileAfterLiga(started, result, writeSupabaseAdminReturning));
   return NextResponse.json({ ok: true, ...result });
 }

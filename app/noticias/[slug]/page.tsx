@@ -1,6 +1,7 @@
 import PublicEditorialImage from "@/components/public/PublicEditorialImage";
 import { publicTopNavigationStyles } from "@/components/public/publicEditorialStyles";
-import { notFound } from "next/navigation";
+import { withPublicContinuity, publicMissing } from "@/components/public/PublicContinuity";
+import { makeEdition, saveEdition } from "@/lib/public-edition.server";
 
 import { publicArticleParagraphs } from "@/lib/public-article-paragraphs";
 import { editorialImageFramingProps } from "@/lib/editorial-image-framing";
@@ -22,6 +23,7 @@ import { createPublicMatchdayStructuralReaders } from "@/lib/public-matchday-str
 import { fetchSupabaseAdminTable } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
+export const preferredRegion = "dub1";
 
 type EditorialArticle = {
   id: string;
@@ -237,11 +239,13 @@ async function readArticle(slug: string) {
 export default async function NewsArticlePage({ params }: PageProps) {
   const initialNowMs = Date.now();
   const { slug } = await params;
-  const article = await readArticle(slug);
+  const path = "/noticias/" + slug;
+  return withPublicContinuity(path, () => renderArticle(slug, path, initialNowMs));
+}
 
-  if (!article) {
-    notFound();
-  }
+async function renderArticle(slug: string, path: string, initialNowMs: number) {
+  const article = await readArticle(slug);
+  if (!article) return publicMissing(path);
 
   const structure = createPublicMatchdayStructuralReaders();
   const [articleContext, publicCompetitionMenuBase] = await Promise.all([
@@ -267,6 +271,8 @@ export default async function NewsArticlePage({ params }: PageProps) {
   const fixture = openingMatchForLabel(label, articleMatches);
   const liveText = (field: "label" | "title" | "subtitle", fallback: string | null) =>
     fixture && label ? <PublicLiveCopy label={label} field={field} fallback={fallback} /> : fallback;
+  await saveEdition(makeEdition(path, initialNowMs, [label, author, publishedAt].filter(Boolean).join(" · "),
+    [{ title: article.title, subtitle }], [], paragraphs));
   const page = (
     <div className="news-article-shell">
       <style>{articlePageStyles}</style>

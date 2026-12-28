@@ -2,13 +2,17 @@ import PublicEditorialImage from "@/components/public/PublicEditorialImage";
 import editionStyles from "@/components/public/PublicMatchdayEdition.module.css";
 import PublicMasthead from "@/components/public/PublicMasthead";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { cache } from "react";
+import { currentPublicReader } from "@/lib/public-read-context";
+import { withPublicContinuity, publicMissing, PublicReadFailure } from "@/components/public/PublicContinuity";
+import { makeEdition, saveEdition } from "@/lib/public-edition.server";
 
 import YouTubeEmbedWithFallback from "@/components/public/YouTubeEmbedWithFallback";
 import { editorialImageFramingProps } from "@/lib/editorial-image-framing";
 import { fetchSupabaseAdminTable } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
+export const preferredRegion = "dub1";
 
 type PageProps = {
   params: Promise<{
@@ -127,23 +131,19 @@ function splitParagraphs(value: string | null) {
     .filter(Boolean);
 }
 
-async function readPublishedContent(slug: string) {
-  try {
+const readPublishedContent = cache(async (slug: string) => {
     const rows = await fetchSupabaseAdminTable<EditorialContent>(
       `editorial_contents?select=${editorialContentSelect}&slug=eq.${encodeURIComponent(
         slug,
-      )}&status=eq.published&limit=1`,
+      )}&status=eq.published&limit=1`, AbortSignal.timeout(4_000)
     );
 
     return rows[0] ?? null;
-  } catch {
-    return null;
-  }
-}
+});
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const content = await readPublishedContent(slug);
+  const content = await readPublishedContent(slug).catch(() => null);
 
   if (!content) {
     return {
@@ -168,11 +168,18 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function PublicEditorialContentPage({ params }: PageProps) {
   const { slug } = await params;
-  const content = await readPublishedContent(slug);
+  const path = "/conteudos/" + slug;
+  return withPublicContinuity(path, () => renderContent(slug, path));
+}
 
-  if (!content) {
-    notFound();
-  }
+async function renderContent(slug: string, path: string) {
+  const started = Date.now();
+  const content = await readPublishedContent(slug).catch(error => {
+    const reader = currentPublicReader();
+    if (reader && (error?.status === 401 || error?.status === 403)) reader.denied = true;
+    throw new PublicReadFailure();
+  });
+  if (!content) return publicMissing(path);
 
   const title = firstText(content.title, "Conteudo editorial");
   const type = firstText(content.content_type, "conteudo");
@@ -189,6 +196,8 @@ export default async function PublicEditorialContentPage({ params }: PageProps) 
   const author = cleanText(content.author);
   const duration = cleanText(content.duration);
   const provider = cleanText(content.video_provider);
+  await saveEdition(makeEdition(path, started, [label, author, publishedAt].filter(Boolean).join(" · "),
+    [{ title, subtitle: subtitle || summary }], [], bodyParagraphs));
 
   return (
     <div className="editorial-content-page">

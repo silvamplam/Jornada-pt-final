@@ -1,3 +1,6 @@
+import { PublicReadFailure, withPublicContinuity } from "@/components/public/PublicContinuity";
+import { currentPublicReader } from "@/lib/public-read-context";
+
 import Link from "next/link";
 import PublicMasthead from "@/components/public/PublicMasthead";
 import { publicEditorialStyles } from "@/components/public/publicEditorialStyles";
@@ -7,6 +10,7 @@ import { fetchSupabaseAdminTable } from "@/lib/supabase";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
+export const preferredRegion = "dub1";
 
 type SeasonLandingPageProps = {
   params: Promise<{
@@ -135,6 +139,10 @@ async function readSeasonContext(competitionSlug: string, seasonLabel: string) {
 
 export default async function PublicSeasonLandingPage({ params }: SeasonLandingPageProps) {
   const { competitionSlug, seasonLabel } = await params;
+  return withPublicContinuity(`/competicoes/${competitionSlug}/${seasonLabel}`, () => renderSeason(competitionSlug, seasonLabel));
+}
+
+async function renderSeason(competitionSlug: string, seasonLabel: string) {
   const [context, competitionMenu] = await Promise.all([
     readSeasonContext(competitionSlug, seasonLabel),
     readPublicCompetitionMenu()
@@ -144,6 +152,7 @@ export default async function PublicSeasonLandingPage({ params }: SeasonLandingP
     redirect(`/competicoes/${competitionSlug}/${seasonLabel}/jornadas/${context.matchday.number}`);
   }
 
+  if (currentPublicReader()?.unavailable || currentPublicReader()?.denied) throw new PublicReadFailure();
   const competitionName = cleanText(context?.competition.name) || competitionSlug;
   const activeCompetition = {
     label: competitionName,

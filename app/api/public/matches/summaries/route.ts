@@ -1,3 +1,4 @@
+import { publicReadGuard } from "@/lib/public-read-guard";
 import type { Notice } from "@/lib/liga-kickoff";
 import type { GoalClip } from "@/lib/liga-goal-clips";
 import type { PublishedCopy } from "@/lib/liga-match-copy";
@@ -9,18 +10,24 @@ import { fetchSupabaseAdminTable, type SupabaseMatchdayRoundupItem } from "@/lib
 
 export const preferredRegion = "dub1";
 
-export async function GET(request: Request) {
-  const ids = parsePublicMatchStripMatchIds(new URL(request.url).searchParams.get("ids")).sort();
-  if (!ids.length) return NextResponse.json({ summaries: {} });
-  try {
-    const rows = await fetchSupabaseAdminTable<Pick<SupabaseMatchdayRoundupItem,
+function readRows(ids: string[], signal: AbortSignal) {
+    return fetchSupabaseAdminTable<Pick<SupabaseMatchdayRoundupItem,
       "match_id" | "title" | "video_url" | "is_embeddable" | "type" | "status"> & {
         kickoff_notice?:Notice; goal_clips?: GoalClip[]; chronicle: string | null; lineups_at: string | null; report_at: string | null; report_pending: boolean | null;
         photo_at: string | null; photo_stage: string | null;
         heading_at: string | null; body_at: string | null; live_copy: PublishedCopy | null;
       }>(
-      "rpc/liga_reader_links_v6?p_ids=" + encodeURIComponent("{" + ids.join(",") + "}")
+      "rpc/liga_reader_links_v6?p_ids=" + encodeURIComponent("{" + ids.join(",") + "}"), signal
     );
+}
+
+const readGroup = publicReadGuard<Awaited<ReturnType<typeof readRows>>>("summaries", 0);
+
+export async function GET(request: Request) {
+  const ids = parsePublicMatchStripMatchIds(new URL(request.url).searchParams.get("ids")).sort();
+  if (!ids.length) return NextResponse.json({ summaries: {} });
+  try {
+    const rows = await readGroup(ids.join(","), signal => readRows(ids, signal)).read;
     const summaries = Object.fromEntries([...publicMatchSummariesByMatchId(rows)]
       .filter(([id, summary]) => ids.includes(id) && vsportsEmbedUrl(summary.embedUrl)));
     const chronicles: Record<string,string> = {};
@@ -51,6 +58,6 @@ export async function GET(request: Request) {
     return NextResponse.json({ summaries, chronicles, changes, bodyChanges, headlines, goalClips, phases, notices, completedReports: [...completedReports] },
       { headers: { "Cache-Control": Object.keys(headlines).length || Object.keys(notices).length ? "public, max-age=0, s-maxage=12" : "public, max-age=0, s-maxage=35" } });
   } catch {
-    return NextResponse.json({ summaries: {} }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ summaries: {} }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "15" } });
   }
 }

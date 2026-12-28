@@ -1,3 +1,4 @@
+import { publicReadGuard } from "@/lib/public-read-guard";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 
@@ -10,14 +11,13 @@ import { fetchSupabaseAdminTable } from "@/lib/supabase";
 export const dynamic = "force-dynamic";
 export const preferredRegion = "dub1";
 
-const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
-const MAX_GROUPS = 128;
+const NO_STORE = { "Retry-After": "15", "Cache-Control": "no-store, max-age=0" };
 const SNAPSHOT_MS = 1_800;
 
-async function readScores(ids: string[]) {
+async function readScores(ids: string[], signal: AbortSignal) {
   const rows = await fetchSupabaseAdminTable<PublicMatchStripLiveUpdate>(
     "matches?select=id,status,minute,live_started_at,live_base_minute,is_clock_running,home_score,away_score,live_revision" +
-    `&id=in.(${ids.join(",")})&limit=${ids.length}`
+    `&id=in.(${ids.join(",")})&limit=${ids.length}`, signal
   );
   const requested = new Set(ids);
   const matches = rows
@@ -28,25 +28,7 @@ async function readScores(ids: string[]) {
   return { body, etag };
 }
 
-// Share the pending read as well as the result. Cache keys never contain cookies
-// or client-supplied versions. Each instance has its own bounded fallback cache.
-type Snapshot = { expires: number; read: ReturnType<typeof readScores> };
-const groups = new Map<string, Snapshot>();
-
-function getSnapshot(ids: string[]) {
-  const key = ids.join(",");
-  const existing = groups.get(key);
-  if (existing && existing.expires > Date.now()) return existing;
-
-  const snapshot = { expires: Date.now() + SNAPSHOT_MS, read: readScores(ids) };
-  groups.delete(key);
-  if (groups.size >= MAX_GROUPS) groups.delete(groups.keys().next().value!);
-  groups.set(key, snapshot);
-  snapshot.read.catch(() => {
-    if (groups.get(key) === snapshot) groups.delete(key);
-  });
-  return snapshot;
-}
+const readGroup = publicReadGuard<Awaited<ReturnType<typeof readScores>>>("live", SNAPSHOT_MS);
 
 export async function GET(request: Request) {
   const ids = parsePublicMatchStripMatchIds(new URL(request.url).searchParams.get("ids")).sort();
@@ -55,7 +37,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const snapshot = getSnapshot(ids);
+    const snapshot = readGroup(ids.join(","), signal => readScores(ids, signal));
     const { body, etag } = await snapshot.read;
     // Edge and origin use one freshness budget. Revalidate the browser copy.
     const ttl = Math.max(0, Math.floor((snapshot.expires - Date.now()) / 1000));

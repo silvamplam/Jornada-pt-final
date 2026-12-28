@@ -31,11 +31,15 @@ test("uploads editoriais novos ficam com cache persistente no Storage", () => {
   assert.equal(countCacheHeaders(homeImageRoute), 1);
   assert.equal(countCacheHeaders(matchdayImageRoute), 1);
 
-  assert.match(importedImageRoute, /createClient/);
-  assert.match(importedImageRoute, /\.storage\s*\.from\(BUCKET\)[\s\S]*?\.upload\(/);
-  assert.match(importedImageRoute, /cacheControl:\s*"31536000"/);
-  assert.match(importedImageRoute, /contentType,/);
-  assert.match(importedImageRoute, /upsert:\s*false/);
+  // Imported images are now stored by the shared freeze transport.
+  assert.match(importedImageRoute, /createImageFreezeStorage\(config\)/);
+  assert.match(importedImageRoute, /storage\.freeze\(/);
+  const transport = source("lib/editorial-image-freeze-storage.server.ts");
+  const original = transport.slice(transport.indexOf("async writeOriginal"), transport.indexOf("if (response.ok) return \"created\""));
+  assert.match(original, /storage\/v1\/object\/editorial-images\//);
+  assert.match(original, /"Cache-Control":\s*"max-age=31536000"/);
+  assert.match(original, /"Content-Type":\s*image\.contentType/);
+  assert.match(original, /"x-upsert":\s*"false"/);
   assert.doesNotMatch(importedImageRoute, /"Cache-Control":\s*"max-age=31536000"/);
   assert.doesNotMatch(importedImageRoute, /method:\s*"POST"/);
 });

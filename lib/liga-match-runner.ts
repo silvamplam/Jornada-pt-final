@@ -1,3 +1,4 @@
+import { monitorLiga, recordLigaCycle, shouldDefer } from "./jornada-load.server";
 import {disputedGoal, goalStillReported, independentGoal, matchNotes, publishedNotes, reportedCancellation, reportedGoal, waitingForKickoff} from "./liga-match-sources";
 import { confirmedClips, missingGoal } from "./liga-goal-clips";
 import { intervalSummary } from "./liga-match-interval";
@@ -269,6 +270,7 @@ async function updateArticle(match:Fixture,group:Fixture[],r:Report,now:Date,rea
   const techniques=body.sources.filter(k=>k.startsWith("bike:"));
   if (hash===c.bodyHash && techniques.every(k=>c.techniques?.includes(k))) return;
   const [saved]=await write<{edited:string;heading:boolean}>("rpc/liga_write_body_v1", {method:"POST",
+    headers: { "x-jornada-live-queue": "v1" },
     body:JSON.stringify({p_match:match.id,p_round:match.matchday_id,p_kickoff:match.kickoff_at,
       p_version:match.live_revision,p_status:match.status,p_home:r.home,p_away:r.away,p_article:story.id,
       p_label:story.label,p_edited:story.version,p_source:r.feed.event,p_cursor:body.cursor,p_keys:body.sources,
@@ -293,9 +295,11 @@ async function halfStep(start:Date) {
   return Date.now()-start.getTime()<=18000 ? new Date() : null;
 }
 
-export async function runLigaAutomation(write: Write, read: Read = readLigaPage, now = new Date(),
+export async function runLigaAutomation(rawWrite: Write, read: Read = readLigaPage, now = new Date(),
   photos?: typeof import("./liga-match-photos.server").publishLivePhotos,
   next:((start:Date)=>Promise<Date|null>)|undefined=read===readLigaPage?halfStep:undefined) {
+  const started = Date.now();
+  const { write, paused } = monitorLiga(rawWrite);
   const batch = await write<Fixture>("rpc/liga_desk_fixtures_v3", { method: "POST", body: "{}" });
   const fixtures = batch.map(m => ({ ...m }));
   const navigation=new Map<string,Promise<string>>();
@@ -305,7 +309,10 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
     return navigation.get(url)!;
   };
   const earlyGoals=new Map<string,number>();
-  const first=await processFixtures(fixtures,write,shared,now,photos,false,earlyGoals);
+  const priorityOnly = batch.length > 0 && await shouldDefer();
+  const defer = () => priorityOnly || paused();
+  const first=await processFixtures(fixtures,write,shared,now,photos,false,earlyGoals,defer);
+  recordLigaCycle(started, first.confirmed, batch.some(m => m.status === "live" || m.status === "halftime"));
   const active=fixtures.filter(m=>{
     const age=(now.getTime()-Date.parse(m.kickoff_at))/60000;
     if (m.status==="halftime") return age>=55 && age<=90;
@@ -315,7 +322,7 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
     || ("photos" in first && "changed" in first.photos && first.photos.changed)) return first;
   const again=await next(now);
   if (!again) return first;
-  const second=await processFixtures(active,write,shared,again,photos,true,earlyGoals);
+  const second=await processFixtures(active,write,shared,again,photos,true,earlyGoals,defer);
   for (const k of ["reports","boards","confirmed","clocks","headlines","editorialConflicts","chronicles","failedCount"] as const)
     first[k]+=second[k];
   for (const k of ["checked","changed","headings","failed"] as const) first.bodies[k]+=second.bodies[k];
@@ -333,7 +340,7 @@ export async function runLigaAutomation(write: Write, read: Read = readLigaPage,
 
 async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Date,
   photos:typeof import("./liga-match-photos.server").publishLivePhotos|undefined,intermediate:boolean,
-  earlyGoals:Map<string,number>) {
+  earlyGoals:Map<string,number>, defer: () => boolean) {
   const result = { consideredCount: fixtures.length, bodies:{checked:0,changed:0,headings:0,failed:0}, reports: 0, boards: 0, confirmed: 0,
     clocks: 0, headlines: 0, editorialConflicts: 0, summaries: 0, failedCount: 0, lineups:0, chronicles:0 };
   const groups = new Map<string, Fixture[]>();
@@ -599,11 +606,11 @@ async function processFixtures(fixtures:Fixture[], write:Write,read:Read,now:Dat
   })]);
   // Check significant events even with an unchanged score. Finish all score
   // writes first. A failed account must never suppress a photo or the clock.
-  const summaries=Promise.all(videos.map(task=>task().catch(()=>{result.failedCount++;})));
+  const summaries=Promise.all((defer() ? [] : videos).map(task=>task().catch(()=>{result.failedCount++;})));
   await Promise.all(details.map(task=>task().catch(()=>{result.bodies.failed++;})));
   // Share the same live blog and the committed article revision with photos.
   const photoMatches = intermediate ? fixtures.filter(m => m.status === "finished") : fixtures;
-  if (photos && photoMatches.some(m => m.archive?.length)) {
+  if (photos && !defer() && photoMatches.some(m => m.archive?.length)) {
     const updated = await photos(photoMatches, leagueRead, now).catch(() => ({ failed: 1 }));
     await summaries;
     return { ...result, photos: updated };

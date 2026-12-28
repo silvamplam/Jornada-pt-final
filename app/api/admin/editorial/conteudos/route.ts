@@ -1,3 +1,5 @@
+import { waitUntil } from "@vercel/functions";
+import { forgetEdition } from "@/lib/public-edition.server";
 import { NextResponse } from "next/server";
 
 import { adminRelativeRedirect, adminRelativeUrl } from "@/lib/admin-relative-redirect";
@@ -305,6 +307,9 @@ async function updateContent(formData: FormData) {
     method: "PATCH",
     body: JSON.stringify(payload),
   });
+  if (existing.slug && (payload.status !== "published" || payload.slug !== existing.slug)) {
+    waitUntil(forgetEdition("/conteudos/" + existing.slug));
+  }
   await syncEditorialContentSnapshots({
     contentId,
     previousSlug: existing.slug,

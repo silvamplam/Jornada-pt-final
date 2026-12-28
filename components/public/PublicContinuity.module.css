@@ -1,0 +1,20 @@
+.page { color: #122335; max-width: 1540px; margin: auto; min-height: 100vh; background: linear-gradient(#ede8de,#fff); font: 16px/1.5 "Jornada Papel Texto",Arial,sans-serif; }
+.page header { background: #052243; padding: 32px 22px; display: flex; justify-content: center; }
+.page header a { max-width: min(390px,65vw); }
+.status { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 24px; color: #fff; background: #03182e; padding: 10px 20px; font-size: 14px; }
+.status button { color: inherit; background: none; border: 0; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.games { display: flex; overflow: auto; margin: 0; padding: 22px 10px; }
+.games li { position: relative; display: flex; flex: 1 0 auto; flex-direction: column; padding: 0 42px 0 14px; font-size: 14px; }
+.games li + li { border-left: 1px solid #142c4430; }
+.games b { position: absolute; right: 8px; top: 28px; }
+.content { display: flex; align-items: flex-start; justify-content: center; gap: 6%; margin: 0 4%; padding: 4% 0; border-top: 1px solid #142c4430; overflow-wrap: anywhere; }
+.content article { flex: 2; max-width: 50rem; }
+.content section { flex: 1; }
+.content small { color: #a71f36; font-weight: 700; }
+.content h1, .content h2, .content h3 { font-family: "Jornada Papel Titulo",Georgia,serif; margin: 0; }
+.content h1 { margin: 12px 0 24px; line-height: 1.13; font-size: clamp(29px,3.8vw,56px); letter-spacing: -.03em; }
+.content p { font-size: 18px; line-height: 1.65; }
+.content h3 { padding: 18px 0; border-bottom: 1px solid #142c4429; line-height: 1.35; }
+.content a { color: inherit; text-decoration: none; }
+.content a:hover { color: #235483; }
+@media (max-width: 720px) { .content { display: block; padding: 30px 0; } .content section { margin-top: 34px; } }

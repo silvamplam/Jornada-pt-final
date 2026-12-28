@@ -1,3 +1,5 @@
+import { PublicReadFailure, withPublicContinuity } from "@/components/public/PublicContinuity";
+import { currentPublicReader } from "@/lib/public-read-context";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import PublicMasthead from "@/components/public/PublicMasthead";
@@ -15,6 +17,7 @@ import { readPublicHomeEntry } from "@/lib/public-home-entry";
 import { fetchSupabaseAdminTable } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
+export const preferredRegion = "dub1";
 
 type SiteEditorial = {
   id: string;
@@ -448,6 +451,10 @@ async function readBroadcastChannelsByMatchId(matchIds: string[], matches: HomeM
 }
 
 export default async function HomePage() {
+  return withPublicContinuity("/", renderHome);
+}
+
+async function renderHome() {
   const entry = await readPublicHomeEntry().catch(() => null);
   if (entry) redirect(entry);
 
@@ -458,6 +465,7 @@ export default async function HomePage() {
     redirect(ligaPortugalEntry.href);
   }
 
+  if (currentPublicReader()?.unavailable || currentPublicReader()?.denied) throw new PublicReadFailure();
   const editorial = await readHomeEditorial();
   const featuredMatches = (await readHomeFeaturedMatches()).slice(0, 8);
   const [chronicleLinks, matchSummaries] = await Promise.all([

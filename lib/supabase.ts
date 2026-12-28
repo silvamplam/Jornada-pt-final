@@ -1,3 +1,4 @@
+import { currentPublicReader } from "./public-read-context";
 import type { BroadcastOverride } from "@/lib/jornada";
 
 export type SupabaseConfig = {
@@ -451,7 +452,23 @@ function waitForSupabaseAdminReadRetry(delayMs: number) {
   });
 }
 
-export async function fetchSupabaseAdminTable<T>(path: string): Promise<T[]> {
+export async function fetchSupabaseAdminTable<T>(path: string, signal?: AbortSignal): Promise<T[]> {
+  const reader = currentPublicReader();
+  try {
+    return await readAdminRows<T>(path, signal ?? reader?.signal);
+  } catch (error) {
+    if (reader) {
+      const status = (error as { status?: number })?.status;
+      if (status === 401 || status === 403) reader.denied = true;
+      if (reader.signal.aborted || error instanceof TypeError || status === 429 || (status && status >= 500)) {
+        reader.unavailable = true;
+      }
+    }
+    throw error;
+  }
+}
+
+async function readAdminRows<T>(path: string, signal?: AbortSignal): Promise<T[]> {
   const config = getSupabaseServiceConfig();
 
   if (!config) {
@@ -465,7 +482,9 @@ export async function fetchSupabaseAdminTable<T>(path: string): Promise<T[]> {
     attempt <= SUPABASE_ADMIN_READ_RETRY_DELAYS_MS.length;
     attempt += 1
   ) {
+    signal?.throwIfAborted();
     const response = await fetch(endpoint, {
+      ...(signal ? { signal } : {}),
       cache: "no-store",
       headers: {
         apikey: config.serviceRoleKey,
@@ -477,6 +496,10 @@ export async function fetchSupabaseAdminTable<T>(path: string): Promise<T[]> {
       return response.json() as Promise<T[]>;
     }
 
+    if (signal && response.status >= 500) {
+      void response.body?.cancel().catch(() => undefined);
+      throw Object.assign(new Error("Public data temporarily unavailable"), { status: response.status });
+    }
     const detail = await response.text();
 
     if (

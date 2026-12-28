@@ -63,7 +63,7 @@ function validScore(value: unknown) {
   return value === null || (typeof value === "number" && Number.isInteger(value) && value >= 0);
 }
 
-function isCompleteUpdate(row: StripMatch): row is PublicMatchStripLiveUpdate {
+export function isCompleteUpdate(row: StripMatch): row is PublicMatchStripLiveUpdate {
   return typeof row?.id === "string"
     && typeof row.live_revision === "number" && Number.isSafeInteger(row.live_revision) && row.live_revision >= 0
     && typeof row.status === "string" && row.status.length > 0
