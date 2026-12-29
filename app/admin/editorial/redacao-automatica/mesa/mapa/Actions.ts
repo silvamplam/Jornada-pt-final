@@ -43,7 +43,7 @@ async function current():Promise<Board>{
   const projected:Board["projected"]={},locked:string[]=[];
   for(const s of cells({desk,five:[]})){
     const p=s.target;
-    const slot=(p.placementType==="opening"?layout.opening.slots:p.placementType==="faixa"?layout.faixa.slots:
+    const slot=(p.placementType==="opening"?layout.opening.slots:
       p.placementType==="zone"?layout.zones.find(z=>z.zoneId===p.zoneId)?.slots:null)?.find(x=>x.position===p.slotPosition);
     if(!slot)continue;
     const item=slot.item;

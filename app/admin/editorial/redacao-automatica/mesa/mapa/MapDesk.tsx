@@ -163,7 +163,6 @@ export default function MapDesk({initial}:{initial:Board}){
       {...dragProps(item,()=>{},()=>false)} onClick={()=>choose(selected?.id===id?null:item)}>{b.title}</button>;
   }
   const drop=(item:Choice)=>act({kind:"place",item:item.id,target:"tray"});
-  const faixa=slots.filter(q=>q.target.placementType==="faixa");
   return <section className={s.shell+" "+(big?s.large:"")}>
     <header className={s.head}><div><small>JORNADA.PT　/　J{board.day.number} · {board.day.season}　{board.through&&stamp.format(new Date(board.through))}</small>
       <h1>Mapa da viva</h1></div>
@@ -192,8 +191,6 @@ export default function MapDesk({initial}:{initial:Board}){
           {!c.latestCompanionZoneId&&preview.five.length>0&&textCalls()}
           <div className={s.right}><div className={s.caption}>Direita</div>{tile(slots[4])}</div>
         </div>
-        {faixa.length>0&&<div className={s.strip}><strong>{c.presentation.faixaPublicTitle||"Faixa"}</strong>
-          <div className={s.tiles}>{faixa.map(tile)}</div></div>}
         {units.map(strip)}
         <div className={s.bottom}><a href={board.path+"#classificacao"} target="_blank" rel="noopener">Classificação →</a>
           <a href={root+"/direita"} target="_blank" rel="noopener">Compor a direita →</a>

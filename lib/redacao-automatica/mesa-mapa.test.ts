@@ -32,6 +32,20 @@ function fixture():Board{
     choiceVersion:null,hasFive:true,games:[],side:null,lastDecision:null};
 }
 
+test("A Faixa fica fora do mapa e a distribuição guardada na Mesa é preservada",()=>{
+  const b=fixture(),current=b.desk.current;
+  const kept={...current.placements[46],placementType:"faixa" as const,zoneId:null,slotPosition:44};
+  const snapshot={...current,faixaSlotCount:44,placements:[...current.placements.slice(0,46),kept]};
+  b.desk={...b.desk,current:snapshot,baseline:snapshot};
+  assert.equal(cells(b).some(s=>s.target.placementType==="faixa"),false);
+  assert.equal(cells(b)[5].name,"Atualidade · 1");
+  assert.throws(()=>move(b,b,{kind:"place",item:uuid(2),target:"faixa//1"}));
+  assert.throws(()=>move(b,b,{kind:"place",item:kept.bankItemId,target:"tray"}));
+  const p=move(b,b,{kind:"zone",block:rail(b)[2][0].id,index:0});
+  const saved=buildPhysicalDeskApplyPayload(b.day.profile,p.desk);
+  assert.equal(saved.faixaSlotCount,44);
+  assert.deepEqual(saved.placements.filter(s=>s.placementType==="faixa"),[kept]);
+});
 test("Abertura → Atualidade → Benfica → Abertura sem perder uma peça",()=>{
   const b=fixture(),all=cells(b);
   const p=move(b,b,{kind:"place",item:uuid(2),target:all[5].key});

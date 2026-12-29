@@ -38,7 +38,7 @@ export function cells(plan:Plan){
   }
   ["Manchete","Abertura 1","Abertura 2","Abertura 3","Direita"].forEach((name,i)=>
     add({placementType:"opening",zoneId:null,slotPosition:i+1},name));
-  for(let i=1;i<=c.faixaSlotCount;i++) add({placementType:"faixa",zoneId:null,slotPosition:i},(c.presentation.faixaPublicTitle||"Faixa")+" · "+i);
+  // A Faixa fica na Mesa de organização, fora dos destinos do mapa.
   for(const z of c.zones) for(let i=1;i<=z.capacity;i++)
     add({placementType:"zone",zoneId:z.id,slotPosition:i},(z.publicTitle||"Zona")+" · "+i);
   if(c.presentation.videoModuleActive||c.placements.some(p=>p.placementType==="video_highlight"))
