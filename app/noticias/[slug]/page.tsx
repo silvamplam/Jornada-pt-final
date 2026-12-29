@@ -1,4 +1,4 @@
-import { chronicleBlocks, chronicleVideo } from "@/lib/chronicle-content";
+import { chronicleBlocks, canShowClip } from "@/lib/chronicle-content";
 import PublicChronicleVideo from "@/components/public/PublicChronicleVideo";
 import PublicEditorialImage from "@/components/public/PublicEditorialImage";
 import { publicTopNavigationStyles } from "@/components/public/publicEditorialStyles";
@@ -174,7 +174,7 @@ const articlePageStyles = `
     padding:16px 18px; border:0; border-radius:5px; background:#0b2a46; color:white;
     cursor:pointer; font:700 17px/1.3 Arial, sans-serif;
   }
-  .chronicle-video small { margin-left:auto; font-size:12px; letter-spacing:1px; }
+  .chronicle-video span { flex:1 1 155px; text-align:left; overflow-wrap:anywhere; }
   .chronicle-video:hover { background:#134775; }
   .news-article-layout:not(:has(.news-article-sidebar)) {
     grid-template-columns: minmax(0, 780px);
@@ -288,9 +288,6 @@ async function renderArticle(slug: string, path: string, initialNowMs: number) {
   ]);
 
   const blocks = chronicleBlocks(paragraphs, article.image_url);
-  const video = blocks.some(block => block.kind === "summary")
-    ? chronicleVideo(article.slug, chronicleLinks, articleMatches, matchSummaries, articleContext?.competition.slug)
-    : null;
   const fixture = openingMatchForLabel(label, articleMatches);
   const liveText = (field: "label" | "title" | "subtitle", fallback: string | null) =>
     fixture && label ? <PublicLiveCopy label={label} field={field} fallback={fallback} /> : fallback;
@@ -358,7 +355,9 @@ async function renderArticle(slug: string, path: string, initialNowMs: number) {
           <div className="news-article-body">
             {blocks.map((block, index) => {
               if (block.kind === "heading") return <h2 key={index}>{block.text}</h2>;
-              if (block.kind === "summary") return video ? <PublicChronicleVideo key={index} summary={video} /> : null;
+              if (block.kind === "clip") return canShowClip(
+                block, article.slug, chronicleLinks, articleMatches, matchSummaries, articleContext?.competition.slug,
+              ) ? <PublicChronicleVideo key={block.id} title={block.text} embedUrl={block.src} /> : null;
               if (block.kind === "photo") return (
                 <figure key={index}>
                   <PublicEditorialImage imageSize="article" loading="lazy" src={block.src} alt="" />

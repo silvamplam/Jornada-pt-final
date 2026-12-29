@@ -1,11 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { chronicleBlocks, insertChronicleBlock, SUMMARY_MARK, validBodyPhoto } from "@/lib/chronicle-content";
+import { chronicleBlocks, insertChronicleBlock, chronicleClip, validBodyPhoto } from "@/lib/chronicle-content";
 import { publicArticleParagraphs } from "@/lib/public-article-paragraphs";
 import PublicEditorialImage from "@/components/public/PublicEditorialImage";
 
-type Panel = "heading" | "photo" | "preview";
+import PublicChronicleVideo from "@/components/public/PublicChronicleVideo";
+
+type Panel = "heading" | "photo" | "video" | "preview";
 export default function ChronicleTools() {
   const root = useRef<HTMLDivElement>(null);
   const [panel,setPanel] = useState<Panel | null>(null);
@@ -28,7 +30,7 @@ export default function ChronicleTools() {
     const body = field("body");
     const box = root.current;
     if (!(body instanceof HTMLTextAreaElement) || !box) return;
-    let block = SUMMARY_MARK;
+    let block: string;
     if (kind === "heading") {
       const title = box.querySelector<HTMLInputElement>("[data-heading]")?.value.trim();
       if (!title) return setNotice("Escreva o subtítulo.");
@@ -40,8 +42,16 @@ export default function ChronicleTools() {
       if (src === cover() || body.value.includes(src)) return setNotice("Esta fotografia já está na crónica.");
       if (!caption) return setNotice("Indique a legenda e o crédito.");
       block = "![" + caption + "](" + src + ")";
-    } else if (publicArticleParagraphs(body.value).includes(SUMMARY_MARK)) {
-      return setNotice("O resumo já está na crónica.");
+    } else {
+      const url = box.querySelector<HTMLInputElement>("[data-clip-url]")?.value.trim();
+      const text = box.querySelector<HTMLInputElement>("[data-clip-title]")?.value.trim();
+      const clip = url && chronicleClip(url);
+      if (!clip) return setNotice("Use o endereço de um excerto do VSPORTS. O resumo fica na barra.");
+      if (!text) return setNotice("Identifique a declaração ou o lance.");
+      if (chronicleBlocks(publicArticleParagraphs(body.value)).some(b => b.kind === "clip" && b.id === clip.id)) {
+        return setNotice("Este vídeo já está na crónica.");
+      }
+      block = "@[" + text + "](" + clip.src + ")";
     }
     const result = insertChronicleBlock(body.value, body.selectionEnd, block);
     body.value = result.body;
@@ -49,20 +59,20 @@ export default function ChronicleTools() {
     body.focus();
     body.setSelectionRange(result.cursor, result.cursor);
     setPanel(null);
-    setNotice(kind === "video" ? "Resumo inserido. Só aparece se o cartão do jogo terminado tiver vídeo VSPORTS publicado." : "Inserido no corpo. Confira antes de guardar.");
+    setNotice(kind === "video" ? "Excerto inserido. Confira o jogo e o vídeo na pré-visualização." : "Inserido no corpo. Confira antes de guardar.");
   }
   return (
     <div className="article-admin-full chronicle-tools" ref={root}
       onKeyDown={event => {
         if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type !== "file") {
           event.preventDefault();
-          if (panel === "heading" || panel === "photo") add(panel);
+          if (panel === "heading" || panel === "photo" || panel === "video") add(panel);
         }
       }}>
       <div className="chronicle-actions">
         <button type="button" aria-expanded={panel==="heading"} onClick={()=>show("heading")}>Subtítulo</button>
         <button type="button" aria-expanded={panel==="photo"} onClick={()=>show("photo")}>Fotografia no texto</button>
-        <button type="button" onClick={()=>add("video")}>Resumo VSPORTS</button>
+        <button type="button" aria-expanded={panel==="video"} onClick={()=>show("video")}>Vídeo</button>
         <button type="button" aria-expanded={panel==="preview"} onClick={()=>show("preview")}>{panel==="preview" ? "Fechar pré-visualização" : "Pré-visualizar corpo"}</button>
       </div>
       <small>Coloque o cursor numa linha vazia ou no parágrafo após o qual quer inserir o elemento.</small>
@@ -78,12 +88,18 @@ export default function ChronicleTools() {
         <label>Legenda e crédito<input data-caption maxLength={450} /></label>
         <button type="button" onClick={()=>add("photo")}>Inserir fotografia</button>
       </div>}
+      {panel==="video" && <div className="article-admin-upload">
+        <small>Opcional. Escolha um excerto que esclareça o texto. O resumo fica na barra do jogo.</small>
+        <label>Ligação do vídeo no VSPORTS<input data-clip-url inputMode="url" placeholder="Endereço do excerto ou do leitor" /></label>
+        <label>O que se vê ou ouve<input data-clip-title maxLength={170} placeholder="Ex. O fora de jogo de Livolant aos 20 minutos" /></label>
+        <button type="button" onClick={()=>add("video")}>Inserir vídeo</button>
+      </div>}
       {panel==="preview" && <div className="chronicle-preview">
         {preview.map((b,i) => b.kind==="photo" ? <figure key={i}>
           <PublicEditorialImage src={b.src} alt="" imageSize="card" loading="lazy" />
           <figcaption>{b.text}</figcaption></figure>
           : b.kind==="heading" ? <h3 key={i}>{b.text}</h3>
-          : b.kind==="summary" ? <p key={i}>▶ Resumo VSPORTS do cartão, quando disponível</p>
+          : b.kind==="clip" ? <PublicChronicleVideo key={i} title={b.text} embedUrl={b.src} />
           : <p key={i}>{b.text}</p>)}
       </div>}
       <small role="status">{notice}</small>
