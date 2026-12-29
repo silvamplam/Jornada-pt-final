@@ -8,6 +8,7 @@ const reply = (value: unknown, status = 200) => Response.json(value, { status, h
 
 function failure(error: unknown) {
   const detail = error instanceof Error ? error.message : "";
+  if (detail.includes("brief-pending")) return reply({ error: "Falta a direção concluir a ficha de abordagens." },409);
   if (detail.includes("edition-ambiguous")) return reply({ error: "É necessária uma única jornada viva." },409);
   if (/edition-(changed|invalid)/.test(detail))
     return reply({ error: "A edição mudou ou a leitura expirou. Volta a comparar antes de concluir." },409);

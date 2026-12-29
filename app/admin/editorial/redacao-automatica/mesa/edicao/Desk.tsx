@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import {
   auditEdition, editionDiff, editionEndpoint, editionPath, editionSources, lisbon, publicPath,
@@ -10,8 +11,9 @@ import { normalizeNewsroomTopicText } from "@/lib/redacao-automatica/newsroom-to
 import { verifyPublication, type Proof } from "@/lib/redacao-automatica/mesa-edicao-prova";
 import styles from "./edition.module.css";
 
+const After=dynamic(()=>import("../mapa/After"),{ssr:false});
 const desk = "/admin/editorial/redacao-automatica/mesa";
-const batch = "/admin/editorial/redacao-automatica/publicacao-lote";
+
 const editor = (id: string) => "/admin/editorial/artigos?articleId=" + encodeURIComponent(id);
 const tabs = ["Fontes", "Artigos", "Página", "Conferência"] as const;
 type Tab = typeof tabs[number];
@@ -144,6 +146,7 @@ export default function Desk({ initial }: { initial: Edition }) {
   return <main className={styles.page}><div className={styles.wrap}>
     <nav className={styles.nav} aria-label="Redação">
       <a href={desk}>← Mesa da Redação</a>
+      <a href={desk+"/mapa"} {...safeTab}>Mapa da viva</a>
       <a href={desk+"/agenda"} {...safeTab}>Agenda</a>
       <a href="/admin/editorial/redacao-automatica/mesa/destaques" target="_blank" rel="noopener">Cinco destaques</a>
       <a href="/admin/editorial/jornada" {...safeTab}>Compor a viva</a>
@@ -155,7 +158,7 @@ export default function Desk({ initial }: { initial: Edition }) {
       <div className={styles.actions}>
         {!done && <button disabled={!!busy} onClick={()=>void run("A reler a edição…",refresh)}>Reler edição</button>}
         <button onClick={download}>Guardar relatório</button>
-        {!done && <a className={styles.primary} href={batch+"?edicao="+data.day.id}>Preparar lote →</a>}
+        {!done && <a className={styles.primary} href={desk+"/abordagens?j="+data.day.id}>Abordagens →</a>}
       </div>
     </header>
     {data.remaining && !done && <p className={styles.warning}>Há mais novidades depois das {lisbon(data.through)}. Conclui este intervalo para rever o seguinte.</p>}
@@ -166,6 +169,7 @@ export default function Desk({ initial }: { initial: Edition }) {
     </div>
     <div role="status" aria-live="polite" className={styles.status}>{busy||message}</div>
     {done && <p className={styles.notice}>Revisão registada até {lisbon(done.through)}. <a href={editionPath}>Abrir o intervalo seguinte →</a></p>}
+    {done && <After key={done.confirmed} day={data.day.id} receipt={done.confirmed}/>}
     <div className={styles.grid}><section>
       {(active==="Fontes"||active==="Artigos") && <input type="search" value={query} aria-label="Filtrar resultados"
         onChange={event=>setQuery(event.target.value)} placeholder={active==="Fontes" ? "Procurar assunto ou fonte" : "Procurar no acervo da jornada"}/>}

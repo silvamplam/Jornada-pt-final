@@ -8,7 +8,7 @@ export function readEdition(): Promise<Edition>;
 export function readEdition(reading: Reading): Promise<Confirmation>;
 export async function readEdition(reading?: Reading) {
   const rows = await writeSupabaseAdminReturning<{ edition: Edition | Confirmation }>(
-    "rpc/newsroom_mesa_edition_v1", {
+    reading ? "rpc/newsroom_finish_edition_v1" : "rpc/newsroom_mesa_edition_v1", {
       method: "POST",
       body: JSON.stringify(reading ? { p_day: reading.day, p_at: reading.at, p_token: reading.token } : {}),
     });

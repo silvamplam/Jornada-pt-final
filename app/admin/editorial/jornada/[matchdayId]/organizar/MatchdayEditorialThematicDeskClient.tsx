@@ -2131,6 +2131,8 @@ export default function MatchdayEditorialThematicDeskClient({ contextSelector, d
             <span className={`thematic-status${pending ? " pending" : ""}`}>{pending ? "Alterações por aplicar" : "Estado aplicado · sem pendentes"}</span>
           </div>
           <nav>
+            <a href="/admin/editorial/redacao-automatica/mesa/mapa" target="_blank" rel="noopener">Mapa da viva</a>
+            <a href="/admin/editorial/redacao-automatica/mesa/abordagens" target="_blank" rel="noopener">Abordagens</a>
             <a href="/admin/editorial/redacao-automatica/mesa/destaques" target="_blank" rel="noopener">Cinco destaques</a>
             <a href="/admin/editorial/redacao-automatica/mesa/direita" target="_blank" rel="noopener" title="Abre a peça já aplicada na viva num novo separador">Compor a direita</a>
             <a href="/admin">Backoffice</a>
