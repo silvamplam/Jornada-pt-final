@@ -42,6 +42,10 @@ export function checkFront(root: ParentNode, edition: Edition) {
   };
   opening.forEach((card,i) => {
     const a=card.matches("a") ? card : card.querySelector("a[href]");
+    if (card.matches("aside.public-side-editorial-block") &&
+        new Set([...card.querySelectorAll("a[href]")].map(link)).size > 1) {
+      issues.push("A direita da abertura tem mais de uma notícia.");
+    }
     show("opening/"+(i+1),a,card.querySelector("h2,strong") ?? a,imageKey(card));
     if (!imageKey(card)) issues.push("Sem fotografia na abertura · " + (i+1));
   });
@@ -59,11 +63,6 @@ export function checkFront(root: ParentNode, edition: Edition) {
     const row=actual.get(slotKey(s));
     if (row?.link !== "/noticias/"+s.slug) issues.push("Posição diferente · "+slotName(s)+" · "+s.title);
     else if (normalize(s.title)!==row.title) issues.push("Título diferente · "+slotName(s)+" · "+s.title);
-    if (s.side && s.related) {
-      const extras=[...root.querySelectorAll("aside.public-side-editorial-block a[href]")].slice(1).map(link);
-      if (s.related.length!==extras.length || s.related.some((slug,i)=>extras[i]!=="/noticias/"+slug))
-        issues.push("As ligações associadas à direita da abertura mudaram.");
-    }
   }
   const block=root.querySelector("aside.public-matchday-news");
   const latestItems=[...block?.querySelectorAll("a.public-news-title[href]") ?? []].slice(0,5);

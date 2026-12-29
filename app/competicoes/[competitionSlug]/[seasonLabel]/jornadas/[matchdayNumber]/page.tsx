@@ -3882,6 +3882,7 @@ async function renderMatchday(
       ) : (
         <PublicEditorialLayout
           ariaLabel="Capa da jornada"
+          liveEdition={isManagedByEditorialDesk && !usePublishedReferenceComposition}
           curatedOpening={!!picks}
           scope="matchday"
           showHeadline={editorialVisibility.showHeadline}

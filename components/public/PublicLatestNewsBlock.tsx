@@ -76,6 +76,7 @@ type PublicLatestNewsBlockProps = {
   titleColor?: string | null;
   showFirstThumbnail?: boolean;
   constrainToMainColumn?: boolean;
+  sharedOpeningHeading?: boolean;
   curatedOpening?: boolean;
   fitLiveOpening?: boolean;
   constrainToFourNewsGrid?: boolean;
@@ -237,6 +238,7 @@ export default function PublicLatestNewsBlock({
   titleColor,
   showFirstThumbnail = false,
   constrainToMainColumn = false,
+  sharedOpeningHeading = false,
   curatedOpening = false,
   fitLiveOpening = false,
   constrainToFourNewsGrid = false,
@@ -245,9 +247,12 @@ export default function PublicLatestNewsBlock({
 }: PublicLatestNewsBlockProps) {
   const rootRef = useRef<HTMLElement | null>(null);
   const configuredTitle = title?.trim() ?? "";
-  const standardLabel = /^últimas(?: notícias| 12 horas)?$/iu.test(configuredTitle);
-  const openingLatest = fitLiveOpening && (curatedOpening || standardLabel);
-  const visibleTitle = openingLatest && (standardLabel || !configuredTitle) ? "Últimas" : configuredTitle;
+  const defaultHeading = sharedOpeningHeading ? "Destaques na hora" : "Últimas";
+  const standardLabel = /^últimas(?: notícias| 12 horas)?$/iu.test(configuredTitle) ||
+    configuredTitle === defaultHeading;
+  const openingLatest = fitLiveOpening && (sharedOpeningHeading || curatedOpening || standardLabel);
+  const sharedHeading = sharedOpeningHeading && openingLatest;
+  const visibleTitle = openingLatest && (standardLabel || !configuredTitle) ? defaultHeading : configuredTitle;
   // The host has already removed the opening stories. Keep the first five
   // eligible rows together, including during hydration and font changes.
   const snapshot=useMatchStripSnapshot();
@@ -424,6 +429,7 @@ export default function PublicLatestNewsBlock({
 
   return (
     <>
+    {sharedHeading && <h3 className="public-opening-highlights-title">{visibleTitle}</h3>}
     <aside
       className="public-matchday-news"
       data-public-latest-news
@@ -434,7 +440,7 @@ export default function PublicLatestNewsBlock({
       ref={rootRef}
     >
       <style>{latestLabelStyles + publicLatestNewsMobileStyles}</style>
-      {visibleTitle ? (
+      {visibleTitle && !sharedHeading ? (
         <h3
           className={openingLatest ? "public-opening-latest-title" : undefined}
           data-public-editorial-heading={sectionFlow || undefined}

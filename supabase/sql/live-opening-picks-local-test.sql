@@ -46,7 +46,7 @@ begin
     raise exception 'allowed duplicate';
   exception when raise_exception then if sqlerrm<>'picks-invalid' then raise; end if;
   end;
-  for i in 6..9 loop
+  for i in 6..8 loop
     begin
       perform public.publish_live_opening_picks_v1(d,r,ids[1:4]||ids[i]);
       raise exception 'unavailable selection %',i;
@@ -58,6 +58,13 @@ begin
     raise exception 'wrote to archive';
   exception when raise_exception then if sqlerrm<>'picks-day' then raise; end if;
   end;
+  -- The former related story is now available. The primary article in
+  -- slot 5 is still protected, and no existing composition was edited.
+  select saved into r2 from public.publish_live_opening_picks_v1(d,r,ids[1:4]||ids[9]);
+  assert r2 is not null and r2<>r;
+  assert (select related_one=ids[9] from public.matchday_live_side_compositions where matchday_id=d);
+  assert public.newsroom_edition_layout_v1(d)#>>'{picks,items,4,id}'=ids[9]::text;
+  r:=r2;
   select saved into r2 from public.publish_live_opening_picks_v1(d,r,ids[1:5]);
   assert r2 is not null and r2<>r;
   begin

@@ -141,17 +141,14 @@ test("a fusão só atinge a foto e deixa o placar na metade opaca da manchete", 
   assert.match(desktop, /\[data-top-columns="3"\] :global\(\.public-editorial-main-image\) > \.board > \.panel \{[^}]*left: auto;[^}]*right: 4\.1cqw;/);
 });
 
-test("viva a 125% · Últimas a 20, retrato a 55 e base 20 px acima da manchete", () => {
-  const portrait = publicLiveOpeningStyles.match(/\.public-side-editorial-block:has\(\.public-side-editorial-image > img:only-child\) \{([^}]+)\}/)?.[1] ?? "";
-  const drop = Number(portrait.match(/var\(--opening-side-drop\) \+ (\d+)px \/ 1\.25/)?.[1]);
-  const height = Number(portrait.match(/--side-frame-height:[^;]+calc\((\d+)px \/ 1\.25\)/)?.[1]);
-  const top = Number(publicLiveOpeningStyles.match(/--opening-lead-offset: calc\((\d+)px/)?.[1]);
-  const baseline = Number(publicLiveOpeningStyles.match(/--opening-side-drop: calc\((\d+)px/)?.[1]);
-  const latest = Number(publicLiveOpeningStyles.match(/margin-block: calc\((\d+)px \/ 1\.25 - var\(--opening-grid-top\)/)?.[1]);
-  assert.equal(latest - top, 20);
-  assert.equal(baseline + drop - top, 55);
-  assert.equal(height, 336);
-  assert.equal(411 - (baseline + drop - top + height), 20);
+test("viva a 125% · filete partilhado, 16 px até à lista e retrato a 71 px", () => {
+  assert.match(publicLiveOpeningStyles, /grid-template-areas: "main heading heading" "main latest context"/);
+  assert.match(publicLiveOpeningStyles, /grid-template-areas: "main main" "heading heading" "latest context"/);
+  assert.match(publicLiveOpeningStyles, /margin-block-start: calc\(var\(--opening-lead-offset\) \+ 2px \/ 1\.25\)/);
+  assert.match(publicLiveOpeningStyles, /min-height: calc\(52px \/ 1\.25\);[^}]+border-bottom: 1px solid #344d654d/);
+  assert.match(publicLiveOpeningStyles, /--filete-gap: calc\(16px \/ 1\.25\)/);
+  assert.match(publicLiveOpeningStyles, /--side-min-gap: 6\.4px;[^}]+var\(--filete-gap\) \+ 1px \/ 1\.25/);
+  assert.match(publicLiveOpeningStyles, /--side-frame-height:[^;]+calc\(284px \/ 1\.25\)/);
   assert.match(publicLiveOpeningStyles, /grid-template-rows: var\(--side-frame-height\) auto/);
 });
 

@@ -132,10 +132,9 @@ export function slotName(slot: Slot) {
 export function visibleLatest(page: Layout) {
   const adjacent = page.slots.filter(s => page.companion ? s.zone === page.companion : s.kind === "opening");
   const rows = page.picks && !page.companion ? orderedOpening(page.picks.items, page.latest, page.picks.unavailable) : page.latest;
-  return excludeSelectedEditorialItemsFromLatest(rows, adjacent.flatMap(s => [
-    { title: s.title, linkUrl: s.slug ? "/noticias/" + s.slug : null },
-    ...(s.related ?? []).map(slug => ({ linkUrl: "/noticias/" + slug })),
-  ])).slice(0,5);
+  return excludeSelectedEditorialItemsFromLatest(rows, adjacent.map(s => ({
+    title: s.title, linkUrl: s.slug ? "/noticias/" + s.slug : null,
+  }))).slice(0,5);
 }
 
 export function editionDiff(before: Layout | null, after: Layout) {
@@ -149,7 +148,7 @@ export function editionDiff(before: Layout | null, after: Layout) {
     const notes: string[] = [];
     if (prior?.id === item.id) {
       if (item.photo !== prior.photo) notes.push("fotografia");
-      if (item.side !== prior.side || JSON.stringify(item.related) !== JSON.stringify(prior.related)) notes.push("composição da direita");
+      if (item.side !== prior.side) notes.push("composição da direita");
       if (item.order !== prior.order) notes.push("ordem da zona");
       if (item.name !== prior.name) notes.push("nome da zona");
       if (item.slug !== prior.slug) notes.push("endereço");

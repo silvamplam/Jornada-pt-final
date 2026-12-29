@@ -56,6 +56,7 @@ try {
   await db.exec(sql("20260924134717_matchday_public_reader_json_null_hotfix"));
   await db.exec(sql("20261227164008_mesa_edicao"));
   await db.exec(sql("20261229002229_live_opening_picks"));
+  await db.exec(sql("20261229010242_live_single_side_story"));
   await db.exec(readFileSync("supabase/sql/mesa-edicao-local-test.sql","utf8"));
   await db.exec(readFileSync("supabase/sql/live-opening-picks-local-test.sql","utf8"));
   await db.exec("set role service_role");

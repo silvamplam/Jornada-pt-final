@@ -8,10 +8,11 @@ import { PublicEditorialLayout } from "../components/public/PublicEditorialLayou
 
 (globalThis as typeof globalThis & { React: typeof React }).React = React;
 
-function opening(scope: "matchday" | "home", showSideBlock = true, showLatestNews = true) {
+function opening(scope: "matchday" | "home", showSideBlock = true, showLatestNews = true, liveEdition = false) {
   return load(renderToStaticMarkup(
     <PublicEditorialLayout
       scope={scope}
+      liveEdition={liveEdition}
       showLatestNews={showLatestNews}
       showSideBlock={showSideBlock}
       headline={{ fallbackTitle: "Manchete", fallbackSubtitle: "Entrada" }}
@@ -29,6 +30,26 @@ function opening(scope: "matchday" | "home", showSideBlock = true, showLatestNew
     />,
   ));
 }
+
+test("Filete une a lista e a direita só quando a viva tem as três colunas", () => {
+  const $ = opening("matchday", true, true, true);
+  for (const [title, expected] of [["", "Destaques na hora"], ["Últimas notícias", "Destaques na hora"],
+    ["Últimas 12 horas", "Destaques na hora"], ["Mercado", "Mercado"]]) {
+    const view = load(renderToStaticMarkup(
+      <PublicLatestNewsBlock items={[]} fitLiveOpening sharedOpeningHeading title={title} />,
+    ));
+    assert.equal(view("h3").text(), expected);
+    assert.equal(view("aside").attr("aria-label"), expected);
+  }
+  assert.equal($(".public-matchday-lead-grid > .public-opening-highlights-title").text(), "Destaques na hora");
+  assert.equal($(".public-opening-highlights-title + [data-public-latest-news]").attr("aria-label"), "Destaques na hora");
+  assert.equal($(".public-matchday-news h3").length, 0);
+  assert.equal($(".public-side-editorial-block").length, 1);
+  for (const other of [opening("home", true, true, true), opening("matchday"),
+    opening("matchday", false, true, true), opening("matchday", true, false, true)]) {
+    assert.equal(other(".public-opening-highlights-title").length, 0);
+  }
+});
 
 test("só a abertura de três colunas destaca Últimas na caixa, sem intervalo horário", () => {
   const $ = opening("matchday");

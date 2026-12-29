@@ -4,7 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "cheerio";
 import { orderedOpening, prepareOpeningDesk, validFive } from "./live-opening-picks";
-import { visibleLatest, type Layout } from "./redacao-automatica/mesa-edicao";
+import { editionDiff, visibleLatest, type Layout } from "./redacao-automatica/mesa-edicao";
 import PublicLatestNewsBlock from "../components/public/PublicLatestNewsBlock";
 
 (globalThis as typeof globalThis & { React: typeof React }).React = React;
@@ -30,11 +30,12 @@ test("a proposta inicial segue a viva e deixa pesquisar fora da reserva e noutra
   assert.deepEqual(edited.slots,[rows[31].id, "", rows[9].id, "", ""]);
 });
 
-test("a publicação seguinte não altera a ordem e se uma notícia subir não se repete", () => {
+test("a seleção exclui a peça da direita mas pode recuperar antigas notícias associadas", () => {
   const page: Layout={picks,slots:[],latest:rows.slice(0,25),games:[],companion:null};
   assert.deepEqual(visibleLatest(page),picks.items);
   const right = {kind:"opening",slot:5,id:"s",title:"Direita",slug:"a4",related:["a9"]};
-  assert.deepEqual(visibleLatest({...page,slots:[right]}).map(r=>r.id),[31,2,1,0,3].map(i=>rows[i].id));
+  assert.deepEqual(visibleLatest({...page,slots:[right]}).map(r=>r.id),[31,9,2,1,0].map(i=>rows[i].id));
+  assert.deepEqual(editionDiff({...page, slots:[right]}, {...page, slots:[{...right, related:[]}]}), []);
   assert.deepEqual(visibleLatest({...page,companion:"zona"}),rows.slice(0,5));
   assert.deepEqual(visibleLatest({...page,picks:null}),rows.slice(0,5));
   assert.equal(orderedOpening(picks.items,rows).length,40);

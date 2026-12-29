@@ -45,7 +45,7 @@ test("zero Destaques continua a eliminar integralmente a zona", () => {
 test("em mobile dois Destaques deixam de ser forçados lado a lado", () => {
   assert.match(
     layout,
-    /@media \(max-width: 760px\)[\s\S]*?data-highlight-count="2"[\s\S]*?grid-template-columns:\s*minmax\(0, 1fr\)/,
+    /@media \(max-width: 760px\)\s*\{\s*\.public-editorial-layout-panel\[data-editorial-scope="matchday"\] \.public-below-headline-highlights\[data-highlight-count\] \.public-cover-story-strip \{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/,
   );
 });
 test("a Abertura da Mesa abre e fecha acima do workspace ativo", () => {

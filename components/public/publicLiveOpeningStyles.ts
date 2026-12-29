@@ -3,13 +3,14 @@
 const opening = '.public-editorial-layout-panel[data-editorial-scope="matchday"] .public-matchday-lead-grid[data-live-opening="true"]';
 const latestOpening = `${opening}[data-top-columns="3"][data-has-latest="true"][data-has-context="true"]`;
 const liveLatest = `[data-live-edition] ${latestOpening}`;
-const liveWithLabel = `${liveLatest}:has(> .public-matchday-news > .public-opening-latest-title)`;
+const sharedHeading = ".public-opening-highlights-title";
+const liveWithLabel = `${liveLatest}:has(> ${sharedHeading})`;
 const margemNews = `${liveWithLabel} > .public-matchday-news`;
 const margemSide = `${liveWithLabel} > .public-side-editorial-block`;
 const margemTrio = `${liveWithLabel} .public-below-headline-highlights[data-highlight-count="3"]`;
 const paperPhoto = `${liveLatest} .public-cover-headline:has(> .public-editorial-main-image > img)`;
 const paperCopy = `${paperPhoto} > .public-cover-headline-copy`;
-const openingStrip = `[data-live-edition] .public-league-match-strip-scroll:has(+ ${latestOpening} > .public-matchday-news > .public-opening-latest-title)`;
+const openingStrip = `[data-live-edition] .public-league-match-strip-scroll:has(+ ${latestOpening} > ${sharedHeading})`;
 const balancedOpening = `${opening}[data-top-columns="2"][data-has-latest="false"][data-has-context="true"]`;
 const photoOpening = `${balancedOpening}:has(.public-editorial-main-image > img):has(> .public-side-editorial-block .public-side-editorial-image)`;
 const photoOpeningWithHighlights = `${photoOpening}:has(.public-below-headline-highlights)`;
@@ -155,6 +156,25 @@ export const publicLiveOpeningStyles = `
     }
   }
 
+
+  /* Filete. Give the heading its own row so a wrapped heading moves both
+     columns together. Reference measurements are at 125% zoom. */
+  ${liveLatest} > ${sharedHeading} {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: calc(52px / 1.25);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid #344d654d;
+    background: none;
+    color: #102a40;
+    font: 700 calc(21px / 1.25)/1.15 "Jornada Papel Titulo", Georgia, serif;
+    letter-spacing: -.043em;
+    text-transform: none;
+    overflow-wrap: anywhere;
+  }
 
   /* The opening with both Últimas and a side story is independent of the
      existing two-column opening and of the four-story companion zones. */
@@ -357,6 +377,39 @@ export const publicLiveOpeningStyles = `
       font-size: 13px;
       line-height: 1.48;
     }
+
+    ${liveWithLabel} {
+      --filete-gap: calc(16px / 1.25);
+      row-gap: 0;
+    }
+
+    ${liveWithLabel} > ${sharedHeading} {
+      grid-area: heading !important;
+    }
+
+    ${liveWithLabel} > .public-matchday-main-column {
+      grid-area: main !important;
+    }
+
+    ${margemNews} {
+      grid-area: latest !important;
+      margin-block-start: var(--filete-gap);
+      contain: none;
+      min-height: min-content;
+      grid-template-rows: minmax(min-content, 1fr);
+    }
+
+    ${margemNews} > .public-news-list {
+      min-height: min-content;
+      overflow: visible;
+      border-image: none;
+      gap: 14px;
+    }
+
+    ${margemSide} {
+      grid-area: context !important;
+      margin-block-start: calc(var(--filete-gap) + 1px / 1.25);
+    }
   }
 
   @media (min-width: 1051px) {
@@ -399,8 +452,9 @@ export const publicLiveOpeningStyles = `
     /* At 125% the unshifted grid starts 51px below the TV logos. Keep the
        strip fixed and use its existing clear space for the three starts. */
     ${liveWithLabel} {
+      grid-template-areas: "main heading heading" "main latest context";
+      grid-template-rows: auto 1fr;
       --opening-grid-top: calc(51px / 1.25);
-      --opening-side-drop: calc(64px / 1.25 - var(--opening-grid-top));
       --opening-list-drop: calc(15px / 1.25);
       --opening-lead-offset: calc(33px / 1.25 - var(--opening-grid-top));
       margin-block-end: calc(16px - var(--opening-list-drop));
@@ -524,8 +578,7 @@ export const publicLiveOpeningStyles = `
       letter-spacing: -0.006em;
     }
 
-    /* Margem, only the live three-column opening. At the reference scale
-       the lead starts at 33px, Últimas at 53px and a plain portrait at 88px. */
+    /* Margem typography and paper stay local to the live three-column opening. */
     ${liveWithLabel} {
       --margem-title: "Jornada Papel Titulo", Georgia, serif;
       --margem-text: "Jornada Papel Texto", Arial, sans-serif;
@@ -534,39 +587,18 @@ export const publicLiveOpeningStyles = `
       --margem-wash: calc(.42 * var(--margem-paper));
     }
 
+    ${liveWithLabel} > ${sharedHeading} {
+      margin-block-start: calc(var(--opening-lead-offset) + 2px / 1.25);
+      margin-inline-start: calc(-6px / 1.25);
+      padding-inline-start: calc(6px / 1.25);
+    }
+
     ${margemNews} {
-      top: auto;
-      margin-block: calc(53px / 1.25 - var(--opening-grid-top)) calc(var(--opening-list-drop) - var(--opening-lead-offset));
-      row-gap: calc(22px / 1.25);
+      margin-block-end: calc(var(--opening-list-drop) - var(--opening-lead-offset));
       font-family: var(--margem-text);
     }
 
-    ${margemNews} > .public-opening-latest-title {
-      justify-self: stretch;
-      width: auto;
-      height: auto;
-      gap: 12.8px;
-      padding: 0;
-      margin: 0;
-      font: 700 calc(21px / 1.25)/1.19 var(--margem-title);
-      text-transform: none;
-      letter-spacing: -.043em;
-      color: #0f2a40;
-      background: none;
-    }
-
-    ${margemNews} > .public-opening-latest-title::after {
-      content: "";
-      flex: 1;
-      height: 1px;
-      margin-top: 4px;
-      background: linear-gradient(90deg, rgb(41 66 81 / 38%), rgb(41 66 81 / 12%));
-    }
-
-    ${margemNews} > .public-opening-latest-title + .public-news-list {
-      border-image: none;
-      background: none;
-      margin: 0;
+    ${margemNews} > .public-news-list {
       gap: 0;
     }
 
@@ -578,7 +610,7 @@ export const publicLiveOpeningStyles = `
       justify-content: center;
       flex: 1 0 auto;
       position: relative;
-      padding-block: 14.4px;
+      padding-block: calc(21px / 1.25);
     }
 
     ${margemNews} .public-news-list > .public-news-item:first-child {
@@ -601,7 +633,7 @@ export const publicLiveOpeningStyles = `
       background: var(--margem-rule);
     }
 
-    ${margemNews} > .public-opening-latest-title + .public-news-list .public-news-copy {
+    ${margemNews} > .public-news-list .public-news-copy {
       gap: 4.8px;
     }
 
@@ -670,26 +702,27 @@ export const publicLiveOpeningStyles = `
 
     ${margemNews} .public-news-title {
       font: 400 clamp(14px, 1.26vw, 15.2px)/1.32 "Jornada Margem", Georgia, serif;
-      color: #142332;
+      color: #101f2a;
       letter-spacing: -.02em;
-      text-wrap: balance;
+      text-wrap: pretty;
     }
 
     /* Keep a definite upper bound on the portrait, independent of the
        length of the five headlines. Scale the frame down on narrow desktops. */
     ${margemSide} {
       --side-frame-height: clamp(264px, 25.47vw, calc(390px / 1.25));
-      margin-block: var(--opening-side-drop) var(--opening-list-drop);
+      margin-block-end: var(--opening-list-drop);
       align-self: start;
       font-family: var(--margem-text);
     }
 
-    /* Only the live desktop portrait can move. Keep its crop and height
-       fixed and close just the gap needed by its copy. */
+    /* Keep at least 8 reference pixels between a lifted photo and the rule.
+       Preserve the editor's frame height for composed stories. */
     ${margemSide}:has(.public-side-editorial-image > img:only-child) {
       --side-auto-lift: 1;
-      margin-block-start: calc(var(--opening-side-drop) + 24px / 1.25 + var(--side-top-adjust, 0px) - var(--side-lift, 0px));
-      --side-frame-height: clamp(232px, 21.95vw, calc(336px / 1.25));
+      --side-min-gap: 6.4px;
+      margin-block-start: max(var(--side-min-gap), calc(var(--filete-gap) + 1px / 1.25 + var(--side-top-adjust, 0px) - var(--side-lift, 0px)));
+      --side-frame-height: clamp(196px, 18.55vw, calc(284px / 1.25));
     }
 
     /* Measure against the three stories, never against a row stretched by
@@ -728,8 +761,8 @@ export const publicLiveOpeningStyles = `
 
     ${margemSide} .public-side-editorial-copy strong {
       font: 700 clamp(15px, 1.42vw, 17.2px)/1.185 var(--margem-title);
-      letter-spacing: -.032em;
-      color: #101d2a;
+      letter-spacing: -.042em;
+      color: #101e2b;
       text-wrap: balance;
     }
 
@@ -798,6 +831,15 @@ export const publicLiveOpeningStyles = `
       grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
       grid-template-areas: "main main" "latest context";
       gap: 26px 30px;
+    }
+
+    ${liveWithLabel} {
+      grid-template-areas: "main main" "heading heading" "latest context";
+      row-gap: 0;
+    }
+
+    ${liveWithLabel} > ${sharedHeading} {
+      margin-block-start: 26px;
     }
 
     ${latestOpening} > .public-matchday-main-column {
@@ -870,6 +912,19 @@ export const publicLiveOpeningStyles = `
   }
 
   @media (max-width: 760px) {
+    ${liveWithLabel} > ${sharedHeading} {
+      margin-block-end: -16px;
+    }
+
+    ${liveWithLabel} > ${sharedHeading}:has(+ [data-public-latest-news]:not([data-live-goals]):not([data-opening-picks])) {
+      display: none;
+    }
+
+    ${margemNews} {
+      border-top: 0;
+      padding-top: 0;
+    }
+
     /* Keep the existing reading order and landscape highlight images. The
        side story gets the portrait framing used by the desktop composition. */
     ${opening} {

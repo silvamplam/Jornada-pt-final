@@ -56,8 +56,7 @@ export async function loadHighlights(ids?: string[]) {
     }];
   });
   const result = prepareOpeningDesk(available, [
-    ...occupied, ...(composition ? [{ title: composition.title },
-      ...composition.copy.lines.map(line => ({ linkUrl: line.href }))] : []),
+    ...occupied, ...(composition ? [{ title: composition.title }] : []),
   ], picks, current.map(row => publicEditorialLinkKey(row.link_url)));
   return { matchdayId, path, label, revision: picks?.revision ?? null, ...result };
 }

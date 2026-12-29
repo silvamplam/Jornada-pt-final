@@ -22,40 +22,17 @@ const styles = `
     overflow-wrap: anywhere;
     text-wrap: balance;
   }
-  .jornada-side-points > :is(span,a) { position: relative; }
-  .jornada-side-points > span { letter-spacing: -.016em; }
+  .jornada-side-points > span { position: relative; letter-spacing: -.016em; }
   .jornada-side-points > [hidden] { display: none; }
-  .jornada-side-points[data-rules="true"] > :is(span,a) + :is(span,a)::before {
+  .jornada-side-points[data-rules="true"] > span + span::before {
     content: "";
     position: absolute;
     inset: calc(var(--side-space, 12px) * -.5) 0 auto;
     height: 1px;
     background: linear-gradient(90deg, rgb(50 66 81 / 24%), rgb(50 66 81 / 8%));
   }
-  .jornada-side-points > a {
-    padding-right: 12.8px;
-    font-size: 11.88px;
-    font-weight: 700;
-    line-height: 1.28;
-    letter-spacing: -.02em;
-    color: #142f48;
-    text-decoration: none;
-  }
-  .jornada-side-points > a::after {
-    content: "";
-    width: 4.4px;
-    height: 4.4px;
-    position: absolute;
-    top: 50%;
-    right: 3px;
-    border: solid #456479;
-    border-width: 1px 1px 0 0;
-    transform: translateY(-50%) rotate(45deg);
-  }
-  .jornada-side-points > a:is(:hover,:focus-visible) { color: #0a6891; text-decoration: underline; }
   @media (max-width: 1050px) {
     .public-side-editorial-copy .jornada-side-points { font-size: 14px; }
-    .public-side-editorial-copy .jornada-side-points > a { font-size: 13.5px; }
   }
 `;
 
@@ -75,7 +52,7 @@ export default function LiveSideCopy({ copy, onMeasure, className, children }: P
     const lead = onMeasure ? side : container.querySelector<HTMLElement>(".public-cover-headline");
     const list = points.current;
     const items = list ? Array.from(list.children) as HTMLElement[] : [];
-    const minimum = copy?.lines.some(line => line.href) ? 8.8 : 11.2;
+    const minimum = 11.2;
     const scale = onMeasure ? SIDE_REFERENCE_SCALE : 1;
     const measure = () => {
       // Start from the editor's preferred position on every pass, including
@@ -86,10 +63,15 @@ export default function LiveSideCopy({ copy, onMeasure, className, children }: P
         list?.style.removeProperty("--side-space");
         return;
       }
-      const canMove = !!onMeasure || getComputedStyle(side).getPropertyValue("--side-auto-lift").trim() === "1";
+      const style = getComputedStyle(side);
+      const canMove = !!onMeasure || style.getPropertyValue("--side-auto-lift").trim() === "1";
       const distance = canMove && lead && portrait
         ? (portrait.getBoundingClientRect().top - lead.getBoundingClientRect().top) / scale : 0;
-      const limit = Math.max(0, distance - TOP_RANGE[0] / SIDE_REFERENCE_SCALE);
+      // The rule and portrait occupy consecutive rows. Don't budget space
+      // above the rule when deciding how many sentences will fit.
+      const minGap = parseFloat(style.getPropertyValue("--side-min-gap"));
+      const travel = Number.isFinite(minGap) ? parseFloat(style.marginBlockStart) - minGap : Infinity;
+      const limit = Math.max(0, Math.min(distance - TOP_RANGE[0] / SIDE_REFERENCE_SCALE, travel));
       const bottom = boundary.getBoundingClientRect().bottom;
       // A regular story (or a title without an intro) has no list to fit.
       const start = list ? list.getBoundingClientRect().top : node.getBoundingClientRect().bottom;
@@ -126,9 +108,7 @@ export default function LiveSideCopy({ copy, onMeasure, className, children }: P
     {copy && copy.lines.length > 0 && <>
       <style>{styles}</style>
       <div className="jornada-side-points" ref={points} data-rules={copy.rules} data-fit={copy.fit}>
-        {copy.lines.map((line, i) => line.href
-          ? <a key={i} href={line.href} target={onMeasure ? "_blank" : undefined} rel={onMeasure ? "noopener" : undefined}>{line.text}</a>
-          : <span key={i}>{line.text}</span>)}
+        {copy.lines.map((line, i) => <span key={i}>{line}</span>)}
       </div>
     </>}
   </div>;

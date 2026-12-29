@@ -7,8 +7,8 @@ import { openingMatchForLabel } from "@/lib/public-opening-score";
 import { readPublicMatchdayPhysicalSnapshot } from "@/lib/public-matchday-physical";
 import { fetchSupabaseAdminTable } from "@/lib/supabase";
 import {
-  isSideId, PORTRAIT, resolveSidePublication, SIDE_SELECT, storyHref,
-  type SideArticle, type SideDraft, type SideRow, type SideStory,
+  PORTRAIT, resolveSidePublication, SIDE_SELECT,
+  type SideDraft, type SideRow, type SideStory,
 } from "@/lib/live-side-composition";
 
 type Match = Parameters<typeof projectLigaPreviews>[1][number];
@@ -30,20 +30,10 @@ export type Desk = {
   custom: boolean;
   story: SideStory & { imageUrl: string; author: string | null; linkUrl: string };
   draft: SideDraft;
-  links: Record<string, string>;
 };
 
 export async function allowed() {
   return verifyAdminSession((await cookies()).get(ADMIN_SESSION_COOKIE)?.value);
-}
-
-export function linkMap(rows: (SideArticle | null)[]) {
-  const links: Record<string, string> = {};
-  for (const article of rows) {
-    const href = storyHref(article);
-    if (article && href && isSideId(article.id)) links[article.id] = href;
-  }
-  return links;
 }
 
 const team = "(id,name,public_name,short_name,slug,code)";
@@ -89,6 +79,5 @@ export async function loadRightDesk(): Promise<Desk | string> {
     revision: side?.revision ?? null,
     custom: !!publication,
     draft: publication?.draft ?? { ...PORTRAIT, title: null, intro: null, rules: true, fit: true, extras: [] },
-    links: publication && side ? linkMap([side.one, side.two]) : {},
   };
 }
