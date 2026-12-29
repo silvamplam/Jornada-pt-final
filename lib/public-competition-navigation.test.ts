@@ -331,6 +331,21 @@ test("cada liga mostra um só emblema, a data e a classificação da jornada sel
       classificationHref: `${href}#classificacao`
     })));
 
+    const local = load(renderToStaticMarkup(React.createElement(PublicMatchdayHeader, {
+      context, competitions: competitionFixtures,
+      sectionLinks: [{ id: "zona-na-margem", label: "Na margem" }],
+    })));
+    const shortcuts = local('nav[aria-label="Secções da jornada"]');
+    assert.equal(shortcuts.length, 1);
+    assert.deepEqual(shortcuts.find("a").map((_, a) => local(a).text()).get(), ["Capa", "Na margem"]);
+    assert.equal(shortcuts.find("a").last().attr("href"), "#zona-na-margem");
+    const archive = load(renderToStaticMarkup(React.createElement(PublicMatchdayHeader, {
+      context, competitions: competitionFixtures,
+    })));
+    assert.equal(archive('nav[aria-label="Secções da jornada"]').length, 0);
+    assert.equal(shortcuts.find("button, [role=menu]").length, 0);
+    assert.equal($('nav[aria-label="Secções da jornada"]').length, 0, "a notícia não tem secções da capa");
+
     const stack = $(".public-top-stack");
     assert.equal(stack.attr("data-competition"), slug);
     const top = stack.find("header.public-site-topbar");
@@ -343,7 +358,7 @@ test("cada liga mostra um só emblema, a data e a classificação da jornada sel
     const emblem = top.find('a[aria-label="Liga de teste"]');
     assert.equal(emblem.attr("href"), href);
     assert.match(top.text(), /11 a 14 de dezembro de 2026/);
-    assert.equal(top.find('canvas[aria-hidden="true"]').length, 1);
+    assert.equal(top.find('canvas[aria-hidden="true"]').length, 2, "as duas exposições da projeção são decorativas");
     for (const target of ["brand", "number", "date"]) {
       assert.equal(top.find('[data-projection="' + target + '"]').length, 1);
     }

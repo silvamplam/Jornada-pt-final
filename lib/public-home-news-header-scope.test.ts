@@ -70,6 +70,7 @@ test("a marca e os estilos do topo chegam a todas as páginas públicas sem dupl
   ].sort());
   assert.deepEqual(consumersOf("<PublicWordmark"), [
     "app/admin/editorial/redacao-automatica/mesa/agenda/Agenda.tsx",
+    "components/public/PublicContinuity.tsx",
     "components/public/PublicMasthead.tsx"
   ]);
   for (const path of ["app/competicao/[slug]/page.tsx", "app/competicao/[slug]/jornada/[matchday]/page.tsx"]) {

@@ -18,16 +18,18 @@ export type {
 
 export default function PublicFlexibleZoneLayout({
   zone,
+  anchor,
   matchdayNumber,
 }: {
   zone: PublicFlexibleZone;
+  anchor?: string;
   matchdayNumber: number;
 }) {
   if (editorialVisualFamilyDefinition(zone.visualFamily)?.columnRun) {
-    return <PublicEditorialColumnRunLayout zones={[zone]} matchdayNumber={matchdayNumber} />;
+    return <PublicEditorialColumnRunLayout zones={[zone]} anchor={anchor} matchdayNumber={matchdayNumber} />;
   }
   return (
-    <PublicMatchdayEditorialSectionFrame kind="zone">
+    <PublicMatchdayEditorialSectionFrame kind="zone" anchor={anchor}>
       <PublicFlexibleZoneContent
         matchdayNumber={matchdayNumber}
         zone={zone}

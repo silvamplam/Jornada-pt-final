@@ -2,6 +2,8 @@ import type { CSSProperties } from "react";
 import type { PublicCompetitionMenuItem } from "@/lib/public-competition-menu";
 import { buildPublicMatchdayHeaderModel, type PublicMatchdayHeaderContext } from "@/lib/public-matchday-header";
 import PublicSeasonNavigation from "@/components/public/PublicSeasonNavigation";
+import type { LiveSectionLink } from "@/lib/public-live-sections";
+import PublicZoneShortcuts from "@/components/public/PublicZoneShortcuts";
 import PublicMasthead from "@/components/public/PublicMasthead";
 import { publicTopNavigationStyles } from "@/components/public/publicEditorialStyles";
 
@@ -9,10 +11,11 @@ type PublicMatchdayHeaderProps = {
   context: PublicMatchdayHeaderContext;
   competitions: PublicCompetitionMenuItem[];
   classificationHref?: string;
+  sectionLinks?: readonly LiveSectionLink[];
 };
 
 export default function PublicMatchdayHeader({
-  context, competitions, classificationHref = "#classificacao",
+  context, competitions, sectionLinks, classificationHref = "#classificacao",
 }: PublicMatchdayHeaderProps) {
   const {
     competitionBarColor, publicCompetitionMenu,
@@ -30,6 +33,7 @@ export default function PublicMatchdayHeader({
         matchdayNumber={context.matchday.number}
         dateLabel={selectedMatchdayDateContext}
       >
+        {classificationHref === "#classificacao" && sectionLinks?.length ? <PublicZoneShortcuts links={sectionLinks} /> : null}
         <section className="public-season-nav-bar" aria-label="Navegacao de jornadas" style={{ "--public-season-accent": competitionBarColor } as CSSProperties}>
           <div className="public-hidden-heading">
             <h2>Jornadas</h2>

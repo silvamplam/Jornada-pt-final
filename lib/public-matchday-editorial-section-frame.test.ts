@@ -58,7 +58,7 @@ test("zona, Últimas, vídeo e Faixa pertencem ao mesmo contrato exterior", () =
   assert.match(frameComponent, /kind: "zone" \| "latest" \| "video" \| "faixa"/);
   assert.match(frameComponent, /data-public-editorial-section-frame=\{kind\}/);
   assert.equal(
-    flexibleZone.match(/<PublicMatchdayEditorialSectionFrame kind="zone">/g)?.length,
+    flexibleZone.match(/<PublicMatchdayEditorialSectionFrame kind="zone" anchor=\{anchor\}>/g)?.length,
     1,
   );
   assert.match(
@@ -149,7 +149,7 @@ test("o contrato declara desktop, 980 e 680 com os valores editoriais existentes
 test("o histórico dinâmico entrega apenas a fronteira exterior do vídeo ao frame", () => {
   assert.match(
     page,
-    /renderPublicAdvertisingBoundary\(historicalDynamicBodyBlocks, \(block\) => \{[\s\S]*?block\.kind === "video"[\s\S]*?<PublicMatchdayEditorialSectionFrame[\s\S]*?kind="video"[\s\S]*?<PublicHierarchicalPosteriorMoments[\s\S]*?ownsSectionBoundary=\{false\}/,
+    /historicalDynamicVisualBlocks\.map\(\(block\) => \{[\s\S]*?block\.kind === "video"[\s\S]*?<PublicMatchdayEditorialSectionFrame[\s\S]*?kind="video"[\s\S]*?<PublicHierarchicalPosteriorMoments[\s\S]*?ownsSectionBoundary=\{false\}/,
   );
   assert.doesNotMatch(page, /clamp\(46px, 5vw, 68px\) auto 0/);
 
@@ -252,7 +252,7 @@ test("Faixa usa o frame comum e Classificação continua fora", () => {
   );
   assert.match(
     page,
-    /<section className="public-matchday-panel" id="classificacao"/,
+    /<section id="classificacao" aria-labelledby="classification-title classification-round"/,
   );
   assert.match(
     horizontalStrip,
@@ -381,7 +381,9 @@ test("Últimas recorta apenas itens completos sem escrever nem medir a geometria
     querySelector: () => list,
   };
   const Latest = evaluateComponent(source("components/public/PublicLatestNewsBlock.tsx"), {
-    react: { useRef: () => ({ current: root }), useEffect: (fn: typeof effect) => { effect = fn; } },
+    react: { ...React, useState: () => [null, () => {}], useRef: () => ({ current: root }), useEffect: (fn: typeof effect) => { effect = fn; } },
+    "./PublicMatchStripProvider": { useMatchStripSnapshot: () => null },
+    "@/lib/public-latest-goals": { selectLatestGoals: () => [] },
     "./PublicEditorialImage": { default: () => null },
     "@/lib/editorial-image-framing": { editorialImageFramingProps: () => ({}) },
   }, {

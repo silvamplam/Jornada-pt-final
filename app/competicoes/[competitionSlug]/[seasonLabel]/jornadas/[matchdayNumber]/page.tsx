@@ -1,6 +1,7 @@
 import { columnGroupMember } from "@/lib/editorial-column-groups";
 import { readHistoricalColumnGroups } from "@/lib/editorial-column-groups-reader";
 import { editorialVisualFamilyPublicationPositionsAreValid } from "@/lib/editorial-visual-families";
+import { liveSectionIndex } from "@/lib/public-live-sections";
 import { composePublicEditorialColumnRuns } from "@/lib/public-editorial-column-runs";
 import PublicEditorialColumnRunLayout from "@/components/public/PublicEditorialColumnRunLayout";
 import PublicMatchdayHeader from "@/components/public/PublicMatchdayHeader";
@@ -3537,6 +3538,12 @@ async function renderMatchday(
         publicTitle: zone.publicTitle, publicTitleColor: zone.publicTitleColor, columnGroup: zone.columnGroup, slots: zone.slots } : undefined;
     },
   );
+  const showPhysicalVideo = Boolean(physicalSnapshot?.video.active
+    && editorialVisibility.showRoundup && hasPublishedComplementaryStory);
+  const sectionIndex = isManagedByEditorialDesk && physicalSnapshot
+    ? liveSectionIndex(physicalVisualBlocks, physicalZoneById, showPhysicalVideo && visibleRoundupItems.length > 0)
+    : null;
+
   const thematicVisualBlocks = composePublicEditorialColumnRuns(
     thematicEditorialBodyBlocks, (block) => block.kind === "zone"
       ? createPublicFlexibleZone({ ...block.zone, items: block.zone.items }) : undefined,
@@ -3601,7 +3608,7 @@ async function renderMatchday(
       }
 
       return (
-        <PublicMatchdayEditorialSectionFrame kind="video" key={zone}>
+        <PublicMatchdayEditorialSectionFrame kind="video" key={zone} anchor={sectionIndex?.anchors.get("video")}>
           <PublicEditorialLayout
             ariaLabel={roundupVideoHeading}
             ownsSectionBoundary={false}
@@ -3756,7 +3763,7 @@ async function renderMatchday(
     >
       <style>{publicMatchdayStyles}</style>
       {showLogoDiagnostic ? <LogoDiagnosticPanel context={context} /> : null}
-      <PublicMatchdayHeader context={context} competitions={publicCompetitionMenuBase} />
+      <PublicMatchdayHeader context={context} competitions={publicCompetitionMenuBase} sectionLinks={sectionIndex?.links} />
       <div className={`public-league-match-strip-scroll ${styles.matchStrip}`}>
         <PublicMatchStrip
           carouselLayout="fluid-peek"
@@ -3957,15 +3964,10 @@ async function renderMatchday(
       {!usePublishedReferenceComposition && physicalSnapshot
         ? renderPublicAdvertisingBoundary(physicalVisualBlocks, (block) => {
             if (block.kind === "column_run") return <PublicEditorialColumnRunLayout
-              key={block.key} zones={block.zones} publicTitle={block.publicTitle} matchdayNumber={context.matchday.number} />;
+              key={block.key} zones={block.zones} publicTitle={block.publicTitle}
+              anchor={sectionIndex?.anchors.get(block.key)} matchdayNumber={context.matchday.number} />;
             if (block.kind === "video") {
-              if (
-                !physicalSnapshot.video.active
-                || !editorialVisibility.showRoundup
-                || !hasPublishedComplementaryStory
-              ) {
-                return null;
-              }
+              if (!showPhysicalVideo) return null;
 
               return renderLivePublicZone("video");
             }
@@ -3996,6 +3998,7 @@ async function renderMatchday(
             ) {
               return (
                 <PublicLatestCompanionLayout
+                  anchor={sectionIndex?.anchors.get(block.zoneId)}
                   zone={{
                     key: physicalLatestCompanionZone.zoneId,
                     visualFamily: physicalLatestCompanionZone.layoutId,
@@ -4019,6 +4022,7 @@ async function renderMatchday(
             return (
               <PublicFlexibleZoneLayout
                 key={block.blockId}
+                anchor={sectionIndex?.anchors.get(block.zoneId)}
                 matchdayNumber={context.matchday.number}
                 zone={{
                   key: zone.zoneId,

@@ -12,6 +12,7 @@ import {
 
 type PublicLatestCompanionLayoutProps = Readonly<{
   zone: PublicFlexibleZone;
+  anchor?: string;
   matchdayNumber: number;
   latestNews: PublicEditorialLatestNews[];
   latestNewsTitle?: string;
@@ -255,6 +256,7 @@ const styles = `
 
 export default async function PublicLatestCompanionLayout({
   zone,
+  anchor,
   matchdayNumber,
   latestNews,
   latestNewsTitle,
@@ -289,7 +291,7 @@ export default async function PublicLatestCompanionLayout({
   );
 
   return (
-    <PublicMatchdayEditorialSectionFrame kind="latest">
+    <PublicMatchdayEditorialSectionFrame kind="latest" anchor={anchor}>
       <section
         className="public-latest-companion-layout"
         aria-label="Zona editorial associada às Últimas"

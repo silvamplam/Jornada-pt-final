@@ -13,6 +13,12 @@
   padding-top: var(--public-editorial-section-entry);
 }
 
+.frame[id] {
+  scroll-margin-block-start: calc(var(--edition-link-offset, 104px) + 18px - var(--public-editorial-section-entry));
+}
+.frame[id]:focus { outline: none; }
+.frame[id]:focus-visible { outline: 2px solid #18507d; outline-offset: 4px; }
+
 .frame [data-public-editorial-flow="single"] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
