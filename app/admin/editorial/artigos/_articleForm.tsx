@@ -1,3 +1,4 @@
+import ChronicleTools from "./_chronicleTools";
 import { completeEditorialImagePreviews } from "@/lib/editorial-image-preview-upload";
 import {
   EDITORIAL_CONTEXT_DESTINATION,
@@ -269,7 +270,9 @@ const articleImageUploadScript = `
     var uploadButton = uploadRoot ? uploadRoot.querySelector('[data-article-image-upload-button]') : null;
     var status = uploadRoot ? uploadRoot.querySelector('[data-article-image-upload-status]') : null;
     var form = uploadRoot ? uploadRoot.closest('form') : null;
-    var targetInput = form ? form.querySelector('[name="image_url"]') : null;
+    var targetInput = uploadRoot && uploadRoot.hasAttribute('data-inline-photo')
+      ? uploadRoot.querySelector('[data-body-photo]')
+      : form ? form.querySelector('[name="image_url"]') : null;
     return { fileInput: fileInput, uploadButton: uploadButton, status: status, targetInput: targetInput };
   }
 
@@ -551,6 +554,8 @@ export function ArticleEditorForm({
             <strong>{publicationDateLabel}</strong>
           </div>
 
+          {chronicle && competitions.some(c => c.id === initialCompetitionId && c.slug === "liga-portugal")
+            ? <ChronicleTools /> : null}
           <label className="article-admin-full">
             <span>Corpo</span>
             <textarea name="body" rows={12} defaultValue={article?.body ?? ""} required />
@@ -1231,6 +1236,15 @@ export const editorialArticleAdminStyles = `
 
   .article-admin-grid input,
   .article-admin-grid select,
+  .chronicle-tools {display:grid; gap:8px; min-width:0}
+  .chronicle-actions {display:flex; flex-wrap:wrap; gap:6px}
+  .chronicle-actions button {background:#f2f6fa; color:#122f49; border:1px solid #cbd6de; border-radius:6px; font-size:13px; font-weight:700; padding:9px 12px; cursor:pointer}
+  .chronicle-actions button[aria-expanded=true] {background:#122f49; color:white}
+  .chronicle-preview {padding:16px; max-height:430px; overflow:auto; overflow-wrap:anywhere; border:1px solid #cbd6de; border-radius:6px}
+  .chronicle-preview figure {margin:14px 0}
+  .chronicle-preview img {max-width:100%; max-height:280px}
+  .chronicle-preview figcaption {color:#465560; font-size:13px}
+  .chronicle-preview p {margin-bottom:14px; color:#122f49}
   .article-admin-grid textarea {
     width: 100%;
     border: 1px solid #d1d5db;
@@ -1242,6 +1256,15 @@ export const editorialArticleAdminStyles = `
     font-weight: 500;
   }
 
+  .chronicle-tools {display:grid; gap:8px; min-width:0}
+  .chronicle-actions {display:flex; flex-wrap:wrap; gap:6px}
+  .chronicle-actions button {background:#f2f6fa; color:#122f49; border:1px solid #cbd6de; border-radius:6px; font-size:13px; font-weight:700; padding:9px 12px; cursor:pointer}
+  .chronicle-actions button[aria-expanded=true] {background:#122f49; color:white}
+  .chronicle-preview {padding:16px; max-height:430px; overflow:auto; overflow-wrap:anywhere; border:1px solid #cbd6de; border-radius:6px}
+  .chronicle-preview figure {margin:14px 0}
+  .chronicle-preview img {max-width:100%; max-height:280px}
+  .chronicle-preview figcaption {color:#465560; font-size:13px}
+  .chronicle-preview p {margin-bottom:14px; color:#122f49}
   .article-admin-grid textarea {
     resize: vertical;
   }

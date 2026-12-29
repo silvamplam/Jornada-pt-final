@@ -1,3 +1,5 @@
+import { chronicleBlocks, chronicleVideo } from "@/lib/chronicle-content";
+import PublicChronicleVideo from "@/components/public/PublicChronicleVideo";
 import PublicEditorialImage from "@/components/public/PublicEditorialImage";
 import { publicTopNavigationStyles } from "@/components/public/publicEditorialStyles";
 import { withPublicContinuity, publicMissing } from "@/components/public/PublicContinuity";
@@ -157,6 +159,23 @@ const articlePageStyles = `
     margin: 0 0 22px;
   }
 
+  .news-article-body h2 {
+    margin: 32px 0 14px;
+    color: #0b2a46;
+    font: bold clamp(23px, 3vw, 29px)/1.18 Georgia, serif;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .news-article-body figure { margin: 0 0 24px; }
+  .news-article-body figure img { display: block; max-width: 100%; height: auto; margin: auto; }
+  .news-article-body figcaption { margin-top: 8px; color: #516171; font-size: 14px; line-height: 1.4; }
+  .chronicle-video {
+    display:flex; gap:12px; align-items:center; flex-wrap:wrap; width:100%; margin:0 0 26px;
+    padding:16px 18px; border:0; border-radius:5px; background:#0b2a46; color:white;
+    cursor:pointer; font:700 17px/1.3 Arial, sans-serif;
+  }
+  .chronicle-video small { margin-left:auto; font-size:12px; letter-spacing:1px; }
+  .chronicle-video:hover { background:#134775; }
   .news-article-layout:not(:has(.news-article-sidebar)) {
     grid-template-columns: minmax(0, 780px);
   }
@@ -268,11 +287,15 @@ async function renderArticle(slug: string, path: string, initialNowMs: number) {
     readMatchSummariesForDays(articleMatches.length && articleContext ? [articleContext.matchday.id] : []),
   ]);
 
+  const blocks = chronicleBlocks(paragraphs, article.image_url);
+  const video = blocks.some(block => block.kind === "summary")
+    ? chronicleVideo(article.slug, chronicleLinks, articleMatches, matchSummaries, articleContext?.competition.slug)
+    : null;
   const fixture = openingMatchForLabel(label, articleMatches);
   const liveText = (field: "label" | "title" | "subtitle", fallback: string | null) =>
     fixture && label ? <PublicLiveCopy label={label} field={field} fallback={fallback} /> : fallback;
   await saveEdition(makeEdition(path, initialNowMs, [label, author, publishedAt].filter(Boolean).join(" · "),
-    [{ title: article.title, subtitle }], [], paragraphs));
+    [{ title: article.title, subtitle }], [], blocks.filter(b => b.kind === "text" || b.kind === "heading").map(b => b.text)));
   const page = (
     <div className="news-article-shell">
       <style>{articlePageStyles}</style>
@@ -333,7 +356,17 @@ async function renderArticle(slug: string, path: string, initialNowMs: number) {
           ) : null}
 
           <div className="news-article-body">
-            {paragraphs.length > 0 ? paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>) : null}
+            {blocks.map((block, index) => {
+              if (block.kind === "heading") return <h2 key={index}>{block.text}</h2>;
+              if (block.kind === "summary") return video ? <PublicChronicleVideo key={index} summary={video} /> : null;
+              if (block.kind === "photo") return (
+                <figure key={index}>
+                  <PublicEditorialImage imageSize="article" loading="lazy" src={block.src} alt="" />
+                  <figcaption>{block.text}</figcaption>
+                </figure>
+              );
+              return <p key={index}>{block.text}</p>;
+            })}
           </div>
         </article>
 
