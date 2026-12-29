@@ -63,6 +63,7 @@ import PublicMatchStrip from "@/components/public/PublicMatchStrip";
 import PublicMatchStripProvider from "@/components/public/PublicMatchStripProvider";
 import PublicOpeningScore from "@/components/public/PublicOpeningScore";
 import { projectLigaPreviews } from "@/lib/public-liga-preview-relevance";
+import { orderedOpening } from "@/lib/live-opening-picks";
 import { resolveSidePublication } from "@/lib/live-side-composition";
 import { openingMatchForLabel } from "@/lib/public-opening-score";
 import { readMatchSummariesForDays } from "@/lib/public-match-strip-summaries.server";
@@ -3234,7 +3235,7 @@ async function renderMatchday(
   const latestNewsColorById = new Map(
     context.latestNews.map((item) => [item.id, item.time_label_color?.trim() || null])
   );
-  const latestNewsItems = usePublishedReferenceComposition
+  const chronologicalItems = usePublishedReferenceComposition
     ? referenceEditorialLineItems.map((item) => ({
         id: item.id,
         timeLabel: publicFreeZoneReferenceLabel(item),
@@ -3256,6 +3257,18 @@ async function renderMatchday(
         imageUrl: item.image_url?.trim() || null,
         linkUrl: item.link_url?.trim() || null
       })).filter((item) => item.title.length > 0);
+  // Only the managed opening owns this order. A historical edition or
+  // a companion list in a lower zone keeps its existing source.
+  const picks = isManagedByEditorialDesk && physicalLatestDestination?.kind === "headline" &&
+    !usePublishedReferenceComposition ? context.editorialDeskControl.openingPicks : null;
+  const latestNewsItems = picks ? orderedOpening(
+    picks.items.filter(row => !previews || previews.keepLatest({
+      link_url: row.linkUrl, time_label: row.time, title: row.title,
+    })).map(row => ({
+      id: row.id, title: row.title, linkUrl: row.linkUrl, timeLabel: row.time,
+      timeLabelColor: null, subtitle: "", imageUrl: null,
+    })), chronologicalItems, picks.unavailable,
+  ) : chronologicalItems;
   const importantNewsItems = physicalSnapshot
     ? physicalSnapshot.faixa.slots.flatMap((slot) => slot.item
       ? [{
@@ -3869,6 +3882,7 @@ async function renderMatchday(
       ) : (
         <PublicEditorialLayout
           ariaLabel="Capa da jornada"
+          curatedOpening={!!picks}
           scope="matchday"
           showHeadline={editorialVisibility.showHeadline}
           showSideBlock={editorialVisibility.showSideBlock}

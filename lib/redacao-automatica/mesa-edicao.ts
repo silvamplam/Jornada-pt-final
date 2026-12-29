@@ -1,4 +1,5 @@
 import { conferencePhase } from "../match-press-links";
+import { orderedOpening, type OpeningSelection } from "../live-opening-picks";
 import { excludeSelectedEditorialItemsFromLatest, publicEditorialLinkKey } from "../public-four-news-latest-dedup";
 import { findJornadaStructuralMarker } from "./editorial-structural-markers";
 import { agendaWords } from "./agenda/model";
@@ -28,6 +29,7 @@ export type Game = {
 };
 export type Layout = {
   slots: Slot[]; companion: string | null;
+  picks?: OpeningSelection | null;
   latest: { id: string; title: string; linkUrl: string; time: string; pos: number }[];
   games: Game[];
 };
@@ -129,9 +131,11 @@ export function slotName(slot: Slot) {
 
 export function visibleLatest(page: Layout) {
   const adjacent = page.slots.filter(s => page.companion ? s.zone === page.companion : s.kind === "opening");
-  return excludeSelectedEditorialItemsFromLatest(page.latest, adjacent.map(s => ({
-    title: s.title, linkUrl: s.slug ? "/noticias/" + s.slug : null,
-  }))).slice(0,5);
+  const rows = page.picks && !page.companion ? orderedOpening(page.picks.items, page.latest, page.picks.unavailable) : page.latest;
+  return excludeSelectedEditorialItemsFromLatest(rows, adjacent.flatMap(s => [
+    { title: s.title, linkUrl: s.slug ? "/noticias/" + s.slug : null },
+    ...(s.related ?? []).map(slug => ({ linkUrl: "/noticias/" + slug })),
+  ])).slice(0,5);
 }
 
 export function editionDiff(before: Layout | null, after: Layout) {

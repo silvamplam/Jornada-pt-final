@@ -1,0 +1,42 @@
+.editor { max-width: 1240px; margin: 30px auto; }
+.head, .columns h2, .actions, .sim, .list li, .position, .pool button {
+  display: flex; align-items: center; gap: 10px;
+}
+.head, .columns h2, .list li, .pool button { justify-content: space-between; }
+.head { flex-wrap: wrap; }
+.editor h1, .editor h2, .editor button.position {
+  font-family: "Jornada Papel Titulo", Georgia, serif;
+}
+.editor h1 { font-size: clamp(24px, 3vw, 32px); }
+.editor h2 { font-size: 18px; margin-bottom: 5px; }
+.editor small { display: block; font: 700 12px/1.5 "Jornada Papel Texto", Arial, sans-serif; color: #335771; }
+.editor time, .status strong { color: #ab2935; }
+.editor time { margin-right: 5px; }
+.editor p, .status { font-size: 13px; color: #486176; }
+.status { padding: 10px 0 20px; }
+.columns { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 24px; }
+.columns > div { background: white; border: 1px solid var(--rule); padding: clamp(14px, 2vw, 24px); border-radius: 8px; }
+.list { list-style: none; padding: 0; margin: 18px 0; border-top: 1px solid var(--rule); }
+.list li { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--rule); }
+.list li[data-active="true"] { background: #eaf5fa; border-left: 3px solid #126786; }
+.list button.position, .pool button {
+  width: 100%; text-align: left; background: transparent; padding: 10px; border: 0; border-radius: 0;
+  line-height: 1.4; overflow-wrap: anywhere; min-width: 0;
+}
+.list button.position { font-size: 15px; min-height: 68px; }
+.position span:first-child, .pool button span:last-child { color: #116782; font-size: 19px; }
+.position em { display: block; font: 700 12px/1.6 "Jornada Papel Texto", Arial, sans-serif; color: #006955; }
+.list .actions { gap: 4px; }
+.list .actions button { padding: 5px; width: 30px; font-size: 16px; }
+.sim { margin-bottom: 8px; font-weight: 700; }
+.editor input[type="search"] { margin: 18px 0 8px; width: 100%; padding: 11px; }
+.pool { max-height: 455px; overflow-y: auto; padding: 4px; }
+.pool button { border-bottom: 1px solid var(--rule); font-size: 14px; padding: 12px 4px; }
+@media (max-width: 920px) {
+  .columns { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .list li { gap: 3px; }
+}
+@media (max-width: 500px) {
+  .list .actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .list .actions button:last-child { width: auto; grid-column: span 2; }
+}

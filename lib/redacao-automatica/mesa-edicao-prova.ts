@@ -65,14 +65,16 @@ export function checkFront(root: ParentNode, edition: Edition) {
         issues.push("As ligações associadas à direita da abertura mudaram.");
     }
   }
-  const latestItems=[...root.querySelectorAll("aside.public-matchday-news a[href]")].slice(0,5);
+  const block=root.querySelector("aside.public-matchday-news");
+  const latestItems=[...block?.querySelectorAll("a.public-news-title[href]") ?? []].slice(0,5);
   const latest=latestItems.map(link);
-  const times=[...root.querySelectorAll("aside.public-matchday-news time")].slice(0,5);
+  const goals=block?.querySelectorAll('button.public-news-title[aria-haspopup="dialog"]').length ?? 0;
   if (latest.length !== new Set(latest).size) issues.push("Repetição nas Últimas.");
-  const expected = visibleLatest(edition.page);
+  const expected = visibleLatest(edition.page).slice(0, Math.max(0,5-goals));
   if (expected.length !== latest.length || expected.some((row,i)=>row.linkUrl!==latest[i]
       || normalize(row.title)!==normalize(latestItems[i]?.textContent)
-      || normalize(row.time)!==normalize(times[i]?.textContent)))
+      || (normalize(row.time).match(/^\d{1,2}:\d{2}/)?.[0] ?? "")!==
+          normalize(latestItems[i]?.closest("li")?.querySelector("time")?.textContent)))
     issues.push("As Últimas visíveis diferem da seleção guardada. Confere a abertura e os vídeos de golos.");
   const games=[...root.querySelectorAll("[data-public-match-card]")];
   if (games.length!==edition.page.games.length) issues.push("Número de cartões diferente do calendário.");

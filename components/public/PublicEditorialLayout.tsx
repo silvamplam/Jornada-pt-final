@@ -137,6 +137,7 @@ type PublicEditorialLayoutProps = {
   sideBlock: PublicSideBlockData;
   headline: PublicHeadlineData;
   belowHeadline: PublicBelowHeadlineData;
+  curatedOpening?: boolean;
   latestNews: PublicEditorialLatestNews[];
   latestNewsTitle?: string;
   latestNewsTitleColor?: string | null;
@@ -1140,6 +1141,7 @@ export function PublicEditorialLayout({
   headline,
   belowHeadline,
   latestNews,
+  curatedOpening = false,
   latestNewsTitle,
   latestNewsTitleColor,
   showHeadline = true,
@@ -1211,7 +1213,8 @@ export function PublicEditorialLayout({
                 titleColor={latestNewsTitleColor}
                 showFirstThumbnail={scope === "home"}
                 constrainToMainColumn={scope === "matchday"}
-                fitLiveOpening={scope === "matchday" && topColumnCount === 3}
+                curatedOpening={scope === "matchday" && curatedOpening}
+                fitLiveOpening={scope === "matchday" && (topColumnCount === 3 || curatedOpening)}
               />
             ) : null}
             {hasSideBlock ? (

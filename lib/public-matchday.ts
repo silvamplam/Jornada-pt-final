@@ -1,3 +1,4 @@
+import type { OpeningSelection } from "./live-opening-picks";
 import type { PressLink } from "@/lib/match-press-links";
 import { SIDE_SELECT, type SideRow } from "@/lib/live-side-composition";
 import { PUBLIC_LATEST_NEWS_READ_LIMIT } from "@/lib/public-four-news-latest-dedup";
@@ -127,6 +128,7 @@ export type PublicMatchdayEditorialCarryover = {
 };
 
 export type PublicMatchdayEditorialDeskControl = {
+  openingPicks?: OpeningSelection | null;
   sideComposition?: SideRow | null;
   isManaged: boolean;
   authorityIsManaged: boolean | null;
@@ -437,6 +439,7 @@ async function readMatchdayEditorialDeskControl(
   matchdayId: string,
 ): Promise<PublicMatchdayEditorialDeskControl> {
   type Desk = {
+    opening_picks?: OpeningSelection | null;
     side?: SideRow | null;
     is_managed: boolean;
     faixa_visible: boolean;
@@ -448,14 +451,22 @@ async function readMatchdayEditorialDeskControl(
   const base = "matchday_editorial_desk_control?select=is_managed,faixa_visible,revision,live_public_zone_order,carryover_source_composition_id,carryover_snapshot";
   const filter = `&matchday_id=eq.${encodeURIComponent(matchdayId)}&limit=1`;
   // Keep the original desk intact if the relation is missing during a rollout.
-  const rows = await fetchSupabaseAdminTable<Desk>(base + "," + SIDE_SELECT + filter)
-    .catch(() => fetchSupabaseAdminTable<Desk>(base + filter).catch(() => []));
+  const withSide = base + "," + SIDE_SELECT;
+  const rows = await fetchSupabaseAdminTable<Desk>(withSide + ",opening_picks:live_opening_picks_v1" + filter)
+    .catch(async error => {
+      // Only a missing computed column/schema cache warrants a compatibility read.
+      if ((error as { status?: number })?.status === 400)
+        return fetchSupabaseAdminTable<Desk>(withSide + filter)
+          .catch(() => fetchSupabaseAdminTable<Desk>(base + filter).catch(() => []));
+      return [];
+    });
 
   const control = rows[0] ?? null;
 
   if (control) {
     return {
       isManaged: control.is_managed === true,
+      openingPicks: control.is_managed ? control.opening_picks ?? null : null,
       sideComposition: control.is_managed ? control.side ?? null : null,
       authorityIsManaged: control.is_managed,
       faixaVisible: control.faixa_visible !== false,

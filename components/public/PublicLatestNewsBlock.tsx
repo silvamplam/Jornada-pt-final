@@ -10,16 +10,17 @@ import type { GoalClip } from "@/lib/liga-goal-clips";
 import { selectLatestGoals } from "@/lib/public-latest-goals";
 const GoalDialog=lazy(()=>import("./PublicMatchSummaryDialog"));
 
-// Only the live opening containing confirmed videos is visible on mobile.
+// A curated opening must also be readable between games.
 // Hide its layout owners too; adjacent editorial content and ads remain visible.
 export const publicLatestNewsMobileStyles = `
   @media (max-width: 760px) {
+    .public-matchday-news[data-public-latest-news][data-opening-picks],
     .public-matchday-news[data-public-latest-news][data-live-goals] {
       display: block !important;
       height: auto !important;
       grid-row: auto !important;
     }
-    .public-matchday-news[data-public-latest-news]:not([data-live-goals]),
+    .public-matchday-news[data-public-latest-news]:not([data-live-goals]):not([data-opening-picks]),
     .public-latest-companion-news:has(> [data-public-latest-news]),
     .public-four-news-latest-column:has([data-public-latest-news]) {
       display: none;
@@ -75,6 +76,7 @@ type PublicLatestNewsBlockProps = {
   titleColor?: string | null;
   showFirstThumbnail?: boolean;
   constrainToMainColumn?: boolean;
+  curatedOpening?: boolean;
   fitLiveOpening?: boolean;
   constrainToFourNewsGrid?: boolean;
   constrainToCompanionZone?: boolean;
@@ -235,6 +237,7 @@ export default function PublicLatestNewsBlock({
   titleColor,
   showFirstThumbnail = false,
   constrainToMainColumn = false,
+  curatedOpening = false,
   fitLiveOpening = false,
   constrainToFourNewsGrid = false,
   constrainToCompanionZone = false,
@@ -242,8 +245,9 @@ export default function PublicLatestNewsBlock({
 }: PublicLatestNewsBlockProps) {
   const rootRef = useRef<HTMLElement | null>(null);
   const configuredTitle = title?.trim() ?? "";
-  const openingLatest = fitLiveOpening && /^últimas(?: notícias| 12 horas)?$/iu.test(configuredTitle);
-  const visibleTitle = openingLatest ? "Últimas" : configuredTitle;
+  const standardLabel = /^últimas(?: notícias| 12 horas)?$/iu.test(configuredTitle);
+  const openingLatest = fitLiveOpening && (curatedOpening || standardLabel);
+  const visibleTitle = openingLatest && (standardLabel || !configuredTitle) ? "Últimas" : configuredTitle;
   // The host has already removed the opening stories. Keep the first five
   // eligible rows together, including during hydration and font changes.
   const snapshot=useMatchStripSnapshot();
@@ -423,6 +427,7 @@ export default function PublicLatestNewsBlock({
     <aside
       className="public-matchday-news"
       data-public-latest-news
+      data-opening-picks={curatedOpening || undefined}
       data-live-goals={visibleItems.some(item=>item.goal) || undefined}
       data-public-editorial-flow={sectionFlow ? "single" : undefined}
       aria-label={visibleTitle || "Notícias"}

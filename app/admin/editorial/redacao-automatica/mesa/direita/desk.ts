@@ -1,3 +1,4 @@
+import type { OpeningSelection } from "@/lib/live-opening-picks";
 import { cookies } from "next/headers";
 import { ADMIN_SESSION_COOKIE, verifyAdminSession } from "@/lib/admin-session";
 import { resolveManagedMatchdayEditorialDesk } from "@/lib/editorial-managed-desk-entry";
@@ -12,6 +13,7 @@ import {
 
 type Match = Parameters<typeof projectLigaPreviews>[1][number];
 type Control = {
+  picks?: OpeningSelection | null;
   matchday_id: string;
   side: SideRow | null;
   day: {
@@ -51,9 +53,10 @@ const day = "day:matchdays!matchday_id(number,season:seasons!season_id(label,com
 
 // Called on explicit entry into the editor and again on publication. The
 // runtime opening can differ from raw placement 5 during a match.
-export async function loadRightDesk(): Promise<Desk | string> {
+export async function loadOpening(includePicks = false) {
   const controls = await fetchSupabaseAdminTable<Control>(
-    "matchday_editorial_desk_control?select=matchday_id," + day + "," + SIDE_SELECT + "&is_managed=eq.true&limit=2",
+    "matchday_editorial_desk_control?select=matchday_id," + day + "," + SIDE_SELECT +
+    (includePicks ? ",picks:live_opening_picks_v1" : "") + "&is_managed=eq.true&limit=2",
   );
   const target = resolveManagedMatchdayEditorialDesk(controls);
   if (target.kind !== "single") return "A Mesa precisa de uma única jornada viva.";
@@ -61,17 +64,27 @@ export async function loadRightDesk(): Promise<Desk | string> {
   const competition = active.season.competition.slug;
   const snapshot = await readPublicMatchdayPhysicalSnapshot(target.matchdayId);
   if (snapshot.kind !== "physical") return "Não foi possível confirmar a composição publicada da abertura.";
-  const layout = competition === "liga-portugal" ? projectLigaPreviews(snapshot, active.fixtures).layout : snapshot;
-  const item = layout.opening.slots.find(slot => slot.position === 5)?.item;
-  if (!item) return "Escolhe uma notícia para a direita da abertura na Mesa viva e aplica a alteração.";
-  if (openingMatchForLabel(item.label, active.fixtures)) return "A direita está reservada ao jogo. O placar mantém a apresentação própria.";
-  const publication = resolveSidePublication(side, item, true, false);
-  const { title, subtitle, imageUrl, author, sourceId, linkUrl } = item;
+  const previews = competition === "liga-portugal" ? projectLigaPreviews(snapshot, active.fixtures) : null;
   const season = active.season.label.trim().replaceAll("/", "-");
   return {
     matchdayId: target.matchdayId,
     label: active.season.label + " · J" + active.number,
     path: "/competicoes/" + encodeURIComponent(competition) + "/" + encodeURIComponent(season) + "/jornadas/" + active.number,
+    active, side, previews, layout: previews?.layout ?? snapshot, picks: controls[0].picks ?? null,
+  };
+}
+
+export async function loadRightDesk(): Promise<Desk | string> {
+  const opening = await loadOpening();
+  if (typeof opening === "string") return opening;
+  const { active, layout, side, matchdayId, label, path } = opening;
+  const item = layout.opening.slots.find(slot => slot.position === 5)?.item;
+  if (!item) return "Escolhe uma notícia para a direita da abertura na Mesa viva e aplica a alteração.";
+  if (openingMatchForLabel(item.label, active.fixtures)) return "A direita está reservada ao jogo. O placar mantém a apresentação própria.";
+  const publication = resolveSidePublication(side, item, true, false);
+  const { title, subtitle, imageUrl, author, sourceId, linkUrl } = item;
+  return {
+    matchdayId, label, path,
     story: { sourceId, title, subtitle, imageUrl, author, linkUrl },
     revision: side?.revision ?? null,
     custom: !!publication,

@@ -84,7 +84,8 @@ test("a migration base mantém default top e o delta acrescenta four_news", () =
 test("leitura pública aplica placement depois de montar dados vivos ou snapshots", () => {
   assert.match(publicLoader, /latest_zone_mode,latest_zone_placement,latest_zone_title/);
   assert.match(publicPage, /editorial\?\.latest_zone_placement === "four_news"/);
-  assert.match(publicPage, /latestNewsCount: latestNewsItems\.length,\s*latestZonePlacement,/);
+  assert.match(publicPage, /latestNewsCount: physicalLatestDestination\?\.kind === "ineligible_host" \? 0 : latestNewsItems\.length,\s*latestZonePlacement,/);
+  assert.match(publicPage, /isManagedByEditorialDesk && physicalLatestDestination\?\.kind === "headline" &&\s*!usePublishedReferenceComposition \? context\.editorialDeskControl\.openingPicks : null/);
   assert.match(
     publicPage,
     /latestZonePlacement === "four_news"[\s\S]*liveFourNewsItems\.length === 4[\s\S]*<PublicFourNewsLatestLayout[\s\S]*items=\{liveFourNewsItems\}[\s\S]*latestNews=\{latestNewsItems\}/,

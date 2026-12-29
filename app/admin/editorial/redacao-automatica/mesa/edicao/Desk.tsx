@@ -145,6 +145,7 @@ export default function Desk({ initial }: { initial: Edition }) {
     <nav className={styles.nav} aria-label="Redação">
       <a href={desk}>← Mesa da Redação</a>
       <a href={desk+"/agenda"} {...safeTab}>Agenda</a>
+      <a href="/admin/editorial/redacao-automatica/mesa/destaques" target="_blank" rel="noopener">Cinco destaques</a>
       <a href="/admin/editorial/jornada" {...safeTab}>Compor a viva</a>
       <a href={publicPath(data.day)} {...safeTab}>Ver a jornada</a>
     </nav>
