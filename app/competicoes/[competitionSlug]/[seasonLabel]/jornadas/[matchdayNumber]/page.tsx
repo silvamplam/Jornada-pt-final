@@ -66,7 +66,7 @@ import PublicOpeningScore from "@/components/public/PublicOpeningScore";
 import { projectLigaPreviews } from "@/lib/public-liga-preview-relevance";
 import { orderedOpening } from "@/lib/live-opening-picks";
 import { resolveSidePublication } from "@/lib/live-side-composition";
-import { openingMatchForLabel } from "@/lib/public-opening-score";
+import { chronicleHeadlineColor, openingMatchForLabel } from "@/lib/public-opening-score";
 import { readMatchSummariesForDays } from "@/lib/public-match-strip-summaries.server";
 import PublicSideAdvertisement from "@/components/public/PublicSideAdvertisement";
 import PublicTeamBadge, { type PublicTeamBadgeVariant } from "@/components/public/PublicTeamBadge";
@@ -3744,6 +3744,9 @@ async function renderMatchday(
     readPublicMatchChronicleLinks(context.matchesForMatchday),
     readMatchSummariesForDays([context.matchday.id]),
   ]);
+  const reportTitleColor = previews
+    ? chronicleHeadlineColor(headlineLinkUrl, context.matchesForMatchday, chronicleLinks)
+    : null;
   const openingHasNews = visibleHighlights.length > 0
     || editorialVisibility.showHeadline
     || editorialVisibility.showSideBlock
@@ -3930,7 +3933,7 @@ async function renderMatchday(
               : null,
             titleColor:
               physicalSnapshot
-                ? physicalSnapshot.settings.headlineTitleColor
+                ? reportTitleColor ?? physicalSnapshot.settings.headlineTitleColor
                 : thematicSnapshot
                   ? thematicSnapshot.pageControls.headlineTitleColor
                   : !referenceHeadline
