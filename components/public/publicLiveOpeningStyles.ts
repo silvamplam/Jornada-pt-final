@@ -504,12 +504,12 @@ export const publicLiveOpeningStyles = `
       mask-image: var(--paper-mask);
     }
 
-    /* Keep the first visible line 30px below the photo's top edge at 125%.
-       Preserve the total padding so the photo and stories below stay put. */
+    /* At 125% the first line starts 30px below the photo's top edge.
+       Keep the 4:3 photo height until the copy needs more room, leaving
+       at least 25px below the last line. */
     ${paperCopy} {
       --opening-title-size: clamp(24px, 2.38vw, 28px);
       --opening-title-top: calc(30px / 1.25);
-      --paper-padding: calc(var(--opening-title-size) * 1.13 + 8.4px);
       --paper-start: max(0px, var(--opening-title-top) - var(--opening-ink-offset, 5px));
       box-sizing: border-box;
       translate: none;
@@ -517,7 +517,7 @@ export const publicLiveOpeningStyles = `
       inline-size: min(49.25cqw, calc(439px / 1.25));
       padding-inline-start: min(3.6cqw, calc(32px / 1.25));
       min-block-size: calc((60cqw - 23px) * .75);
-      padding-block: var(--paper-start) calc(2 * var(--paper-padding) - var(--paper-start));
+      padding-block: var(--paper-start) calc(25px / 1.25);
       grid-template-columns: minmax(0, 1fr);
       align-content: start;
       text-rendering: geometricPrecision;
