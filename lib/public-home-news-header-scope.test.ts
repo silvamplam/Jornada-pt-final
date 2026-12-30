@@ -194,8 +194,24 @@ test("o número e a data mantêm a posição da J16 com ou sem atalhos", () => {
   assert.doesNotMatch(styles, /--edition-inset/);
   assert.match(header, /--edition-center-from-right:[^;]*187 \/ 1540/);
   assert.match(header, /grid-template-columns:[^;]*var\(--edition-center-from-right\)/);
-  assert.match(shortcuts, /--title-row:\s*var\(--edition-row-height\)/);
+  assert.match(desktopRule(".topStack:global(.public-top-stack)"), /--title-row:\s*var\(--league-masthead-height\)/);
+  assert.match(desktopRule(".topStack :global(.public-site-topbar)"), /min-height:\s*var\(--title-row\)/);
+  assert.match(shortcuts, /top:\s*calc\(-1 \* var\(--title-row\)\)/);
+  assert.doesNotMatch(shortcuts, /--title-row:/, "a presença de atalhos não desloca a marca");
   assert.match(styles, /\.number, \.number ~ \.context\s*\{[^}]*top:[^;]*var\(--edition-row-height\)/);
+});
+
+test("a Edição compacta a capa da jornada com ou sem atalhos a partir dos 800 px", () => {
+  const shortcuts = readFileSync("components/public/PublicZoneShortcuts.module.css", "utf8");
+  const desktop = styles.split("@media (min-width: 800px) {")[1].split("@media")[0];
+  assert.match(desktop, /main:global\(\.public-matchday-shell\) > \.topStack:has\(\.number\)\s*\{[^}]*--title-row: 98px;[^}]*--season-height: 36px;/);
+  assert.match(desktop, /\.matchdayBrand\s*\{[^}]*top: calc\(var\(--edition-row-height\) \/ 2\)/);
+  assert.match(desktop, /\[data-competition="liga-portugal"\]\s*\{[^}]*--league-header-season: #031c35;/);
+  assert.match(desktop, /\.public-season-select\)\s*\{[^}]*min-height: var\(--season-height\)/);
+  assert.match(shortcuts, /@media \(min-width: 800px\)[\s\S]*?\.rail > a\s*\{[^}]*min-height: 32px;/);
+  for (const club of ["benfica", "porto", "sporting"]) {
+    assert.ok(shortcuts.includes(`[href="#zona-${club}"]`));
+  }
 });
 
 test("a marca fica centrada, o número à direita e o ponto herda a cor de pt em todos os cabeçalhos", () => {

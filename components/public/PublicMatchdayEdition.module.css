@@ -243,6 +243,210 @@
   color: #536171;
 }
 
+/* Edição is confined to the live and historical covers. The home and
+   standalone article strips retain their own geometry and paper. */
+.edition,
+.edition .matchStrip {
+  --edition-strip-height: 106px;
+  --edition-strip-inner-rule: 75px;
+  --edition-strip-paper: #f4f1ea;
+  --edition-strip-shade: 0%;
+}
+
+.edition .matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) {
+  --edition-strip-top: 0px;
+  --edition-strip-divider: #1c354a25;
+  --edition-edge: 17px;
+  width: calc(100% + 2 * var(--edition-bleed));
+  margin-inline: max(calc(-1 * var(--edition-bleed)), (100% - 1232px) / 2);
+}
+
+.edition .matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"])::before {
+  inset-inline: 0;
+  background-image: none;
+}
+
+.edition .matchStrip [data-public-match-carousel-measure] {
+  container: edition-games / inline-size;
+}
+
+.edition .matchStrip [data-public-match-carousel][data-carousel-layout="fluid-peek"] {
+  height: var(--edition-strip-height);
+}
+
+.edition .matchStrip [data-public-match-carousel][data-carousel-layout="fluid-peek"]::before {
+  content: none;
+}
+
+.edition .matchStrip [data-public-match-carousel][data-carousel-layout="fluid-peek"]::after {
+  inset-inline: var(--edition-edge);
+  border-block-end: 0;
+}
+
+.edition .matchStrip [data-public-match-carousel][data-carousel-layout="fluid-peek"] > button {
+  width: var(--edition-edge);
+  color: #294a63;
+}
+
+/* Extend the hit target into the inner padding without moving the chevrons. */
+.edition .matchStrip [data-public-match-carousel] > button:enabled::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: 24px;
+}
+
+.edition .matchStrip [data-public-match-carousel] > button:first-child::before {
+  left: 0;
+}
+
+.edition .matchStrip [data-public-match-carousel] > button:last-child::before {
+  right: 0;
+}
+
+.edition .matchStrip [data-public-match-carousel]:not([data-can-move-back], [data-can-move-forward]) > button {
+  visibility: hidden;
+}
+
+.edition .matchStrip [data-public-match-carousel][data-carousel-layout="fluid-peek"] [data-public-match-carousel-viewport] {
+  width: calc(100% - 2 * var(--edition-edge));
+  max-width: none;
+  padding: 0;
+  clip-path: none;
+}
+
+/* Use complete cards only, including before hydration. The last two
+   thresholds leave at least 128px per game on eight and nine-game rows. */
+.edition .matchStrip [data-public-match-carousel] [data-matchday-strip] {
+  --match-card-width: calc(100% / var(--edition-games, 1));
+  --match-card-height: var(--edition-strip-height);
+  --match-card-inline-padding: 9px;
+  width: 100%;
+  background: none;
+}
+
+@container edition-games (min-width: 280px) { .edition [data-public-match-carousel] { --edition-games: 2; } }
+@container edition-games (min-width: 403px) { .edition [data-public-match-carousel] { --edition-games: 3; } }
+@container edition-games (min-width: 526px) { .edition [data-public-match-carousel] { --edition-games: 4; } }
+@container edition-games (min-width: 649px) { .edition [data-public-match-carousel] { --edition-games: 5; } }
+@container edition-games (min-width: 820px) { .edition [data-public-match-carousel] { --edition-games: 6; } }
+@container edition-games (min-width: 951px) { .edition [data-public-match-carousel] { --edition-games: 7; } }
+@container edition-games (min-width: 1070px) { .edition [data-public-match-carousel] { --edition-games: 8; } }
+@container edition-games (min-width: 1186px) { .edition [data-public-match-carousel] { --edition-games: 9; } }
+@container edition-games (max-width: 1210px) {
+  .edition .matchStrip [data-public-match-carousel] [data-matchday-strip] {
+    --match-card-inline-padding: 7px;
+  }
+}
+
+.edition .matchStrip :global(.public-matchday-strip) > article[data-public-match-card][data-visual-variant="clean"] {
+  --edition-strip-detail-axis: calc((var(--edition-strip-inner-rule) + var(--edition-strip-height)) / 2);
+  --match-broadcast-inset: 0px;
+  grid-template-columns: 19px minmax(0, 1fr) max-content;
+  grid-template-rows: 17px 21px 21px;
+  column-gap: 7px;
+  padding-block-start: calc((var(--edition-strip-inner-rule) - 59px) / 2);
+  border: 0;
+  font-family: "Jornada Papel Texto", Arial, sans-serif;
+}
+
+.edition .matchStrip :global(.public-matchday-strip) > article[data-public-match-card][data-visual-variant="clean"]:not(:last-child)::before {
+  inset-block-start: 10px;
+  height: calc(var(--edition-strip-height) - 19px);
+}
+
+.edition .matchStrip :global(.public-matchday-strip) > article[data-public-match-card][data-live-focus] {
+  background-color: #e2eee6;
+  box-shadow: inset 0 3px #147a55;
+}
+
+.edition .matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) article[data-public-match-card] > [data-public-match-schedule] {
+  color: #596773;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.025em;
+  font-variant-numeric: tabular-nums;
+  margin-block-end: 4px;
+}
+
+.edition .matchStrip [data-public-match-schedule] > span:has(time) {
+  padding-inline-start: 0;
+}
+
+.edition .matchStrip [data-public-match-schedule] > span > :global(.public-matchday-mini-time) {
+  font: inherit;
+  letter-spacing: 0.025em;
+}
+
+.edition .matchStrip [data-public-match-schedule] > span:has(time) > span {
+  font-size: 10px;
+}
+
+.edition .matchStrip :global(.public-matchday-strip) article[data-public-match-card][data-visual-variant="clean"] > :global(.public-matchday-mini-team),
+.edition .matchStrip :global(.public-matchday-strip) article[data-public-match-card][data-visual-variant="clean"] [data-public-team-badge][data-logo-shape] {
+  --public-match-team-badge-width: 19px;
+  --public-match-team-badge-height: 19px;
+  width: 19px;
+  height: 19px;
+}
+
+.edition .matchStrip :global(.public-matchday-strip) article[data-public-match-card] [data-public-match-team-names] > span {
+  font-size: 11.6px;
+  font-weight: 700;
+  letter-spacing: -0.014em;
+}
+
+.edition .matchStrip :global(.public-matchday-strip) article[data-public-match-card] > [data-public-match-team-score] {
+  font-size: 15px;
+  justify-self: end;
+}
+
+.edition .matchStrip :global(.public-matchday-strip) article[data-live-focus] :is([data-public-match-team-names] > span, [data-public-match-team-score], [data-public-match-schedule] > span) {
+  color: #036342;
+}
+
+.edition .matchStrip article[data-public-match-card] > [data-public-conference] {
+  left: 2px;
+}
+
+.edition .matchStrip :global(.public-matchday-strip) article[data-public-match-card] > :is(button[aria-haspopup="dialog"], a):not([data-public-conference]) {
+  font: 700 10.2px/14px "Jornada Papel Texto", Arial, sans-serif;
+  letter-spacing: -0.02em;
+  color: #294a63;
+  text-decoration: none;
+  inset-block-end: 0;
+  padding-block-end: calc((var(--edition-strip-height) - var(--edition-strip-inner-rule) - 14px) / 2);
+}
+
+.edition .matchStrip :global(.public-matchday-strip) article[data-public-match-card] > button[aria-haspopup="dialog"]:not([data-public-conference]) {
+  padding-inline-start: var(--match-card-inline-padding);
+}
+
+.edition .matchStrip [data-public-match-card] > button[aria-haspopup="dialog"]:not([data-public-conference]) > span::before {
+  border-block-width: 3px;
+  border-inline-start-width: 4px;
+}
+
+.edition .matchStrip :global(.public-matchday-strip) article[data-public-match-card] > a:not([data-public-conference]) {
+  inset-inline-end: calc(var(--match-card-inline-padding) - 2px);
+  min-height: calc(var(--edition-strip-height) - var(--edition-strip-inner-rule));
+}
+
+.edition .matchStrip :global(.public-matchday-strip) article[data-public-match-card] > a:not([data-public-conference]):hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 525px) {
+  .edition,
+  .edition .matchStrip {
+    --edition-strip-height: 101px;
+    --edition-strip-inner-rule: 71px;
+  }
+  .edition .matchStrip :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) {
+    --edition-edge: 16px;
+  }
+}
+
 /* Extend the paper into the gutters without moving the editorial columns. */
 .edition :global(.public-matchday-cover):has(> [data-live-opening]),
 .edition :global(.composition-interpretive-opening),
@@ -261,21 +465,17 @@
   pointer-events: none;
 }
 
-/* One gradient from the TV / summary rule to the end of the opening.
-   Start with the same 1% tint as the standalone strip. */
+/* One continuous sheet from the rule under the results. The strip already
+   reserves its links. Both openings start 24px below their lower edge. */
 .edition :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover):has(> [data-live-opening]),
 .historical :global(.public-league-match-strip-scroll) + :global(.public-matchday-hierarchical-region)
   > [data-public-hierarchical-layout="interpretive"]:first-child
   > :global(.composition-interpretive-preview) > :global(.composition-interpretive-opening):first-child {
   --edition-opening-rule: 0;
-  --edition-opening-extra: 13px;
-  --edition-opening-inset: calc(18px + var(--edition-opening-extra));
+  --edition-opening-inset: 24px;
   --edition-opening-start: calc(var(--edition-strip-inner-rule) - var(--edition-strip-height));
-  --edition-opening-paper: linear-gradient(
-    to bottom,
-    color-mix(in srgb, #181818 var(--edition-strip-shade), var(--edition-strip-paper)),
-    #fff
-  );
+  --edition-opening-paper: linear-gradient(to bottom, var(--edition-strip-paper) 0, #fff 570px);
+  padding-block-start: var(--edition-opening-inset);
 }
 
 .edition :global(.public-matchday-cover):has(> [data-live-opening])::before,
@@ -283,19 +483,6 @@
   inset-block-start: var(--edition-opening-start, 0px);
   border-top: var(--edition-opening-rule, 1px solid #cbd5e2);
   background: var(--edition-opening-paper);
-}
-
-.edition :global(.public-matchday-cover) > [data-live-opening],
-.historical :global(.composition-interpretive-opening > .composition-interpretive-news) {
-  margin-block-start: var(--edition-opening-extra, 0px);
-}
-
-/* A little more air above the entire live opening at the 125% reference
-   scale. Keep its three starts, the strip and the historical layout intact. */
-@media (min-width: 1051px) {
-  .edition[data-live-edition] :global(.public-league-match-strip-scroll) + section > :global(.public-matchday-cover) > [data-live-opening] {
-    margin-block-start: calc(var(--edition-opening-extra, 0px) + 12px / 1.25);
-  }
 }
 
 .edition [data-live-opening] :is(
@@ -424,19 +611,55 @@
   --public-editorial-section-rule-content-gap: clamp(24px, 2.4vw, 30px);
 }
 
-/* The news column already has 34px between rows. Give the lead 40px
-   before the three supporting stories without changing the banner's gap. */
-.historical :global(.composition-interpretive-dominant) {
-  gap: 28px var(--historical-story-gap);
-  margin-block-end: 6px;
+/* Keep the archive's lead photograph, reading order, optional editorial
+   and three chronicles. Only the opening borrows the live type and spacing. */
+.historical :global(.composition-interpretive-opening) {
+  --archive-serif: "Jornada Papel Titulo", Georgia, serif;
+  --archive-sans: "Jornada Papel Texto", Arial, sans-serif;
 }
 
-.historical :global(.composition-interpretive-opening:first-child .composition-interpretive-dominant) {
-  margin-block-start: 18px;
+.historical :global(.composition-interpretive-opening > .composition-interpretive-news) {
+  row-gap: 24px;
+}
+
+.historical :global(.composition-interpretive-dominant) {
+  gap: 18px 28px;
 }
 
 .historical :global(.composition-interpretive-chronicles) {
-  gap: 32px 28px;
+  --historical-image-gap: 10px;
+  gap: 24px 21px;
+}
+
+.historical :global(.composition-interpretive-opening .composition-interpretive-media) {
+  border-radius: 4px;
+}
+
+.historical :global(.composition-interpretive-opening .composition-interpretive-title) {
+  font: 700 clamp(16px, 1.36vw, 18px)/1.23 var(--archive-serif);
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  color: #101d2a;
+}
+
+.historical :global(.composition-interpretive-dominant .composition-interpretive-title) {
+  font-size: clamp(24px, 2.38vw, 28px);
+  line-height: 1.127;
+  letter-spacing: -.034em;
+}
+
+.historical :global(.composition-interpretive-opening .composition-interpretive-label),
+.historical :global(.composition-interpretive-opening .composition-interpretive-subtitle) {
+  font-family: var(--archive-sans);
+  color: #34485b;
+  letter-spacing: -.015em;
+}
+
+.historical :global(.composition-interpretive-dominant .composition-interpretive-subtitle) {
+  font-size: clamp(14px, 1.24vw, 14.8px);
+  line-height: 1.5;
+  color: #24394b;
 }
 
 /* Secondary cards keep their existing spacing between the label, title and summary. */
@@ -501,7 +724,7 @@ main.historical :is(
 }
 
 .historical :global(.composition-interpretive-dominant .composition-interpretive-copy) {
-  row-gap: 14px;
+  row-gap: 11px;
 }
 
 main.historical :is(
@@ -552,29 +775,55 @@ main.historical :is(
     --historical-story-gap: 32px;
   }
 
-  .historical :global(.composition-interpretive-dominant) {
-    margin-block-end: 14px;
-  }
-
   .historical :global(.composition-interpretive-dominant .composition-interpretive-copy) {
     row-gap: 16px;
   }
 
   .historical :global(.composition-interpretive-chronicles) {
-    row-gap: 48px;
+    row-gap: 28px;
   }
 }
 
-.edition :global(.composition-interpretive-editorial) {
-  border-color: var(--edition-rule);
+.historical :global(.composition-interpretive-opening > .composition-interpretive-editorial) {
+  border: 0;
+  padding-inline-start: 0;
+  padding-block-start: 6px;
 }
 
-.edition :global(.composition-interpretive-editorial)::before {
-  background-color: transparent;
+.historical :global(.composition-interpretive-editorial)::before {
+  content: none;
 }
 
-.edition :global(.composition-interpretive-editorial-kicker) {
-  color: var(--edition-ink);
+.historical :global(.composition-interpretive-editorial-kicker) {
+  position: relative;
+  min-height: 29px;
+  padding-bottom: 8px;
+  color: #102a40;
+  font: 700 16.8px/1.15 var(--archive-serif);
+  text-transform: none;
+  letter-spacing: -.043em;
+  border-bottom: 1px solid #10263840;
+}
+
+.historical :global(.composition-interpretive-editorial-kicker)::after {
+  content: "";
+  position: absolute;
+  inset: auto auto -1px 0;
+  width: 36px;
+  border-bottom: 2px solid #113950;
+}
+
+.historical :global(.composition-interpretive-editorial h3) {
+  margin-top: 14px;
+  font: 700 19px/1.215 var(--archive-serif);
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.historical :global(.composition-interpretive-editorial .composition-interpretive-editorial-copy) {
+  font: 400 15.2px/1.42 "Jornada Margem", Georgia, serif !important;
+  color: #24394b;
 }
 
 .historical :global(.composition-interpretive-editorial-ad-slot > a) {
@@ -598,7 +847,6 @@ main.historical :is(
   .historical :global(.composition-interpretive-editorial) {
     align-self: stretch;
     margin-block-start: 0;
-    padding-block-start: var(--edition-opening-extra, 0px);
   }
 
   /* Leave room for the creative even when the editorial is taller than the news. */

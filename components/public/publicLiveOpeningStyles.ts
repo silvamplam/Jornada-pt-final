@@ -21,7 +21,6 @@ const paperOnly = `${liveLatest} .public-matchday-editorial:not(${fusionLead}) >
 const paperOnlyCopy = `${paperOnly} > .public-cover-headline-copy`;
 const fusion = `[data-live-edition] ${opening} > .public-matchday-main-column > .public-matchday-editorial${fusionLead} > ${photoLead}`;
 const fusionCopy = `${fusion} > .public-cover-headline-copy`;
-const openingStrip = `[data-live-edition] .public-league-match-strip-scroll:has(+ ${latestOpening} > ${sharedHeading})`;
 const balancedOpening = `${opening}[data-top-columns="2"][data-has-latest="false"][data-has-context="true"]`;
 const photoOpening = `${balancedOpening}:has(.public-editorial-main-image > img):has(> .public-side-editorial-block .public-side-editorial-image)`;
 const photoOpeningWithHighlights = `${photoOpening}:has(.public-below-headline-highlights)`;
@@ -172,19 +171,28 @@ export const publicLiveOpeningStyles = `
      columns together. Reference measurements are at 125% zoom. */
   ${liveLatest} > ${sharedHeading} {
     display: flex;
-    align-items: center;
+    position: relative;
+    align-items: flex-start;
     box-sizing: border-box;
-    min-height: calc(52px / 1.25);
+    min-height: 29px;
     margin: 0;
     padding: 0;
     border: 0;
-    border-bottom: 1px solid #344d654d;
+    border-bottom: 1px solid #10263840;
     background: none;
     color: #102a40;
     font: 700 calc(21px / 1.25)/1.15 "Jornada Papel Titulo", Georgia, serif;
     letter-spacing: -.043em;
     text-transform: none;
     overflow-wrap: anywhere;
+  }
+
+  ${liveLatest} > ${sharedHeading}::after {
+    content: "";
+    position: absolute;
+    inset: auto auto -1px 0;
+    width: 36px;
+    border-bottom: 2px solid #113950;
   }
 
   /* The opening with both Últimas and a side story is independent of the
@@ -390,7 +398,7 @@ export const publicLiveOpeningStyles = `
     }
 
     ${liveWithLabel} {
-      --filete-gap: calc(16px / 1.25);
+      --filete-gap: 14px;
       row-gap: 0;
     }
 
@@ -419,7 +427,7 @@ export const publicLiveOpeningStyles = `
 
     ${margemSide} {
       grid-area: context !important;
-      margin-block-start: calc(var(--filete-gap) + 1px / 1.25);
+      margin-block-start: var(--filete-gap);
     }
   }
 
@@ -438,42 +446,24 @@ export const publicLiveOpeningStyles = `
       row-gap: 30px;
     }
 
-    /* The reference is at 125%. Add 4px from the crests down, keeping
-       the schedule fixed and the whole strip, including its links, intact. */
-    ${openingStrip} {
-      --opening-drop: calc(4px / 1.25);
-      padding-block-start: var(--opening-drop);
-    }
-
-    ${openingStrip} .public-matchday-scoreboard-panel[data-visual-variant="clean"]::before {
-      inset-block-start: calc(-1 * var(--opening-drop));
-      height: calc(var(--edition-strip-fill) + var(--opening-drop));
-      background: var(--edition-strip-paper);
-    }
-
-    ${openingStrip} [data-public-match-schedule] {
-      translate: 0 calc(-1 * var(--opening-drop));
-    }
-
     ${latestOpening} > .public-matchday-news:has(> .public-opening-latest-title) {
       position: relative;
       top: calc(10px / 1.25);
     }
 
-    /* At 125% the unshifted grid starts 51px below the TV logos. Keep the
-       strip fixed and use its existing clear space for the three starts. */
     ${liveWithLabel} {
       grid-template-areas: "main heading heading" "main latest context";
       grid-template-rows: auto 1fr;
-      --opening-grid-top: calc(51px / 1.25);
-      --opening-list-drop: calc(15px / 1.25);
-      --opening-lead-offset: calc(33px / 1.25 - var(--opening-grid-top));
-      margin-block-end: calc(16px - var(--opening-list-drop));
     }
 
-    /* Move the lead and its three supporting stories as a unit. */
-    ${liveWithLabel} > .public-matchday-main-column {
-      margin-block: var(--opening-lead-offset) calc(var(--opening-list-drop) - var(--opening-lead-offset));
+  }
+
+  @media (min-width: 761px) {
+    /* Both formats share the same crop and keep the live score above it. */
+    ${paperPhoto} {
+      grid-template-columns: minmax(0, 43.7%) minmax(0, 1fr);
+      column-gap: 0;
+      border-bottom: 0;
     }
 
     /* Let the edition paper run uninterrupted under the headline. */
@@ -484,12 +474,9 @@ export const publicLiveOpeningStyles = `
     /* Papel, live three-column photo lead only. The edition shell already
        supplies the 20px left margin at the 125% reference scale. */
     ${paperOnly} {
-      --paper-strength: 0.86;
-      --paper-opacity: calc(.71 + .29 * var(--paper-strength));
-      border-radius: 6px;
-      background:
-        linear-gradient(rgb(248 245 237 / var(--paper-opacity)), rgb(237 232 221 / calc(.985 * var(--paper-opacity)))),
-        linear-gradient(#101010, #635448);
+      --paper-strength: 1;
+      border-radius: 4px;
+      background: linear-gradient(166deg, rgb(246 244 238 / var(--paper-strength)), rgb(235 231 222 / var(--paper-strength)) 88%);
       background-clip: padding-box;
     }
     ${paperOnlyCopy} > :is(h1, h2) { color: #101d2a; }
@@ -498,12 +485,13 @@ export const publicLiveOpeningStyles = `
 
     ${paperPhoto} > .public-editorial-main-image {
       background: transparent;
+      border-radius: 0 4px 4px 0;
     }
 
     /* The score is a sibling of the photo. Fade only the photo, so the
        board can appear and disappear without changing the composition. */
     ${paperPhoto} > .public-editorial-main-image > img {
-      --paper-fade: min(50.2%, calc(254px / 1.25));
+      --paper-fade: min(55%, 166px);
       --paper-mask: ${fusionMask};
       -webkit-mask-image: var(--paper-mask);
       mask-image: var(--paper-mask);
@@ -526,7 +514,7 @@ export const publicLiveOpeningStyles = `
       grid-template-columns: minmax(0, 1fr);
       align-content: start;
       text-rendering: geometricPrecision;
-      row-gap: 9.6px;
+      row-gap: 11px;
       overflow-wrap: anywhere;
       font-family: "Jornada Papel Texto", Arial, sans-serif;
     }
@@ -556,6 +544,9 @@ export const publicLiveOpeningStyles = `
       letter-spacing: -.015em;
     }
 
+  }
+
+  @media (min-width: 1051px) {
     ${latestOpening} > .public-side-editorial-block {
       grid-template-rows: minmax(0, 1fr);
       align-content: stretch;
@@ -590,13 +581,10 @@ export const publicLiveOpeningStyles = `
     }
 
     ${liveWithLabel} > ${sharedHeading} {
-      margin-block-start: calc(var(--opening-lead-offset) + 2px / 1.25);
-      margin-inline-start: calc(-6px / 1.25);
-      padding-inline-start: calc(6px / 1.25);
+      margin-block-start: 6px;
     }
 
     ${margemNews} {
-      margin-block-end: calc(var(--opening-list-drop) - var(--opening-lead-offset));
       font-family: var(--margem-text);
     }
 
@@ -612,7 +600,7 @@ export const publicLiveOpeningStyles = `
       justify-content: center;
       flex: 1 0 auto;
       position: relative;
-      padding-block: calc(21px / 1.25);
+      padding-block: 14px;
     }
 
     ${margemNews} .public-news-list > .public-news-item:first-child {
@@ -640,7 +628,7 @@ export const publicLiveOpeningStyles = `
     }
 
     ${margemNews} .public-news-meta {
-      --news-clock-width: 36px;
+      --news-clock-width: 31px;
       --news-label-gap: 8px;
       display: flex;
       flex-wrap: wrap;
@@ -648,7 +636,7 @@ export const publicLiveOpeningStyles = `
       column-gap: var(--news-label-gap);
       min-inline-size: 0;
       overflow: hidden;
-      font: 400 11.2px/1.32 var(--margem-text);
+      font: 400 10.9px/1.32 var(--margem-text);
       letter-spacing: -.015em;
       color: #284058;
       text-transform: none;
@@ -661,7 +649,8 @@ export const publicLiveOpeningStyles = `
       font-size: 11.6px;
       font-weight: 700;
       letter-spacing: -.018em;
-      color: #af2533;
+      color: #9c1a31;
+      font-variant-numeric: tabular-nums;
       margin: 0;
     }
 
@@ -713,7 +702,6 @@ export const publicLiveOpeningStyles = `
        length of the five headlines. Scale the frame down on narrow desktops. */
     ${margemSide} {
       --side-frame-height: clamp(264px, 25.47vw, calc(390px / 1.25));
-      margin-block-end: var(--opening-list-drop);
       align-self: start;
       font-family: var(--margem-text);
     }
@@ -723,8 +711,8 @@ export const publicLiveOpeningStyles = `
     ${margemSide}:has(.public-side-editorial-image > img:only-child) {
       --side-auto-lift: 1;
       --side-min-gap: 6.4px;
-      margin-block-start: max(var(--side-min-gap), calc(var(--filete-gap) + 1px / 1.25 + var(--side-top-adjust, 0px) - var(--side-lift, 0px)));
-      --side-frame-height: clamp(196px, 18.55vw, calc(284px / 1.25));
+      margin-block-start: max(var(--side-min-gap), calc(var(--filete-gap) + var(--side-top-adjust, 0px) - var(--side-lift, 0px)));
+      --side-frame-height: clamp(196px, 18.55vw, 213px);
     }
 
     /* Measure against the three stories, never against a row stretched by
@@ -741,9 +729,13 @@ export const publicLiveOpeningStyles = `
       grid-template-rows: var(--side-frame-height) auto;
       gap: calc(16px / 1.25);
       align-content: start;
-      border-radius: 6px;
+      border-radius: 4px;
       background: linear-gradient(rgb(240 235 224 / var(--margem-wash)),
         rgb(235 230 220 / var(--margem-wash)) 53%, rgb(240 236 226 / var(--margem-wash)) 68%, transparent);
+    }
+
+    ${margemSide} .public-side-editorial-image {
+      border-radius: 4px;
     }
 
     /* Override the shared inline crop only for a plain portrait. Match
@@ -762,7 +754,7 @@ export const publicLiveOpeningStyles = `
     }
 
     ${margemSide} .public-side-editorial-copy strong {
-      font: 700 clamp(15px, 1.42vw, 17.2px)/1.185 var(--margem-title);
+      font: 700 clamp(15px, 1.42vw, 17.2px)/1.215 var(--margem-title);
       letter-spacing: -.042em;
       color: #101e2b;
       text-wrap: balance;
@@ -786,20 +778,24 @@ export const publicLiveOpeningStyles = `
     }
 
     ${margemSide} .public-side-editorial-copy p {
-      font: 400 12.6px/1.51 var(--margem-text);
+      font: 400 13px/1.51 var(--margem-text);
       letter-spacing: -.016em;
       color: #33485b;
     }
 
+    ${margemTrio} .public-cover-story-strip {
+      gap: 21px;
+    }
+
     ${margemTrio} .public-cover-story {
-      gap: calc(16px / 1.25);
-      border-radius: 6px;
+      gap: 10px;
+      border-radius: 4px;
       background: linear-gradient(rgb(237 232 221 / var(--margem-wash)),
         rgb(241 237 229 / var(--margem-wash)) 58%, rgb(246 243 237 / calc(.8 * var(--margem-wash))) 81%, transparent);
     }
 
     ${margemTrio} .public-highlight-image {
-      border-radius: 6px;
+      border-radius: 4px;
     }
 
     ${margemTrio} .public-cover-story strong {
@@ -868,8 +864,8 @@ export const publicLiveOpeningStyles = `
 
     ${latestOpening} .public-cover-headline:has(.public-cover-headline-copy):has(.public-editorial-main-image) {
       min-height: 242px;
-      grid-template-columns: minmax(0, 39%) minmax(0, 1fr);
-      gap: 22px;
+      grid-template-columns: minmax(0, 43.7%) minmax(0, 1fr);
+      gap: 0;
     }
 
     ${latestOpening} .public-cover-headline :is(h1, h2) {
@@ -897,10 +893,9 @@ export const publicLiveOpeningStyles = `
   }
 
   @media (min-width: 761px) {
-    /* Match the space above the photo. The extra pixel and the transparent
-       headline border give the three images 2px more breathing room. */
+    /* Keep the same rhythm on both sides of the lead. */
     .public-league-match-strip-scroll + ${opening} > ${photoTrioColumn} {
-      row-gap: calc(var(--edition-opening-inset, 31px) + 1px);
+      row-gap: var(--edition-opening-inset, 24px);
     }
 
     .public-league-match-strip-scroll + ${opening} > ${photoTrioColumn} .public-cover-headline {
@@ -927,37 +922,64 @@ export const publicLiveOpeningStyles = `
       padding-top: 0;
     }
 
-    /* Keep the existing reading order and landscape highlight images. The
-       side story gets the portrait framing used by the desktop composition. */
+    /* The lead photograph and its optional scoreboard stay together. */
     ${opening} {
-      row-gap: 32px;
+      row-gap: 24px;
     }
 
     ${opening} .public-matchday-main-column {
-      gap: 32px;
+      gap: 19px;
     }
 
-    ${opening} .public-cover-headline {
-      gap: 28px;
-      padding-bottom: 28px;
+    ${paperPhoto} {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "media" "copy";
+      gap: 0;
+      min-height: 0;
+      border: 0;
+      padding: 0;
     }
 
-    ${opening} .public-cover-headline-copy,
-    ${opening} .public-cover-headline-copy-link {
-      gap: 16px;
+    ${paperOnly} {
+      border-radius: 4px;
+      background: linear-gradient(166deg, #f6f4ee, #ebe7de 88%);
     }
 
-    ${opening} .public-cover-headline p {
-      line-height: 1.6;
+    ${paperPhoto} > .public-editorial-main-image {
+      width: 100%;
+      height: auto;
+      max-height: none;
+      aspect-ratio: 16 / 9;
+      border-radius: 4px 4px 0 0;
+    }
+
+    ${paperCopy} {
+      gap: 8px;
+      padding: 16px 16px 20px;
+      font-family: "Jornada Papel Texto", Arial, sans-serif;
+      overflow-wrap: anywhere;
+    }
+
+    ${paperCopy} > :is(h1, h2) {
+      font: 700 clamp(21px, 7vw, 28px)/1.12 "Jornada Papel Titulo", Georgia, serif;
+      letter-spacing: -.034em;
+      text-wrap: pretty;
+    }
+
+    ${paperCopy} > p {
+      font-size: 14.4px;
+      line-height: 1.5;
+      display: block;
+      overflow: visible;
     }
 
     ${opening} .public-below-headline-highlights .public-cover-story-strip {
-      gap: 32px;
+      gap: 14px;
     }
 
     ${opening} .public-below-headline-highlights .public-cover-story {
-      gap: 14px;
-      padding-bottom: 32px;
+      gap: 10px;
+      padding-bottom: 14px;
     }
 
     ${opening} .public-below-headline-highlights .public-cover-story:last-child {
@@ -965,7 +987,21 @@ export const publicLiveOpeningStyles = `
     }
 
     ${opening} .public-below-headline-highlights .public-cover-story strong {
-      font-size: 21px;
+      font: 700 clamp(15px, 3.8vw, 19px)/1.23 "Jornada Papel Titulo", Georgia, serif;
+      letter-spacing: -.035em;
+    }
+
+    /* A score needs the full image width. Only simple stories use thumbnails. */
+    ${margemTrio} .public-cover-story:has(> .public-highlight-image > img:only-child):has(> strong:last-child) {
+      grid-template-columns: 36% minmax(0, 1fr);
+      grid-template-rows: auto;
+      gap: 13px;
+    }
+
+    ${margemTrio} .public-highlight-image:has(> img:only-child) {
+      aspect-ratio: 1.52;
+      height: auto;
+      border-radius: 4px;
     }
 
     ${opening} > .public-side-editorial-block .public-side-editorial-image {
@@ -991,7 +1027,7 @@ export const publicHeadlineFusionStyles = `
   ${fusion} {
     background: var(--fusion-wash, ${headlineWash("black")});
     background-clip: padding-box;
-    border-radius: 6px;
+    border-radius: 4px;
     padding: 0;
   }
   ${fusion}::before { content: none; }
@@ -999,7 +1035,7 @@ export const publicHeadlineFusionStyles = `
   ${fusionCopy} {
     font-family: "Jornada Papel Texto", Arial, sans-serif;
     overflow-wrap: anywhere;
-    gap: 9.6px;
+    gap: 11px;
   }
   /* LiveHeadline may set an inline colour when the result changes. */
   ${fusionCopy} > :is(h1, h2) {
@@ -1022,7 +1058,7 @@ export const publicHeadlineFusionStyles = `
       contain: size;
     }
     ${fusion} > .public-editorial-main-image > img {
-      --paper-fade: min(50.2%, calc(254px / 1.25));
+      --paper-fade: min(55%, 166px);
       --paper-mask: ${fusionMask};
       -webkit-mask-image: var(--paper-mask);
       mask-image: var(--paper-mask);
@@ -1036,11 +1072,11 @@ export const publicHeadlineFusionStyles = `
   @media (max-width: 760px) {
     ${fusion} {
       grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: "copy" "media";
+      grid-template-areas: "media" "copy";
       gap: 0;
       min-height: 0;
     }
-    ${fusionCopy} { padding: 21px 20px 10px; }
+    ${fusionCopy} { padding: 16px 16px 20px; }
     ${fusionCopy} > :is(h1, h2) { font-size: clamp(23px, 6.4vw, 29px); }
     ${fusionCopy} > p {
       display: block;
@@ -1048,13 +1084,13 @@ export const publicHeadlineFusionStyles = `
       line-height: 1.5;
     }
     ${fusion} > .public-editorial-main-image {
-      border-radius: 0 0 6px 6px;
+      border-radius: 4px 4px 0 0;
       height: auto;
-      aspect-ratio: 4 / 3;
-      max-height: 385px;
+      aspect-ratio: 16 / 9;
+      max-height: none;
     }
     ${fusion} > .public-editorial-main-image > img {
-      --vertical-mask: linear-gradient(to bottom, transparent, rgb(0 0 0 / 50%) 10%, black 23%);
+      --vertical-mask: linear-gradient(to top, transparent, rgb(0 0 0 / 50%) 10%, black 23%);
       -webkit-mask-image: var(--vertical-mask);
       mask-image: var(--vertical-mask);
     }

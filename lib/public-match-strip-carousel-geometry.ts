@@ -31,20 +31,25 @@ export function selectMatchCarouselVisibleCardCount(availableWidth: number): Vis
 // inteiros para o scroll-snap não voltar a cortar o cartão no telemóvel.
 export function getMatchCarouselScrollLeft(
   { scrollLeft, scrollWidth, clientWidth }: Pick<HTMLElement, "scrollLeft" | "scrollWidth" | "clientWidth">,
-  liveStarts: readonly number[]
+  liveStarts: readonly number[],
+  cardWidth = CARD_WIDTH
 ) {
   const end = Math.max(0, scrollWidth - clientWidth);
   const current = Math.min(end, Math.max(0, scrollLeft));
   if (!liveStarts.length) return current;
 
+  // clientWidth is integral while equal divisions of the row can be
+  // fractional. Allow for the subpixel rounding of the measured edges.
+  const tolerance = 0.75;
+  const step = cardWidth + CARD_GAP;
   const first = liveStarts[0];
-  let right = first + CARD_WIDTH;
+  let right = first + cardWidth;
   for (const start of liveStarts) {
-    if (start + CARD_WIDTH - first > clientWidth) break;
-    right = start + CARD_WIDTH;
+    if (start + cardWidth - first > clientWidth + tolerance) break;
+    right = start + cardWidth;
   }
-  if (current > first) return Math.max(0, first);
-  if (current + clientWidth >= right) return current;
-  const minimum = Math.ceil((right - clientWidth) / CARD_STEP) * CARD_STEP;
+  if (current > first + tolerance) return Math.max(0, first);
+  if (current + clientWidth + tolerance >= right) return current;
+  const minimum = Math.ceil((right - clientWidth - tolerance) / step) * step;
   return Math.min(end, first, minimum);
 }

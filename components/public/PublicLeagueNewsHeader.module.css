@@ -29,6 +29,7 @@
 .topStack:global(.public-top-stack) {
   --league-masthead-height: 124px;
   --edition-row-height: calc(var(--league-masthead-height) - 17px);
+  --title-row: var(--league-masthead-height);
   --league-header-background: #052243;
   --league-header-season: #021730;
   --league-header-active: #075689;
@@ -42,7 +43,7 @@
   --season-height: 46.4px;
   --season-context: 25.667%;
   position: sticky;
-  top: calc(-1 * var(--league-masthead-height));
+  top: calc(-1 * var(--title-row));
   z-index: 20;
   padding-inline: var(--public-header-gutter, max(0px, var(--public-top-gutter, 24px) - 16px));
   border: 0;
@@ -88,7 +89,7 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 0;
-  min-height: var(--league-masthead-height);
+  min-height: var(--title-row);
   background: var(--league-header-background);
 }
 
@@ -394,6 +395,73 @@
     top: calc(var(--edition-row-height) / 2 - 2.8px);
     transform: translateY(-50%);
   }
+
+  /* Only the matchday cover uses Edição. Trim below the original J16 axis
+     so the title, date and competition stay put even without shortcuts. */
+  main:global(.public-matchday-shell) > .topStack:has(.number) {
+    --title-row: 98px;
+    --season-height: 36px;
+    --season-context: max(23.1%, 245px);
+  }
+
+  main:global(.public-matchday-shell) > .topStack:has(.number) .matchdayBrand {
+    top: calc(var(--edition-row-height) / 2);
+  }
+
+  main:global(.public-matchday-shell) > .topStack:has(.number)[data-competition="liga-portugal"] {
+    --league-header-season: #031c35;
+    --league-header-active: #0c5889;
+    --league-header-muted: #b8cde0;
+  }
+
+  main:global(.public-matchday-shell) > .topStack:has(.number) :global(.public-season-nav-bar) {
+    font-size: 12px;
+    letter-spacing: -.02em;
+  }
+
+  main:global(.public-matchday-shell) > .topStack:has(.number) :global(.public-season-nav-inner)::before {
+    background: #aecfea30;
+  }
+
+  main:global(.public-matchday-shell) > .topStack:has(.number) :global(.public-season-select) {
+    min-height: var(--season-height);
+    font-size: 1.06em;
+  }
+
+  main:global(.public-matchday-shell) > .topStack:has(.number) :global(.public-matchday-leg-nav) {
+    gap: clamp(18px, 2vw, 25px);
+  }
+
+  main:global(.public-matchday-shell) > .topStack:has(.number) :global(.public-matchday-leg-nav)::before {
+    margin-inline: 8px -8px;
+  }
+
+  main:global(.public-matchday-shell) > .topStack:has(.number) :global(.public-matchday-leg-nav a[aria-current="true"]) {
+    text-underline-offset: .5em;
+  }
+
+  main:global(.public-matchday-shell) > .topStack:has(.number) :global(.public-matchday-nav-compact) {
+    margin-left: 0;
+  }
+
+  main:global(.public-matchday-shell) > .topStack:has(.number) :global(.public-matchday-nav-compact a) {
+    flex-basis: 34px;
+  }
+}
+
+/* The league picker keeps two 44 px hit areas on touch screens. */
+@media (min-width: 800px) and (pointer: fine) {
+  main:global(.public-matchday-shell) > .topStack:has(.number) :global(nav[aria-label="Navegação pública"]) {
+    margin-top: calc(var(--edition-row-height) - var(--title-row));
+  }
+}
+
+@media (min-width: 800px) and (max-width: 1144px) and (pointer: fine) {
+  main:global(.public-matchday-shell) > .topStack:has(.number) { --title-row: 91px; }
+}
+
+@media (min-width: 800px) and (max-width: 888px) and (pointer: fine) {
+  main:global(.public-matchday-shell) > .topStack:has(.number) { --title-row: 83px; }
 }
 
 @media (max-width: 1144px) {
@@ -545,4 +613,59 @@
   .competitionIdentity img { width: 52px; }
   .context { font-size: 10px; }
   .topStack :global(.public-matchday-leg-nav) { gap: 24px; }
+}
+
+/* Edição on phones keeps the league switcher and table available below the
+   date, even though the narrow design has just one row for the identity. */
+@media (max-width: 799px) {
+  main:global(.public-matchday-shell) > .topStack:has(.number) {
+    --brand-row-height: clamp(67px, 13vw, 77px);
+    --title-row: calc(var(--brand-row-height) + 44px);
+  }
+
+  main:global(.public-matchday-shell) > .topStack:has(.number) .matchdayBrand {
+    width: min(44vw, 204px, 96%);
+    grid-area: 1 / 1;
+    justify-self: start;
+  }
+
+  main:global(.public-matchday-shell) > .topStack:has(.number) :is(.number, .context) {
+    grid-row: 1;
+  }
+
+  main:global(.public-matchday-shell) > .topStack:has(.number) :global(nav[data-message-ticker="false"]) {
+    grid-area: 2 / 1 / 3 / -1;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  main:global(.public-matchday-shell) > .topStack:has(.number) :global(nav[data-message-ticker="false"]) > :first-child {
+    grid-column: 1;
+  }
+}
+
+@media (min-width: 360px) and (max-width: 620px) {
+  main:global(.public-matchday-shell) > .topStack:has(.number) :global(.public-season-nav-inner) {
+    grid-template-columns: auto minmax(0, 1fr);
+    font-size: 11.5px;
+  }
+
+  main:global(.public-matchday-shell) > .topStack:has(.number) :global(.public-season-select) {
+    width: 70px;
+    font-size: 12px;
+  }
+
+  main:global(.public-matchday-shell) > .topStack:has(.number) :global(.public-matchday-leg-nav) {
+    gap: 12px;
+    margin-inline: 14px;
+  }
+
+  main:global(.public-matchday-shell) > .topStack:has(.number) :global(.public-matchday-nav-compact) {
+    grid-area: 1 / 2;
+    border-top: 0;
+  }
+
+  main:global(.public-matchday-shell) > .topStack:has(.number) :global(.public-matchday-nav-compact a) {
+    flex-basis: 38px;
+  }
 }

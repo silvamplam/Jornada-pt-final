@@ -1,16 +1,6 @@
 /* Keep the edition links in the blue masthead, above the season selector. */
 :global(.public-top-stack):has(> nav.rail:not([hidden])) {
-  --title-row: var(--league-masthead-height);
   top: calc(-1 * var(--title-row));
-}
-
-@media (min-width: 800px) {
-  :global(.public-top-stack):has(> nav.rail:not([hidden])) {
-    --title-row: var(--edition-row-height);
-  }
-  :global(.public-top-stack):has(> nav.rail:not([hidden])) > :global(.public-site-topbar) {
-    min-height: var(--title-row);
-  }
 }
 
 :global(.public-top-stack):has(> nav.rail:not([hidden])):has(> :global(header:focus-within)) {
@@ -65,6 +55,36 @@
 }
 .rail a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
+@media (min-width: 800px) {
+  .rail:not([hidden]) {
+    --space: clamp(13px, 1.82vw, 22.4px);
+    --club-gap: clamp(12px, 1.8vw, 22px);
+    color: #f2f8ff;
+    font-size: clamp(11.5px, .58vw + 6.54px, 13.6px);
+  }
+  .rail > a {
+    min-height: 32px;
+    padding-inline: 0;
+  }
+  .rail > a::after { height: 2px; }
+
+  /* The desk can publish any subset of the clubs and adjacent sections. */
+  .rail > a:nth-child(1 of [href="#zona-benfica"], [href="#zona-porto"], [href="#zona-sporting"]),
+  .rail > a:nth-last-child(1 of [href="#zona-benfica"], [href="#zona-porto"], [href="#zona-sporting"]) + a {
+    --club-rule: "";
+    margin-left: var(--club-gap);
+  }
+  .rail > a::before {
+    content: var(--club-rule, none);
+    position: absolute;
+    left: calc(-1 * var(--club-gap));
+    top: calc(50% - 7px);
+    width: 1px;
+    height: 12px;
+    background: #ffffff45;
+  }
+}
+
 /* Use only the space remaining after the last link. Cancel the flex gap
    so the signature can never force a section onto a new row. */
 .signature {
@@ -114,23 +134,25 @@
   }
   .rail:not([hidden]) {
     order: 1;
-    --space: clamp(8px, 4.5vw - 2px, 21px);
-    font-size: 12px;
-    display: block;
-    text-align: center;
-    text-wrap: balance;
-    padding: 4px max(1px, var(--mast-inset) - var(--space) / 2);
+    --space: 17px;
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-padding-inline: var(--mast-inset);
+    padding-block: 0;
+    font-size: 12.6px;
   }
   .signature { display: none; }
   .rail > a {
-    min-height: 32px;
-    max-width: calc(100% - var(--space));
-    margin-inline: calc(var(--space) / 2);
-    vertical-align: middle;
-    text-wrap: wrap;
+    flex: none;
+    min-height: 40px;
+    white-space: nowrap;
   }
+  .rail > a::after { bottom: 4px; }
+  .rail > a:focus-visible { outline-offset: -2px; }
 }
-@media (max-width: 620px) {
+@media (max-width: 359px) {
   :global(.public-top-stack):has(> nav.rail:not([hidden])) { --rows: 2; }
 }
 @media (prefers-reduced-motion: reduce) {

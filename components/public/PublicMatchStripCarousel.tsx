@@ -14,7 +14,6 @@ import {
   CARD_GAP,
   CARD_HEIGHT,
   CARD_INLINE_PADDING,
-  CARD_STEP,
   CARD_TEAM_COLUMN_WIDTH,
   CARD_WIDTH,
   getMatchCarouselScrollLeft,
@@ -186,8 +185,11 @@ export default function PublicMatchStripCarousel({
     lastFocus.current = { cards, width, trackWidth };
 
     const origin = viewport.getBoundingClientRect().left - viewport.scrollLeft;
-    const starts = cards.map(card => Math.round(card.getBoundingClientRect().left - origin));
-    const left = getMatchCarouselScrollLeft(viewport, starts);
+    // A Edição ajusta a largura à página. Não arredondar cada posição
+    // antes de calcular o passo, para não perder um jogo na extremidade.
+    const rects = cards.map(card => card.getBoundingClientRect());
+    const starts = rects.map(rect => rect.left - origin);
+    const left = getMatchCarouselScrollLeft(viewport, starts, rects[0].width || CARD_WIDTH);
     if (Math.abs(viewport.scrollLeft - left) < 0.5) return;
     viewport.scrollTo({
       left,
@@ -228,9 +230,11 @@ export default function PublicMatchStripCarousel({
 
     const maximumScroll = Math.max(Math.round(viewport.scrollWidth - viewport.clientWidth), 0);
     const boundedScrollLeft = Math.min(Math.max(viewport.scrollLeft, 0), maximumScroll);
-    const currentStep = Math.round(boundedScrollLeft / CARD_STEP);
+    const first = trackRef.current?.firstElementChild;
+    const step = (first?.getBoundingClientRect().width || CARD_WIDTH) + CARD_GAP;
+    const currentStep = Math.round(boundedScrollLeft / step);
     const targetScroll = Math.round(Math.min(
-      Math.max((currentStep + direction) * CARD_STEP, 0),
+      Math.max((currentStep + direction) * step, 0),
       maximumScroll
     ));
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

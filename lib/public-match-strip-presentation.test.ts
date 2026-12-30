@@ -70,6 +70,21 @@ test("deslocação mínima para diretos simultâneos, sem cortar o primeiro", ()
   }
 });
 
+test("Edição enquadra os diretos em jogos de largura fracionária e preserva a posição ao apito", () => {
+  for (const [clientWidth, count] of [[358, 2], [382, 3], [686, 5], [1037, 8], [1198, 9]]) {
+    const cardWidth = Math.floor(clientWidth / count * 64) / 64;
+    const viewport = { clientWidth, scrollWidth: Math.round(9 * cardWidth), scrollLeft: 0 };
+    const start = (9 - count) * cardWidth;
+    const live = [start, 8 * cardWidth];
+    const left = getMatchCarouselScrollLeft(viewport, live, cardWidth);
+    assert.ok(Math.abs(left - start) < 1);
+    viewport.scrollLeft = Math.round(left);
+    assert.equal(getMatchCarouselScrollLeft(viewport, live, cardWidth), viewport.scrollLeft);
+    assert.equal(getMatchCarouselScrollLeft(viewport, [], cardWidth), viewport.scrollLeft);
+    assert.equal(getMatchCarouselScrollLeft(viewport, [0], cardWidth), 0);
+  }
+});
+
 test("geometria contínua reserva a largura das setas e mantém células inteiras", () => {
   assert.equal(CARD_WIDTH, 147);
   assert.equal(CARD_HEIGHT, 88);
