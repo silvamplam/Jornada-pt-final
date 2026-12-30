@@ -50,6 +50,22 @@ export const publicLiveOpeningStyles = `
     line-height: 1.25;
   }
 
+  ${opening} a.public-side-editorial-inner {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  ${opening} a.public-side-editorial-inner:is(:hover, :focus-visible) strong {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+
+  ${opening} a.public-side-editorial-inner:focus-visible {
+    outline: 2px solid #164f72;
+    outline-offset: 3px;
+  }
+
   @media (min-width: 841px) {
     /* Reuse the space released by the three summaries inside the original
        opening footprint; long headlines can still grow naturally. */

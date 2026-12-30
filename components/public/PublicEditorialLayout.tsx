@@ -828,13 +828,21 @@ export function PublicSideBlock({
   data,
   ariaLabel = "Bloco editorial lateral da jornada",
   sectionTitle,
+  linkPortrait = false,
   constrainTextToMainColumn = false
 }: {
   data: PublicSideBlockData;
   ariaLabel?: string;
   sectionTitle?: string;
+  linkPortrait?: boolean;
   constrainTextToMainColumn?: boolean;
 }) {
+  // Keep the portrait and its headline in one keyboard stop. The image must
+  // remain a direct child of the grid for the editorial crop and live score.
+  const href = linkPortrait && data.isPublished && data.imageUrl && data.title?.trim()
+    ? data.linkUrl?.trim() || undefined
+    : undefined;
+  const Inner = href ? "a" : "div";
   return (
     <aside className="public-matchday-feature public-side-editorial-block" aria-label={ariaLabel}
       data-side-composed={data.composition ? "true" : undefined}
@@ -843,7 +851,7 @@ export function PublicSideBlock({
         "--side-scale": data.composition.height / PORTRAIT.height,
       } as CSSProperties : undefined}>
       {sectionTitle ? <h3 className="public-context-title">{sectionTitle}</h3> : null}
-      <div className="public-side-editorial-inner">
+      <Inner className="public-side-editorial-inner" href={href} aria-label={href ? data.title?.trim() : undefined}>
         {data.isPublished ? (
           <>
             {data.imageUrl ? (
@@ -863,7 +871,7 @@ export function PublicSideBlock({
                 </span>
               ) : null}
               {data.title ? (
-                data.linkUrl ? (
+                data.linkUrl && !href ? (
                   <a className="public-side-editorial-title-link" href={data.linkUrl}>
                     <strong style={data.titleColor ? { color: data.titleColor } : undefined}>{data.title}</strong>
                   </a>
@@ -880,7 +888,7 @@ export function PublicSideBlock({
         ) : (
           <div className="public-side-editorial-placeholder">{data.placeholder ?? "Espaco editorial por definir"}</div>
         )}
-      </div>
+      </Inner>
     </aside>
   );
 }
@@ -1225,6 +1233,7 @@ export function PublicEditorialLayout({
               <PublicSideBlock
                 data={sideBlock}
                 ariaLabel="Leitura editorial do tema principal"
+                linkPortrait={liveEdition && scope === "matchday"}
                 constrainTextToMainColumn={scope === "matchday" && hasHighlights}
               />
             ) : null}

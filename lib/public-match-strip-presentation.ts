@@ -16,6 +16,14 @@ export function formatKickoffTime(value?: string | null) {
   }).format(date);
 }
 
+const confirmedClock = new Intl.DateTimeFormat("pt-PT", {
+  hour: "2-digit", minute: "2-digit", timeZone: "Europe/Lisbon"
+});
+
+export function lastScoreConfirmation(interruptedAt?: number) {
+  return interruptedAt == null ? null : confirmedClock.format(interruptedAt);
+}
+
 export type PublicMatchStripPresentationInput = LiveMatchClockInput & {
   home_score?: number | null;
   away_score?: number | null;
@@ -26,6 +34,7 @@ export type PublicMatchStripPresentationKind =
   | "live"
   | "halftime"
   | "postponed"
+  | "cancelled"
   | "scheduled";
 
 export type PublicMatchStripCenter =
@@ -52,7 +61,7 @@ export type PublicMatchStripStatus =
     }
   | {
       kind: "label";
-      label: "Intervalo" | "Finalizado" | "Adiado";
+      label: "Intervalo" | "Finalizado" | "Adiado" | "Cancelado";
     };
 
 export type PublicMatchStripPresentation = {
@@ -89,6 +98,7 @@ function statusKind(
   if (normalized === "live") return "live";
   if (normalized === "halftime") return "halftime";
   if (normalized === "postponed") return "postponed";
+  if (normalized === "cancelled") return "cancelled";
   return "scheduled";
 }
 
@@ -154,7 +164,9 @@ export function getPublicMatchStripPresentation(
         ? { kind: "label", label: "Finalizado" }
         : kind === "postponed"
           ? { kind: "label", label: "Adiado" }
-          : { kind: "schedule" };
+          : kind === "cancelled"
+            ? { kind: "label", label: "Cancelado" }
+            : { kind: "schedule" };
 
   return {
     kind,
@@ -171,6 +183,6 @@ export function getPublicMatchStripPresentation(
           right: String(match.away_score)
         }
       : null,
-    showChannel: kind !== "finished" && kind !== "postponed"
+    showChannel: kind === "live" || kind === "halftime" || kind === "scheduled"
   };
 }

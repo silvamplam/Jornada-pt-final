@@ -12,8 +12,9 @@ import {
   PUBLIC_MATCH_STRIP_LIVE_INTERVAL_MS,
   publicLiveMatchIds,
   pendingPublicationIds,
-  isCompleteUpdate,
+  reconcileLiveBatch,
   mergePublicMatchStripLiveUpdates,
+  type LiveConfirmation,
   type PublicMatchStripLiveUpdate
 } from "@/lib/public-match-strip-live-refresh";
 
@@ -21,7 +22,7 @@ type VisibleMatch = PublicMatchStripMatch & {
   headline?: PublishedCopy;
   beforeEvent?: CopyState;
   eventRevision?: number;
-  chronicleHref?: string;
+  chronicleHref?: string | null;
 };
 
 // Refresh server-rendered copy once per actual publication, never on a clock tick.
@@ -68,6 +69,7 @@ const MatchStripContext = createContext<{
   goalClips: Record<string,GoalClip[]>;
   currentMatches: VisibleMatch[];
   nowMs: number;
+  interruptedAt?: Readonly<Record<string, number>>;
   watchPhoto: (id:string) => () => void;
 } | null>(null);
 
@@ -80,20 +82,33 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
   initialNowMs?: number;
   bodyMatchId?: string;
   followReports?: readonly string[];
-  matches: PublicMatchStripMatch[];
+  matches: (PublicMatchStripMatch & { chronicleHref?: string | null })[];
   children: ReactNode;
 }) {
   const [currentMatches, setCurrentMatches] = useState<VisibleMatch[]>(matches);
   // Use exactly the server's instant for hydration, even across a minute
   // boundary. Start both listeners together after the first visible tick.
   const [clockMs, setNowMs] = useState<number | null>(null);
-  const [interrupted, setInterrupted] = useState<number | null>(null);
-  const lastConfirmed = useRef(initialNowMs ?? Date.now());
-  // Freeze only the displayed time. A match entering its polling window
-  // must still retry even if its first read failed before kick-off.
+  const [interrupted, setInterrupted] = useState<Record<string, number>>({});
+  const lastConfirmed = useRef(new Map<string, LiveConfirmation>());
+  // An unavailable fixture must not freeze the other games or the polling window.
   const matchIdsKey = clockMs === null ? "" : publicLiveMatchIds(currentMatches, clockMs);
-  const nowMs = (matchIdsKey ? interrupted : null) ?? clockMs ?? initialNowMs ?? Date.now();
+  const nowMs = clockMs ?? initialNowMs ?? Date.now();
+  const activeIds = new Set(matchIdsKey ? matchIdsKey.split(",") : []);
+  const interruptedAt: Record<string, number> = {};
+  for (const match of currentMatches) {
+    const key = match.id.toLowerCase();
+    if (activeIds.has(key) && interrupted[key] !== undefined) interruptedAt[match.id] = interrupted[key];
+  }
+  const stopped = Object.values(interruptedAt);
   useEffect(() => {
+    const at = initialNowMs ?? Date.now();
+    for (const match of matches) {
+      const key = match.id.toLowerCase();
+      const last = lastConfirmed.current.get(key);
+      const revision = match.live_revision ?? -1;
+      if (!last || revision > last.revision) lastConfirmed.current.set(key, { revision, at });
+    }
     // Replace static data and order from the server, retaining newer live states.
     setCurrentMatches((current) => {
       const merged = mergePublicMatchStripLiveUpdates<VisibleMatch>(matches, current);
@@ -111,11 +126,11 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
         return {
           ...m,headline,eventRevision,
           ...(m !== matches[i] ? {beforeEvent:old?.beforeEvent ?? matches[i]} : {}),
-          ...(keepLinks ? {chronicleHref:old.chronicleHref,summary:m.summary ?? old.summary} : {})
+          ...(keepLinks ? {chronicleHref:m.chronicleHref ?? old.chronicleHref,summary:m.summary ?? old.summary} : {})
         };
       });
     });
-  }, [matches]);
+  }, [matches, initialNowMs]);
 
   useEffect(() => {
     const tick = () => {
@@ -132,6 +147,7 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
 
   useEffect(() => {
     if (!matchIdsKey) return;
+    const requested = matchIdsKey.split(",");
     let timer: number | undefined;
     let pending: AbortController | null = null;
     let delay = PUBLIC_MATCH_STRIP_LIVE_INTERVAL_MS;
@@ -140,6 +156,20 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
       window.clearTimeout(timer);
       pending?.abort();
       pending = null;
+    };
+
+    const applyBatch = (rows: PublicMatchStripLiveUpdate[]) => {
+      const result = reconcileLiveBatch(requested, rows, lastConfirmed.current, Date.now());
+      lastConfirmed.current = result.confirmed;
+      // Repeated identical responses should not cause extra renders.
+      setInterrupted(previous => Object.keys(previous).length === Object.keys(result.interrupted).length
+        && requested.every(id => previous[id] === result.interrupted[id]) ? previous : result.interrupted);
+      if (result.updates.length) {
+        setCurrentMatches(current => mergeVisibleMatches(current, result.updates));
+        delay = PUBLIC_MATCH_STRIP_LIVE_INTERVAL_MS;
+      } else {
+        delay = Math.min(Math.max(delay * 2, 15_000), 30_000);
+      }
     };
 
     const refresh = async () => {
@@ -158,21 +188,10 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
         const payload = await response.json() as { matches?: PublicMatchStripLiveUpdate[] };
         if (!Array.isArray(payload.matches)) throw new Error("invalid-live-refresh");
         if (pending !== controller) return;
-        const updates = payload.matches.filter(isCompleteUpdate);
-        const received = new Set(updates.map(update => update.id.toLowerCase()));
-        if (controller.signal.aborted || matchIdsKey.split(",").some(id => !received.has(id.toLowerCase()))) {
-          throw new Error("incomplete-live-refresh");
-        }
-        lastConfirmed.current = Date.now();
-        setInterrupted(null);
-        setCurrentMatches((current) => mergeVisibleMatches(current, updates));
-        delay = PUBLIC_MATCH_STRIP_LIVE_INTERVAL_MS;
+        applyBatch(controller.signal.aborted ? [] : payload.matches);
       } catch {
         // Keep the last confirmed state and back off during outages.
-        if (pending === controller) {
-          setInterrupted(lastConfirmed.current);
-          delay = Math.min(Math.max(delay * 2, 15_000), 30_000);
-        }
+        if (pending === controller) applyBatch([]);
       } finally {
         window.clearTimeout(timeout);
         if (pending === controller) {
@@ -192,7 +211,7 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
 
     resume();
     document.addEventListener("visibilitychange", resume);
-    const offline = () => { stop(); setInterrupted(lastConfirmed.current); };
+    const offline = () => { stop(); applyBatch([]); };
     if (!navigator.onLine) offline();
     window.addEventListener("offline", offline);
     window.addEventListener("online", resume);
@@ -226,7 +245,8 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
   const [stamp, setStamp] = useState(0);
   const completedReports = useRef(new Set<string>());
   const checkedFinals = useRef(new Set<string>());
-  const missing = clockMs === null ? "" : pendingPublicationIds(currentMatches, nowMs, photoPhases.current, visiblePhotos.current, bodyMatchId,
+  const available = stopped.length ? currentMatches.filter(m => interruptedAt[m.id] === undefined) : currentMatches;
+  const missing = clockMs === null ? "" : pendingPublicationIds(available, nowMs, photoPhases.current, visiblePhotos.current, bodyMatchId,
     followReports, completedReports.current, checkedFinals.current);
   // A goal requests a new shared edition immediately, even when a previous
   // edition remains in the CDN. Clock-only revisions never change the key.
@@ -235,7 +255,7 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
   const waiting=currentMatches.some(m=>m.status==="scheduled" && nowMs>=Date.parse(m.kickoff_at??"") && ids.includes(m.id));
   const summaryMinute = Math.floor((nowMs - 10000) / (edition ? PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS : waiting ? 30000 : 60000));
   useEffect(() => {
-    if (interrupted || !missing || document.visibilityState !== "visible" || !navigator.onLine) return;
+    if (!missing || document.visibilityState !== "visible" || !navigator.onLine) return;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 8000);
     void (async () => {
@@ -284,13 +304,15 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
       }
     })();
     return () => { controller.abort(); window.clearTimeout(timeout); };
-  }, [missing, summaryMinute, bodyMatchId, edition, interrupted]);
+  }, [missing, summaryMinute, bodyMatchId, edition]);
 
   return (
-    <MatchStripContext.Provider value={{ currentMatches, nowMs, watchPhoto, goalClips, notices }}>
-      {interrupted && matchIdsKey ? <div role="status" style={{ background: "#052243", color: "white", font: "14px/2 system-ui", textAlign: "center" }}>
-        Atualização interrompida. Marcador confirmado às {new Date(interrupted).toLocaleTimeString("pt-PT",
-          { timeZone: "Europe/Lisbon", hour: "2-digit", minute: "2-digit" })}.
+    <MatchStripContext.Provider value={{ currentMatches, nowMs, interruptedAt, watchPhoto, goalClips, notices }}>
+      {stopped.length > 0 ? <div role="status" style={{ background: "#052243", color: "white", font: "14px/2 system-ui", textAlign: "center" }}>
+        {stopped.length === 1
+          ? <>Atualização interrompida num jogo. Última confirmação às {new Date(stopped[0]).toLocaleTimeString("pt-PT",
+            { timeZone: "Europe/Lisbon", hour: "2-digit", minute: "2-digit" })}.</>
+          : <>Atualização interrompida em {stopped.length} jogos. Consulte a hora de confirmação de cada marcador.</>}
       </div> : null}
       {stamp > 0 ? <RefreshEdition stamp={stamp} /> : null}
       {children}

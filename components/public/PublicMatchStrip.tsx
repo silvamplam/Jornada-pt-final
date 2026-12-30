@@ -8,7 +8,7 @@ import PublicMatchSummaryDialog from "@/components/public/PublicMatchSummaryDial
 import PublicTeamBadge from "@/components/public/PublicTeamBadge";
 import { publicTeamBadgeAsset } from "@/lib/public-team-badge-asset";
 import PublicMatchStripProvider, { useMatchStripSnapshot } from "./PublicMatchStripProvider";
-import { formatKickoffTime, getPublicMatchStripLivePhase, getPublicMatchStripPresentation } from "@/lib/public-match-strip-presentation";
+import { formatKickoffTime, getPublicMatchStripLivePhase, getPublicMatchStripPresentation, lastScoreConfirmation } from "@/lib/public-match-strip-presentation";
 import type { PublicMatchSummary } from "@/lib/public-match-summary-links";
 import { getPublicMatchStripTheme } from "@/lib/public-match-strip-theme";
 import { getPublicTeamName } from "@/lib/public-team-name";
@@ -279,6 +279,7 @@ function MatchSummaryAction({ summary, label }: {
 
 type StripOptions = {
   chronicleLinks?: Readonly<Record<string, string>>;
+  coverageLinks?: Readonly<Record<string, string>>;
   competitionSlug?: string | null;
   currentMatchday?: boolean;
   carouselLayout?: PublicMatchStripCarouselLayout;
@@ -288,16 +289,27 @@ type StripOptions = {
 function CompactMatchCard({
   match,
   chronicleHref,
+  coverageHref,
+  currentMatchday,
+  interruptedAt,
   now,
   visualVariant
 }: {
   match: PublicMatchStripMatch;
-  chronicleHref?: string;
+  chronicleHref?: string | null;
+  coverageHref?: string;
+  currentMatchday?: boolean;
+  interruptedAt?: number;
   now: Date;
   visualVariant: PublicMatchStripVariant;
 }) {
-  const presentation = getPublicMatchStripPresentation(match, now);
+  const presentation = getPublicMatchStripPresentation(match, interruptedAt == null ? now : new Date(interruptedAt));
   const kind = presentation.kind;
+  const playing = kind === "live" || kind === "halftime";
+  const confirmed = playing ? lastScoreConfirmation(interruptedAt) : null;
+  const liveLink = playing && visualVariant === "clean" && coverageHref;
+  const showReports = kind === "finished" || !match.status;
+  const splitFinal = currentMatchday && visualVariant === "clean" && kind === "finished" && Boolean(chronicleHref);
   // A página aberta pode ainda ter as ligações recebidas antes do apito.
   // O estado do próprio encontro decide, mesmo nos descontos.
   const conferences = visualVariant === "clean" && conferencePhase(match.status)
@@ -412,27 +424,17 @@ function CompactMatchCard({
       ? "INTERVALO"
       : kind === "postponed"
         ? "ADIADO"
-        : null;
+        : kind === "cancelled" ? "CANCELADO" : null;
   const cleanStateLabelClass = kind === "live"
     ? styles.cleanStateBadgeLive
     : kind === "halftime"
       ? styles.cleanStateBadgeHalftime
       : styles.cleanStateBadgePostponed;
-  const halftimeMinuteSource = match.live_base_minute ?? match.minute;
-  const halftimeMinuteValue = typeof halftimeMinuteSource === "number"
-    ? halftimeMinuteSource
-    : typeof halftimeMinuteSource === "string" && halftimeMinuteSource.trim()
-      ? Number(halftimeMinuteSource)
-      : null;
-  // A base, por si só, identifica a parte sem simular um relógio em curso.
+  // A base identifica a parte. No intervalo o relógio já parou.
   const phaseOnly = match.minute == null && !match.is_clock_running;
-  const cleanMinute = phaseOnly
-    ? null
-    : presentation.status.kind === "live"
-      ? presentation.status.minute
-      : kind === "halftime" && halftimeMinuteValue !== null && Number.isFinite(halftimeMinuteValue)
-        ? Math.max(0, Math.floor(halftimeMinuteValue))
-        : null;
+  const cleanMinute = !phaseOnly && presentation.status.kind === "live"
+    ? presentation.status.minute
+    : null;
   const cleanHeaderLead = cleanMinute !== null ? `${cleanMinute}'` : null;
   const cleanScheduledHeader = hasScheduledHeaderTime ? (
     <span className={styles.cleanScheduleHeader}>
@@ -443,15 +445,19 @@ function CompactMatchCard({
       </span>
     </span>
   ) : scheduleContent;
-  const cleanHeaderContent = kind === "finished" ? (
+  const cleanHeaderContent = confirmed ? (
+    <strong className={styles.interrupted} title={`Atualização interrompida. Resultado confirmado às ${confirmed}`}>
+      ÀS {confirmed}
+    </strong>
+  ) : kind === "finished" ? (
     <span className="public-matchday-mini-time" aria-label="Finalizado">FINAL</span>
   ) : cleanStateLabel ? (
     <span
       aria-label={kind === "live"
         ? `${cleanMinute !== null ? `Minuto ${cleanMinute}. ` : ""}${livePhase}`
         : kind === "halftime"
-          ? `${cleanMinute !== null ? `Minuto ${cleanMinute}. ` : ""}Intervalo`
-          : "Adiado"}
+          ? "Intervalo"
+          : presentation.statusLabel}
       className={styles.cleanStatusLine}
     >
       {cleanHeaderLead ? (
@@ -483,6 +489,8 @@ function CompactMatchCard({
       className={`${styles.card} public-matchday-mini-card public-matchday-mini-card-${kind}`}
       data-live-focus={kind === "live" || kind === "halftime" ? "true" : undefined}
       data-public-match-card
+      data-interrupted={confirmed ? "true" : undefined}
+      data-split-final={splitFinal || undefined}
       data-has-team-scores={cleanTeamScores ? "true" : undefined}
       data-visual-variant={visualVariant}
       style={visualStyle}
@@ -534,6 +542,8 @@ function CompactMatchCard({
       >
         {visualVariant === "clean" ? (
           cleanHeaderContent
+        ) : confirmed ? (
+          <strong className={styles.interrupted}>{activeScore} · Às {confirmed}</strong>
         ) : presentation.kind === "finished" ? (
           <span
             aria-label={finishedScoreText
@@ -581,16 +591,21 @@ function CompactMatchCard({
           )}
         </span>
       ) : null}
-      {conferences ? (
-        <MatchConference links={conferences} home={homeCompactName} away={awayCompactName} />
+      {liveLink ? (
+        <a data-coverage-link className={styles.coverageLink} href={liveLink}
+          aria-label={`Acompanhar ${homeFullName} – ${awayFullName}`} />
       ) : null}
-      {!conferences && match.summary ? (
+      {conferences ? (
+        <MatchConference links={conferences} home={homeCompactName} away={awayCompactName}
+          textLabel={currentMatchday} />
+      ) : null}
+      {showReports && match.summary ? (
         <MatchSummaryAction
           label={`Ver resumo de ${homeFullName} – ${awayFullName}`}
           summary={match.summary}
         />
       ) : null}
-      {!conferences && chronicleHref ? (
+      {showReports && chronicleHref ? (
         <a
           aria-label={`Ler crónica de ${homeFullName} – ${awayFullName}`}
           className={styles.chronicleAction}
@@ -617,6 +632,8 @@ export default function PublicMatchStrip({ matches, initialNowMs, ...options }: 
 function MatchStripPanel({
   competitionSlug,
   chronicleLinks,
+  coverageLinks,
+  currentMatchday,
   carouselLayout = "fixed",
   variant = "clean"
 }: StripOptions) {
@@ -636,7 +653,7 @@ function MatchStripPanel({
       data-competition-theme={competitionTheme ?? undefined}
       data-carousel-layout={variant === "clean" ? carouselLayout : undefined}
       data-visual-variant={variant}
-      aria-label="Visao rapida dos jogos"
+      aria-label="Visão rápida dos jogos"
     >
       <div className={`${styles.shell} public-matchday-strip-shell`}>
         {variant === "clean" ? (
@@ -644,9 +661,12 @@ function MatchStripPanel({
             {currentMatches.map((match) => (
               <CompactMatchCard
                 chronicleHref={chronicleLinks?.[match.id] ?? match.chronicleHref}
+                interruptedAt={snapshot.interruptedAt?.[match.id]}
                 key={match.id}
                 match={match}
                 now={now}
+                currentMatchday={currentMatchday}
+                coverageHref={coverageLinks?.[match.id]}
                 visualVariant={variant}
               />
             ))}
@@ -660,6 +680,7 @@ function MatchStripPanel({
             {currentMatches.map((match) => (
               <CompactMatchCard
                 chronicleHref={chronicleLinks?.[match.id] ?? match.chronicleHref}
+                interruptedAt={snapshot.interruptedAt?.[match.id]}
                 key={match.id}
                 match={match}
                 now={now}

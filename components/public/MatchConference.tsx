@@ -4,9 +4,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import { conferenceChoices, type PressLink } from "@/lib/match-press-links";
 import styles from "./MatchConference.module.css";
 
-type Props = { links: readonly PressLink[]; home: string; away: string };
+type Props = { textLabel?: boolean; links: readonly PressLink[]; home: string; away: string };
 
-export default function MatchConference({ links, home, away }: Props) {
+export default function MatchConference({ links, home, away, textLabel }: Props) {
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
@@ -18,7 +18,7 @@ export default function MatchConference({ links, home, away }: Props) {
     return () => window.removeEventListener("resize", close);
   }, [open]);
   if (!choices.length) return null;
-  const microphone = (
+  const trigger = textLabel ? <span data-press-label>Pré-jogo</span> : (
     <svg aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24"
       fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
       <rect x="8.5" y="2.65" width="7" height="11.9" rx="3.5" />
@@ -30,7 +30,7 @@ export default function MatchConference({ links, home, away }: Props) {
     return (
       <a className={styles.trigger} data-public-conference="single" href={choices[0].href}
         title={label} aria-label={label + " (abre num novo separador)"} target="_blank" rel="noopener">
-        {microphone}
+        {trigger}
       </a>
     );
   }
@@ -61,7 +61,7 @@ export default function MatchConference({ links, home, away }: Props) {
       <button className={styles.trigger} type="button" data-public-conference="choice"
         title={label} aria-label={label} aria-expanded={open} aria-haspopup="dialog"
         onClick={event => show(event.currentTarget)}>
-        {microphone}
+        {trigger}
       </button>
       <dialog className={styles.choices} ref={dialog} aria-labelledby={titleId}
         onClose={() => setOpen(false)}

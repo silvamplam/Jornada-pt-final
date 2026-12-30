@@ -139,6 +139,9 @@ div:has(> .board) > img {
   display: flex;
   align-items: center;
   gap: var(--gap);
+  --time-size: 4.57cqw;
+  box-sizing: content-box;
+  min-height: var(--time-size);
   padding: 0 .36cqw 2.45cqw .65cqw;
   font-size: 2.99cqw;
   text-transform: uppercase;
@@ -149,9 +152,12 @@ div:has(> .board) > img {
 .clock span:first-child { letter-spacing: inherit; text-transform: uppercase; }
 .clock span:last-child {
   margin-left: auto;
-  font-size: 4.57cqw;
+  font-size: var(--time-size);
   letter-spacing: -.04em;
   color: var(--ice);
+}
+.board[data-interrupted] .clock span:last-child {
+  color: #ffda8b;
 }
 .board[data-live="true"] .clock::before {
   content: "";
@@ -188,11 +194,14 @@ div:has(> .board) > img {
 .row [data-public-team-badge] {
   width: var(--badge);
   height: var(--badge);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   font-size: .75em;
   filter: drop-shadow(0 .3cqw .6cqw #0008);
   color: white;
 }
-.row [data-public-team-badge] img {
+.board .row [data-public-team-badge] > img {
+  min-width: 0;
+  min-height: 0;
   position: static;
   width: 100%;
   height: 100%;
@@ -222,14 +231,15 @@ div:has(> .board) > img {
   text-align: center;
   color: #fff;
 }
-.goals[data-double] { font-size: 6.2cqw; }
+/* Both teams use the same type size, even if only one reaches ten. */
+.panel:has(.goals[data-double]) { --number: 9.5cqw; }
+.panel:has(.goals[data-double]) .goals { font-size: 10.4cqw; }
 
 @container (max-width: 295px) and (orientation: landscape) {
   .panel { width: 32.7cqw; left: 3.75cqw; top: 54%; }
   .name span:first-child { display: none; }
   .name span:last-child { display: inline; font-size: 4.84cqw; letter-spacing: -.025em; }
-  .clock { font-size: 4.1cqw; letter-spacing: .04em; }
-  .clock span:last-child { font-size: 5.7cqw; }
+  .clock { --time-size: 5.7cqw; font-size: 4.1cqw; letter-spacing: .04em; }
   .goals { font-size: 13.6cqw; }
 }
 
@@ -254,8 +264,8 @@ div:has(> .board) > img {
     background: linear-gradient(transparent, #181818eb);
     z-index: -1;
   }
-  .clock { gap: 2.2cqw; font-size: 4.8cqw; padding-bottom: 3.25cqw; }
-  .clock span:last-child { font-size: 7.7cqw; }
+  .clock { --time-size: 7.7cqw; gap: 2.2cqw; font-size: 4.8cqw; padding-bottom: 3.25cqw; }
   .goals { font-size: 18cqw; }
-  .goals[data-double] { font-size: 9.5cqw; }
+  .panel:has(.goals[data-double]) { --number: 14cqw; }
+  .panel:has(.goals[data-double]) .goals { font-size: 15cqw; }
 }

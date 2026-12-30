@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { openingScore, type OpeningFixture } from "@/lib/public-opening-score";
+import { lastScoreConfirmation } from "@/lib/public-match-strip-presentation";
 import { getPublicTeamName } from "@/lib/public-team-name";
 import type { PublicMatchStripTeam } from "./PublicMatchStrip";
 import { useMatchStripSnapshot } from "./PublicMatchStripProvider";
@@ -39,22 +40,26 @@ export default function PublicOpeningScore({ fixture }: { fixture: OpeningFixtur
   useEffect(() => watchPhoto?.(fixture.id), [watchPhoto,fixture.id]);
   const match = snapshot?.currentMatches.find(item => item.id === fixture.id);
   if (!snapshot || !match?.homeTeam || !match.awayTeam) return null;
-  const score = openingScore(fixture, match, new Date(snapshot.nowMs));
+  const interruptedAt = snapshot.interruptedAt?.[match.id];
+  const score = openingScore(fixture, match, new Date(interruptedAt ?? snapshot.nowMs));
   if (!score) return null;
   const home = club(match.homeTeam);
   const away = club(match.awayTeam);
   const live = score.phase === "live";
   const halftime = score.phase === "halftime";
-  const description = live || halftime
+  const confirmed = live || halftime ? lastScoreConfirmation(interruptedAt) : null;
+  const description = confirmed
+    ? ["Atualização interrompida. Resultado às", confirmed, home.name, score.home, away.name, score.away].join(" ")
+    : live || halftime
     ? [halftime ? "Intervalo" : "Em direto", score.time, home.name, score.home, away.name, score.away]
       .filter(value => value !== "").join(" ")
     : [home.name, "e", away.name, "com início às", score.time].join(" ");
   return (
     <div className={styles.board} data-match-score={fixture.id}
-      data-live={live} role="img" aria-label={description}>
+      data-live={live && !confirmed} data-interrupted={confirmed ? "true" : undefined} role="img" aria-label={description}>
       <div className={styles.panel} aria-hidden="true">
         <div className={styles.clock}>
-          {halftime ? "Intervalo" : (
+          {confirmed ? <><span>Às</span><span>{confirmed}</span></> : halftime ? "Intervalo" : (
             <>
               <span>{live ? "Direto" : "Início"}</span>
               <span>{score.time}</span>
@@ -67,3 +72,4 @@ export default function PublicOpeningScore({ fixture }: { fixture: OpeningFixtur
     </div>
   );
 }
+

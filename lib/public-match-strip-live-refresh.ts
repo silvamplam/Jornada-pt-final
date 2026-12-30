@@ -74,11 +74,7 @@ export function isCompleteUpdate(row: StripMatch): row is PublicMatchStripLiveUp
     && (row.home_score === null) === (row.away_score === null);
 }
 
-export function mergePublicMatchStripLiveUpdates<T extends StripMatch>(
-  matches: T[], updates: readonly StripMatch[]
-): T[] {
-  if (!updates.length) return matches;
-
+function latestCompleteUpdates(updates: readonly StripMatch[]) {
   const newest = new Map<string, PublicMatchStripLiveUpdate>();
   for (const update of updates) {
     if (!isCompleteUpdate(update)) continue;
@@ -86,6 +82,40 @@ export function mergePublicMatchStripLiveUpdates<T extends StripMatch>(
     if (update.live_revision > (newest.get(id)?.live_revision ?? -1)) newest.set(id, update);
   }
 
+  return newest;
+}
+
+export type LiveConfirmation = { revision: number; at: number };
+
+// Each fixture owns its last good timestamp. A cache entry older than the
+// displayed revision cannot confirm it. A more recent VAR correction can.
+export function reconcileLiveBatch(
+  requested: readonly string[], rows: readonly StripMatch[],
+  previous: ReadonlyMap<string, LiveConfirmation>, nowMs: number
+) {
+  const newest = latestCompleteUpdates(rows);
+  const confirmed = new Map(previous);
+  const interrupted: Record<string, number> = {};
+  const updates: PublicMatchStripLiveUpdate[] = [];
+  for (const id of requested) {
+    const key = id.toLowerCase();
+    const row = newest.get(key);
+    const last = previous.get(key);
+    if (!row || row.live_revision < (last?.revision ?? -1)) {
+      interrupted[key] = last?.at ?? nowMs;
+      continue;
+    }
+    confirmed.set(key, { revision: row.live_revision, at: nowMs });
+    updates.push(row);
+  }
+  return { confirmed, interrupted, updates };
+}
+
+export function mergePublicMatchStripLiveUpdates<T extends StripMatch>(
+  matches: T[], updates: readonly StripMatch[]
+): T[] {
+  if (!updates.length) return matches;
+  const newest = latestCompleteUpdates(updates);
   let changed = false;
   const next = matches.map((match) => {
     const update = newest.get(match.id.toLowerCase());
@@ -121,7 +151,7 @@ export function pendingSummaryIds(matches: readonly (StripMatch & { summary?: un
 // No extra score requests. Use the same minute and URL for every visible card,
 // including a recently finished game whose video became available first.
 export function pendingPublicationIds(matches: readonly (StripMatch & {
-  summary?: unknown; chronicleHref?: string; beforeEvent?: unknown; match_press_links?: unknown;
+  summary?: unknown; chronicleHref?: string | null; beforeEvent?: unknown; match_press_links?: unknown;
 })[], nowMs: number, phases?: ReadonlyMap<string,string>, visiblePhotos?: ReadonlyMap<string,number>,
   bodyMatchId?: string, followReports?: readonly string[], completedReports?: ReadonlySet<string>,
   checkedFinals?: ReadonlySet<string>) {
@@ -145,9 +175,12 @@ export function pendingPublicationIds(matches: readonly (StripMatch & {
     if (m.status==="finished" && age>=5*3600000)
       return followReports!==undefined && !!checkedFinals && !checkedFinals.has(m.id) &&
         !m.summary && Boolean(m.home_score || m.away_score);
+    // Only the live edition supplies explicit null when a report is missing
+    // at page load. A replay can already exist when the reader arrives.
+    const reportMissing = (m.chronicleHref === null && !completedReports?.has(m.id)) || (m.beforeEvent && !m.chronicleHref);
     const revising = (followReports?.includes(m.id) || m.beforeEvent) && !completedReports?.has(m.id);
     return m.status === "finished" && age >= 0 && age < 5*3600000
-      && (!m.summary || (m.beforeEvent && !m.chronicleHref) || revising);
+      && (!m.summary || reportMissing || revising);
   });
   return parsePublicMatchStripMatchIds(pending.map(m => m.id).join(",")).sort().join(",");
 }

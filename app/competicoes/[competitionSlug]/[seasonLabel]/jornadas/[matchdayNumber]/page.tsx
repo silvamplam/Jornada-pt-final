@@ -67,7 +67,7 @@ import PublicOpeningScore from "@/components/public/PublicOpeningScore";
 import { projectLigaPreviews } from "@/lib/public-liga-preview-relevance";
 import { orderedOpening } from "@/lib/live-opening-picks";
 import { resolveSidePublication } from "@/lib/live-side-composition";
-import { chronicleHeadlineColor, openingMatchForLabel } from "@/lib/public-opening-score";
+import { chronicleHeadlineColor, openingCoverageLinks, openingMatchForLabel } from "@/lib/public-opening-score";
 import { readMatchSummariesForDays } from "@/lib/public-match-strip-summaries.server";
 import PublicSideAdvertisement from "@/components/public/PublicSideAdvertisement";
 import PublicTeamBadge, { type PublicTeamBadgeVariant } from "@/components/public/PublicTeamBadge";
@@ -3772,6 +3772,9 @@ async function renderMatchday(
         <PublicMatchStrip
           carouselLayout="fluid-peek"
           chronicleLinks={chronicleLinks}
+          coverageLinks={isManagedByEditorialDesk && !usePublishedReferenceComposition && physicalSnapshot
+            ? openingCoverageLinks(physicalSnapshot.opening.slots, context.matchesForMatchday)
+            : undefined}
           currentMatchday={isManagedByEditorialDesk}
           variant="clean"
         />
@@ -4151,6 +4154,7 @@ async function renderMatchday(
         ...match,
         matchdayNumber: context.matchday.number,
         summary: matchSummaries.get(match.id) ?? null,
+        chronicleHref: isManagedByEditorialDesk ? (chronicleLinks[match.id] ?? null) : undefined,
       }))}>
       {page}
     </PublicMatchStripProvider>

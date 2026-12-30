@@ -116,6 +116,50 @@ export function withLiveGoals(items:PublicLatestNewsItem[],snapshot:ReturnType<t
 }
 
 const latestLabelStyles = `
+  .public-news-item[data-opening-goal] { position: relative; }
+  button.public-opening-goal {
+    display: grid;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    width: 100%;
+  }
+  /* The whole row between the rules belongs to this one video trigger. */
+  button.public-opening-goal::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  button.public-opening-goal:focus-visible::after {
+    outline: 2px solid #164f72;
+    outline-offset: -2px;
+  }
+  button.public-opening-goal:is(:hover, :focus-visible) .public-news-title {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  button.public-opening-goal .public-news-context > span:first-child::before {
+    content: "";
+    display: inline-block;
+    border-block: .32em solid transparent;
+    border-left: .48em solid #002a6a;
+    margin-inline-end: .38em;
+    vertical-align: .04em;
+  }
+  .public-goal-loading {
+    position: fixed;
+    z-index: 100;
+    bottom: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: .5rem 1rem;
+    background: #062443;
+    color: white;
+  }
   button.public-news-title {
     text-align: left;
     background: transparent;
@@ -229,6 +273,25 @@ function LatestTimeLabel({ label, color, opening }: {
         </div>
       ) : first}
     </div>
+  );
+}
+
+function OpeningGoal({ goal, onPlay }: { goal: GoalClip; onPlay: (goal: GoalClip) => void }) {
+  const published = `Vídeo publicado às ${clock.format(goal.published)}`;
+  return (
+    <button type="button" className="public-news-copy public-opening-goal" aria-haspopup="dialog"
+      title={published} aria-label={`Ver vídeo. ${goal.pair}. ${goal.title}. ${published}`}
+      onClick={event => {
+        event.currentTarget.focus({ preventScroll: true });
+        onPlay(goal);
+      }}>
+      <span className="public-news-label public-news-meta">
+        <span className="public-news-context">
+          <span>Vídeo</span>{" "}<span>{goal.pair}</span>
+        </span>
+      </span>
+      <span className="public-news-title">{goal.title}</span>
+    </button>
   );
 }
 
@@ -451,7 +514,11 @@ export default function PublicLatestNewsBlock({
       ) : null}
 
       <ul className="public-news-list">
-        {visibleItems.map((item, index) => (
+        {visibleItems.map((item, index) => openingLatest && item.goal ? (
+          <li className="public-news-item" key={item.id} data-opening-goal>
+            <OpeningGoal goal={item.goal} onPlay={setPlaying} />
+          </li>
+        ) : (
           <li
             className="public-news-item"
             key={item.id}
@@ -502,8 +569,8 @@ export default function PublicLatestNewsBlock({
         ))}
       </ul>
     </aside>
-    {playing && <Suspense fallback={null}><GoalDialog goal
-      summary={{title:playing.pair+" · "+playing.title,embedUrl:playing.embedUrl}}
+    {playing && <Suspense fallback={<span className="public-goal-loading" role="status">A abrir vídeo…</span>}><GoalDialog goal
+      summary={{title:playing.pair+" · "+playing.title+(openingLatest ? " · Publicado às "+clock.format(playing.published) : ""),embedUrl:playing.embedUrl}}
       onClose={()=>setPlaying(null)} /></Suspense>}
     </>
   );

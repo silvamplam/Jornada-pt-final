@@ -1291,6 +1291,12 @@
   color: #187043;
 }
 
+.panel .row > .card[data-interrupted] .interrupted {
+  color: #774100;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
 .panel[data-visual-variant="clean"] .cleanStateBadgePostponed {
   color: #915c22;
 }
@@ -1466,4 +1472,15 @@
   .carouselViewport {
     scroll-behavior: auto;
   }
+}
+
+.carouselButton[data-live-beyond]::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 18px);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #147a55;
+  pointer-events: none;
 }

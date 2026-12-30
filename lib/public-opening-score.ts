@@ -64,6 +64,26 @@ export function openingMatchForLabel(
   return candidates.length === 1 ? { id: candidates[0].id, lineups } : null;
 }
 
+// Only offer the published, unambiguous live report for this exact fixture.
+// Previews, line-ups and other articles about the same teams are not reports.
+export function openingCoverageLinks(
+  slots: readonly { item?: { label?: string | null; linkUrl?: string | null } | null }[],
+  matches: readonly Pick<PublicMatchStripMatch, "id" | "homeTeam" | "awayTeam">[]
+): Record<string, string> {
+  const links = new Map<string, string | null>();
+  for (const { item } of slots) {
+    const href = item?.linkUrl?.trim();
+    if (!href || !/^\/noticias\/[^/\\?#\s]+$/.test(href)) continue;
+    const fixture = openingMatchForLabel(item?.label, matches);
+    if (!fixture || fixture.lineups) continue;
+    const previous = links.get(fixture.id);
+    links.set(fixture.id, previous === undefined || previous === href ? href : null);
+  }
+  const unique: Record<string, string> = {};
+  for (const [id, href] of links) if (href) unique[id] = href;
+  return unique;
+}
+
 export function openingScore(
   fixture: OpeningFixture, match: PublicMatchStripMatch, now: Date
 ) {

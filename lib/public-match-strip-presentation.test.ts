@@ -285,19 +285,19 @@ test("adiado tem estado proprio, sem resultado nem canal", () => {
   });
 });
 
-test("cancelado conserva fallback agendado sem inferir resultado", () => {
+test("cancelado oculta a hora, o resultado e o canal do jogo", () => {
   const presentation = getPublicMatchStripPresentation(match({
     status: "cancelled",
     home_score: 4,
     away_score: 3
   }), NOW);
 
-  assert.equal(presentation.kind, "scheduled");
+  assert.equal(presentation.kind, "cancelled");
   assert.equal(presentation.statusLabel, "Cancelado");
   assert.deepEqual(presentation.center, { kind: "empty" });
-  assert.deepEqual(presentation.status, { kind: "schedule" });
+  assert.deepEqual(presentation.status, { kind: "label", label: "Cancelado" });
   assert.equal(presentation.finishedScore, null);
-  assert.equal(presentation.showChannel, true);
+  assert.equal(presentation.showChannel, false);
 });
 
 test("resultado com dois algarismos usa en dash sem perder valores", () => {

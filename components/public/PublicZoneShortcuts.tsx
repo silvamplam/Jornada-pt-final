@@ -11,6 +11,27 @@ export default function PublicZoneShortcuts({ links }: { links: readonly LiveSec
 
   useEffect(() => {
     const rail = root.current;
+    const active = rail?.querySelector<HTMLElement>(":scope > a[aria-current]");
+    if (!rail || !active) return;
+
+    // Reveal a newly reached section horizontally only. Browsing the shortcuts
+    // by hand never triggers another reveal while the section stays the same.
+    const reveal = () => {
+      if (rail.scrollWidth <= rail.clientWidth || rail.matches(":active")) return;
+      const bounds = rail.getBoundingClientRect();
+      const link = active.getBoundingClientRect();
+      const inset = parseFloat(getComputedStyle(rail).paddingLeft);
+      if (link.left < bounds.left + inset) rail.scrollLeft += link.left - bounds.left - inset;
+      else if (link.right > bounds.right - inset) rail.scrollLeft += link.right - bounds.right + inset;
+    };
+    const observer = new ResizeObserver(reveal);
+    observer.observe(rail);
+    observer.observe(active);
+    return () => observer.disconnect();
+  }, [current]);
+
+  useEffect(() => {
+    const rail = root.current;
     const page = rail?.closest("main");
     const season = rail?.parentElement?.querySelector<HTMLElement>(".public-season-nav-bar");
     if (!page || !rail || !season) return;

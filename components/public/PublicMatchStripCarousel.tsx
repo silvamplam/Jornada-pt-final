@@ -32,11 +32,15 @@ type PublicMatchStripCarouselProps = {
 type CarouselEdgeGeometry = {
   completeCardCount: number;
   firstCardStart: number;
+  liveBefore: boolean;
+  liveAfter: boolean;
 };
 
 const EMPTY_EDGE_GEOMETRY: CarouselEdgeGeometry = {
   completeCardCount: 0,
-  firstCardStart: 0
+  firstCardStart: 0,
+  liveBefore: false,
+  liveAfter: false
 };
 
 const PEEK_TOTAL_CARD_COUNT = 8;
@@ -70,7 +74,7 @@ export default function PublicMatchStripCarousel({
   const availableWidthRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
-  const lastFocus = useRef<{ cards: HTMLElement[]; width: number; trackWidth: number } | null>(null);
+  const lastFocus = useRef<{ cards: HTMLElement[]; width: number; trackWidth: number; target: number } | null>(null);
   const [visibleCardCount, setVisibleCardCount] = useState<VisibleCardCount>(1);
   const [canMoveBack, setCanMoveBack] = useState(false);
   const [canMoveForward, setCanMoveForward] = useState(false);
@@ -151,14 +155,21 @@ export default function PublicMatchStripCarousel({
     const firstCardStart = cardRects[0]
       ? Math.round(cardRects[0].left - viewportRect.left)
       : 0;
+    const liveRects = cardRects.filter((_, i) =>
+      cards[i].dataset.liveFocus === "true" && cards[i].dataset.interrupted !== "true"
+    );
     const nextGeometry = {
       completeCardCount,
-      firstCardStart
+      firstCardStart,
+      liveBefore: nextCanMoveBack && liveRects.some(rect => rect.left < viewportRect.left - insetTolerance),
+      liveAfter: nextCanMoveForward && liveRects.some(rect => rect.right > viewportRect.right + insetTolerance)
     };
 
     setEdgeGeometry((currentGeometry) => (
       currentGeometry.completeCardCount === nextGeometry.completeCardCount &&
-      currentGeometry.firstCardStart === nextGeometry.firstCardStart
+      currentGeometry.firstCardStart === nextGeometry.firstCardStart &&
+      currentGeometry.liveBefore === nextGeometry.liveBefore &&
+      currentGeometry.liveAfter === nextGeometry.liveAfter
         ? currentGeometry
         : nextGeometry
     ));
@@ -182,14 +193,24 @@ export default function PublicMatchStripCarousel({
     if (previous && previous.width === width && previous.trackWidth === trackWidth
       && previous.cards.length === cards.length
       && cards.every((card, index) => previous.cards[index] === card)) return;
-    lastFocus.current = { cards, width, trackWidth };
-
     const origin = viewport.getBoundingClientRect().left - viewport.scrollLeft;
     // A Edição ajusta a largura à página. Não arredondar cada posição
     // antes de calcular o passo, para não perder um jogo na extremidade.
     const rects = cards.map(card => card.getBoundingClientRect());
     const starts = rects.map(rect => rect.left - origin);
     const left = getMatchCarouselScrollLeft(viewport, starts, rects[0].width || CARD_WIDTH);
+    // A reader who moved away from the automatic position may already be
+    // following another live game. Keep it visible when both cannot fit.
+    if (previous && previous.width === width && previous.trackWidth === trackWidth
+      && Math.abs(viewport.scrollLeft - previous.target) > 1
+      && cards.some((card, i) => previous.cards.includes(card)
+        && starts[i] >= viewport.scrollLeft - 1
+        && starts[i] + rects[i].width <= viewport.scrollLeft + width + 1
+        && (starts[i] < left - 1 || starts[i] + rects[i].width > left + width + 1))) {
+      lastFocus.current = { ...previous, cards };
+      return;
+    }
+    lastFocus.current = { cards, width, trackWidth, target: left };
     if (Math.abs(viewport.scrollLeft - left) < 0.5) return;
     viewport.scrollTo({
       left,
@@ -263,7 +284,8 @@ export default function PublicMatchStripCarousel({
         style={geometryStyle}
       >
         <button
-          aria-label="Ver jogo anterior"
+          aria-label={edgeGeometry.liveBefore ? "Ver jogo anterior. Há um jogo em direto à esquerda." : "Ver jogo anterior"}
+          data-live-beyond={edgeGeometry.liveBefore || undefined}
           className={`${styles.carouselButton} ${styles.carouselButtonBack}`}
           disabled={!canMoveBack}
           onClick={() => move(-1)}
@@ -281,7 +303,8 @@ export default function PublicMatchStripCarousel({
           </div>
         </div>
         <button
-          aria-label="Ver jogo seguinte"
+          aria-label={edgeGeometry.liveAfter ? "Ver jogo seguinte. Há um jogo em direto à direita." : "Ver jogo seguinte"}
+          data-live-beyond={edgeGeometry.liveAfter || undefined}
           className={`${styles.carouselButton} ${styles.carouselButtonForward}`}
           disabled={!canMoveForward}
           onClick={() => move(1)}
