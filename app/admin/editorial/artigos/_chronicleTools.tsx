@@ -1,15 +1,34 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { chronicleBlocks, insertChronicleBlock, chronicleClip, validBodyPhoto } from "@/lib/chronicle-content";
+import { useEffect, useRef, useState } from "react";
+import { chronicleBlocks, insertChronicleBlock, chronicleClip, validBodyPhoto, postMatchSection, clipFitsSection } from "@/lib/chronicle-content";
 import { publicArticleParagraphs } from "@/lib/public-article-paragraphs";
 import PublicEditorialImage from "@/components/public/PublicEditorialImage";
 
 import PublicChronicleVideo from "@/components/public/PublicChronicleVideo";
 
 type Panel = "heading" | "photo" | "video" | "preview";
-export default function ChronicleTools() {
+export default function ChronicleTools({linked,leagueId}: {linked: boolean; leagueId?: string}) {
   const root = useRef<HTMLDivElement>(null);
+  const [section, setSection] = useState<"report" | "cases" | "voices" | null>(null);
+  useEffect(() => {
+    const form = root.current?.closest("form");
+    if (!form) return;
+    const refresh = () => {
+      const competition = form.elements.namedItem("competition_id");
+      const label = form.elements.namedItem("label");
+      const league = leagueId && competition instanceof HTMLSelectElement && competition.value === leagueId;
+      const part = label instanceof HTMLInputElement ? postMatchSection(label.value) : null;
+      setSection(!league ? null : linked ? "report" : part?.kind ?? null);
+    };
+    refresh();
+    form.addEventListener("input", refresh);
+    form.addEventListener("change", refresh);
+    return () => {
+      form.removeEventListener("input", refresh);
+      form.removeEventListener("change", refresh);
+    };
+  }, [linked,leagueId]);
   const [panel,setPanel] = useState<Panel | null>(null);
   const [notice,setNotice] = useState("");
   const [preview,setPreview] = useState<ReturnType<typeof chronicleBlocks>>([]);
@@ -39,7 +58,7 @@ export default function ChronicleTools() {
       const src = box.querySelector<HTMLInputElement>("[data-body-photo]")?.value.trim();
       const caption = box.querySelector<HTMLInputElement>("[data-caption]")?.value.trim();
       if (!src || !validBodyPhoto(src)) return setNotice("Escolha um original da biblioteca de imagens da Jornada.pt.");
-      if (src === cover() || body.value.includes(src)) return setNotice("Esta fotografia já está na crónica.");
+      if (src === cover() || body.value.includes(src)) return setNotice("Esta fotografia já está na peça.");
       if (!caption) return setNotice("Indique a legenda e o crédito.");
       block = "![" + caption + "](" + src + ")";
     } else {
@@ -47,9 +66,11 @@ export default function ChronicleTools() {
       const text = box.querySelector<HTMLInputElement>("[data-clip-title]")?.value.trim();
       const clip = url && chronicleClip(url);
       if (!clip) return setNotice("Use o endereço de um excerto do VSPORTS. O resumo fica na barra.");
+      if (section && section !== "report" && !clipFitsSection(clip.src, section))
+        return setNotice(section === "cases" ? "As declarações ficam nas reações." : "O lance fica na análise de arbitragem.");
       if (!text) return setNotice("Identifique a declaração ou o lance.");
       if (chronicleBlocks(publicArticleParagraphs(body.value)).some(b => b.kind === "clip" && b.id === clip.id)) {
-        return setNotice("Este vídeo já está na crónica.");
+        return setNotice("Este vídeo já está na peça.");
       }
       block = "@[" + text + "](" + clip.src + ")";
     }
@@ -61,6 +82,7 @@ export default function ChronicleTools() {
     setPanel(null);
     setNotice(kind === "video" ? "Excerto inserido. Confira o jogo e o vídeo na pré-visualização." : "Inserido no corpo. Confira antes de guardar.");
   }
+  if (!section) return <div hidden ref={root} />;
   return (
     <div className="article-admin-full chronicle-tools" ref={root}
       onKeyDown={event => {
@@ -89,7 +111,9 @@ export default function ChronicleTools() {
         <button type="button" onClick={()=>add("photo")}>Inserir fotografia</button>
       </div>}
       {panel==="video" && <div className="article-admin-upload">
-        <small>Opcional. Escolha um excerto que esclareça o texto. O resumo fica na barra do jogo.</small>
+        <small>{section === "cases" ? "Insira o lance junto da análise." : section === "voices"
+          ? "Insira a declaração junto das palavras de quem falou." : "Escolha um excerto que esclareça o texto."}
+          {" "}Confirme o jogo, o momento e o interveniente. O resumo fica na barra.</small>
         <label>Ligação do vídeo no VSPORTS<input data-clip-url inputMode="url" placeholder="Endereço do excerto ou do leitor" /></label>
         <label>O que se vê ou ouve<input data-clip-title maxLength={170} placeholder="Ex. O fora de jogo de Livolant aos 20 minutos" /></label>
         <button type="button" onClick={()=>add("video")}>Inserir vídeo</button>

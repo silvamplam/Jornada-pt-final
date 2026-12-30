@@ -356,7 +356,7 @@ async function renderArticle(slug: string, path: string, initialNowMs: number) {
             {blocks.map((block, index) => {
               if (block.kind === "heading") return <h2 key={index}>{block.text}</h2>;
               if (block.kind === "clip") return canShowClip(
-                block, article.slug, chronicleLinks, articleMatches, matchSummaries, articleContext?.competition.slug,
+                block, article.slug, chronicleLinks, articleMatches, matchSummaries, articleContext?.competition.slug, label,
               ) ? <PublicChronicleVideo key={block.id} title={block.text} embedUrl={block.src} /> : null;
               if (block.kind === "photo") return (
                 <figure key={index}>

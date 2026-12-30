@@ -63,3 +63,43 @@ test("o lance só se vê na crónica do jogo terminado, sem depender de um resum
   assert.ok(!canShowClip(clip,"cronica",{...links,d:links.c},finished,summaries,league));
   assert.ok(!canShowClip(clip,"cronica",links,[{id:"c",status:"live"}],summaries,league));
 });
+
+const match = {id:"luz",status:"finished",homeTeam:{name:"SL Benfica"},awayTeam:{name:"Sporting CP"},
+  home_score:3,away_score:1};
+const incident = chronicleClip("https://vsports.pt/vsports/vod/sporting-caso-l-suarez-12-136013")!;
+const interview = chronicleClip("https://vsports.pt/vsports/vod/i-liga-16-benfica-3-1-sporting-flash-interview-paulo-fonseca-136041")!;
+const casesLabel = "ARBITRAGEM | Benfica 3-1 Sporting";
+const voicesLabel = "REAÇÕES | Benfica 3-1 Sporting";
+const articleClips = (block: typeof incident, label: string, games = [match], competition="liga-portugal") =>
+  canShowClip(block,"peca",{luz:"/noticias/cronica"},games,summaries,competition,label);
+
+test("um dérbi mantém a sua crónica, com os lances e as vozes nos destinos próprios", () => {
+  assert.ok(articleClips(incident, casesLabel));
+  assert.ok(articleClips(interview, voicesLabel));
+  assert.ok(!articleClips(interview, casesLabel));
+  assert.ok(!articleClips(incident, voicesLabel));
+  for (const b of [incident,interview])
+    assert.ok(!canShowClip(b,"cronica",{luz:"/noticias/cronica"},[match],summaries,"liga-portugal","Benfica 3-1 Sporting"));
+  for (const bad of ["REAÇÕES | Sporting 1-3 Benfica","ARBITRAGEM | Benfica 2-1 Sporting",
+    "REAÇÕES | Benfica-Sporting", "ANÁLISE | Benfica 3-1 Sporting", "ARBITRAGEM | Benfica 3-1 Sporting | J16"])
+    assert.ok(!articleClips(incident,bad));
+  assert.ok(!articleClips(incident,casesLabel,[match],"liga-2"));
+  assert.ok(!articleClips(incident,casesLabel,[{...match,status:"live"}]));
+  assert.ok(!articleClips(incident,casesLabel,[match, {...match,id:"outra"}]));
+  assert.ok(!canShowClip(incident,"peca",{},[match],new Map([["luz",{embedUrl:incident.src}]]),"liga-portugal",casesLabel));
+});
+
+test("jogos sem grandes usam apenas o endereço da crónica para os dois tipos de excerto", () => {
+  const ordinary = [{...match,homeTeam:{name:"Casa Pia"},awayTeam:{name:"Famalicão"}}];
+  for (const b of [incident,interview]) {
+    assert.ok(canShowClip(b,"cronica",{luz:"/noticias/cronica"},ordinary,summaries,"liga-portugal","Casa Pia 3-1 Famalicão"));
+    for (const section of ["ARBITRAGEM","REAÇÕES"])
+      assert.ok(!articleClips(b,section+" | Casa Pia 3-1 Famalicão",ordinary));
+  }
+});
+test("ordem das equipas, aliases do Porto e acentos em campo adversário", () => {
+  const away = [{...match,homeTeam:{name:"Famalicão"},awayTeam:{name:"FC Porto"}}];
+  assert.ok(articleClips(incident,"Arbitragem | Famalicao 3-1 Porto",away));
+  assert.ok(articleClips(interview,"REAÇÕES | Famalicão 3-1 FC Porto",away));
+  assert.ok(!articleClips(incident,"ARBITRAGEM | Famalicão 3-1 Porto",[{...away[0],awayTeam:{name:"FC Porto B"}}]));
+});

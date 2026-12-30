@@ -554,8 +554,8 @@ export function ArticleEditorForm({
             <strong>{publicationDateLabel}</strong>
           </div>
 
-          {chronicle && competitions.some(c => c.id === initialCompetitionId && c.slug === "liga-portugal")
-            ? <ChronicleTools /> : null}
+          <ChronicleTools linked={Boolean(chronicle)}
+            leagueId={competitions.find(c => c.slug === "liga-portugal")?.id} />
           <label className="article-admin-full">
             <span>Corpo</span>
             <textarea name="body" rows={12} defaultValue={article?.body ?? ""} required />

@@ -1,5 +1,6 @@
 import { editorialImagePreviewUrl } from "./editorial-image-preview";
 import { vsportsEmbedUrl } from "./public-video-embed";
+import { normalizeTeamIdentityKey } from "./team-identity-key";
 
 export type ChronicleBlock =
   | { kind: "text" | "heading"; text: string }
@@ -27,17 +28,69 @@ export function chronicleClip(value: string) {
   }
 }
 
+type Team = Partial<Record<"name" | "public_name" | "short_name" | "slug" | "code", string | null>>;
+type ClipMatch = {
+  id: string; status?: string | null; homeTeam?: Team | null; awayTeam?: Team | null;
+  home_score?: number | null; away_score?: number | null;
+};
+const clubs: Record<string, string> = {
+  benfica: "benfica", "sl-benfica": "benfica", "sport-lisboa-e-benfica": "benfica", slb: "benfica", ben: "benfica",
+  porto: "porto", "fc-porto": "porto", "futebol-clube-do-porto": "porto", fcp: "porto",
+  sporting: "sporting", "sporting-cp": "sporting", "sporting-clube-de-portugal": "sporting", scp: "sporting",
+};
+function clubKey(s: string) {
+  const key = normalizeTeamIdentityKey(s);
+  return Object.hasOwn(clubs, key) ? clubs[key] : key;
+}
+function teamKeys(team?: Team | null) {
+  const keys = [team?.name, team?.public_name, team?.short_name, team?.slug, team?.code]
+    .map(v => clubKey(v ?? "")).filter(Boolean);
+  return keys.some(k => /-(?:b|sub-?23)$/.test(k)) ? [] : keys;
+}
+
+// Separate post-match pieces have no Crónica link. Require the exact fixture
+// in the current edition, including the final score and home/away order.
+export function postMatchSection(label?: string | null) {
+  const parts = /^(arbitragem|reações)\s*\|\s*(.+?)\s+(\d{1,2})\s*[-–—]\s*(\d{1,2})\s+([^|]+)$/iu.exec(label?.trim() ?? "");
+  if (!parts || parts[2].includes("|")) return null;
+  const home = clubKey(parts[2]), away = clubKey(parts[5]);
+  if (!home || !away || home === away || ![home,away].some(k => Object.hasOwn(clubs, k))) return null;
+  return { kind: parts[1].toLowerCase() === "arbitragem" ? "cases" as const : "voices" as const,
+    home, away, h: Number(parts[3]), a: Number(parts[4]) };
+}
+
+// Signed URLs are opaque. Their subject must be checked in the editor.
+export function clipFitsSection(src: string, section: "cases" | "voices") {
+  const path = src.toLowerCase();
+  return section === "cases"
+    ? !/-(?:flash-interview|entrevista|declaracoes|reacoes|conferencia)-/.test(path)
+    : !/-(?:caso|golo|jogada|penalti|expulsao)-/.test(path);
+}
+
 // A clip never depends on a summary being available. Keep the two separate
 // even when the editor pasted a signed URL with an opaque video ID.
 export function canShowClip(
-  block: {id: string}, slug: string, links: Record<string, string>,
-  games: readonly {id: string; status: string | null}[],
+  block: {id: string; src?: string}, slug: string, links: Record<string, string>,
+  games: readonly ClipMatch[],
   summaries: ReadonlyMap<string, {embedUrl: string}>, competition?: string | null,
+  label?: string | null,
 ) {
   if (competition !== "liga-portugal") return false;
   const href = "/noticias/" + encodeURIComponent(slug);
   const ids = Object.keys(links).filter(id => links[id] === href);
-  if (ids.length !== 1 || !games.some(g => g.id === ids[0] && g.status === "finished")) return false;
+  const section = postMatchSection(label);
+  if (section) {
+    if (ids.length || !block.src || !clipFitsSection(block.src, section.kind)) return false;
+    const matches = games.filter(g => g.status === "finished" &&
+      g.home_score === section.h && g.away_score === section.a &&
+      teamKeys(g.homeTeam).includes(section.home) && teamKeys(g.awayTeam).includes(section.away));
+    if (matches.length !== 1) return false;
+  } else {
+    const game = games.find(g => g.id === ids[0] && g.status === "finished");
+    if (ids.length !== 1 || !game) return false;
+    const separate = [...teamKeys(game.homeTeam), ...teamKeys(game.awayTeam)].some(k => Object.hasOwn(clubs, k));
+    if (separate && block.src && /-(?:caso|flash-interview|entrevista|declaracoes|reacoes|conferencia)-/i.test(block.src)) return false;
+  }
   for (const {embedUrl} of summaries.values()) {
     const playerId = /\/embd\/(?:[a-z0-9-]+-)?(\d+)(?:\/|\?|#|$)/i.exec(embedUrl)?.[1];
     if (block.id === playerId) return false;
