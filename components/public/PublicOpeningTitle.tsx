@@ -1,5 +1,6 @@
 "use client";
 
+import { headlineTone } from "@/lib/live-headline-fusion";
 import { useLayoutEffect, useRef } from "react";
 
 // Measure only the first rendered line. Accents on later lines must not
@@ -57,5 +58,5 @@ export default function PublicOpeningTitle({ tag: Tag, color, title }: Props) {
     };
   }, [title, Tag]);
 
-  return <Tag ref={ref} style={color ? { color } : undefined}>{title}</Tag>;
+  return <Tag ref={ref} data-headline-tone={headlineTone(color)} style={color ? { color } : undefined}>{title}</Tag>;
 }

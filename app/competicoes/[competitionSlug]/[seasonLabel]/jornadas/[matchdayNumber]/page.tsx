@@ -1,3 +1,4 @@
+import { headlineFormat } from "@/lib/live-headline-fusion";
 import { columnGroupMember } from "@/lib/editorial-column-groups";
 import { readHistoricalColumnGroups } from "@/lib/editorial-column-groups-reader";
 import { editorialVisualFamilyPublicationPositionsAreValid } from "@/lib/editorial-visual-families";
@@ -3912,6 +3913,10 @@ async function renderMatchday(
             linkUrl: sideBlockLinkUrl
           }}
           headline={{
+            fusion: headlineFormat(
+              context.editorialDeskControl.headlineChoices, physicalHeadline?.sourceId,
+              isManagedByEditorialDesk && !usePublishedReferenceComposition,
+            ) === "fusion",
             title: headlineTitle,
             subtitle: headlineSummary,
             author: headlineAuthor,

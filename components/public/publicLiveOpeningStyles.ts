@@ -1,3 +1,6 @@
+import type { HeadlineTone } from "@/lib/live-headline-fusion";
+import { fusionMask, headlinePalette, headlineWash } from "./headlinePalette";
+
 // Only the live opening opts in. Shared cards, Home and historical compositions
 // retain their existing presentation and editorial fields.
 const opening = '.public-editorial-layout-panel[data-editorial-scope="matchday"] .public-matchday-lead-grid[data-live-opening="true"]';
@@ -10,6 +13,9 @@ const margemSide = `${liveWithLabel} > .public-side-editorial-block`;
 const margemTrio = `${liveWithLabel} .public-below-headline-highlights[data-highlight-count="3"]`;
 const paperPhoto = `${liveLatest} .public-cover-headline:has(> .public-editorial-main-image > img)`;
 const paperCopy = `${paperPhoto} > .public-cover-headline-copy`;
+const fusionLead = '[data-headline-format="fusion"]';
+const fusion = `[data-live-edition] ${opening} > .public-matchday-main-column > .public-matchday-editorial${fusionLead} > .public-cover-headline:has(> .public-editorial-main-image > img)`;
+const fusionCopy = `${fusion} > .public-cover-headline-copy`;
 const openingStrip = `[data-live-edition] .public-league-match-strip-scroll:has(+ ${latestOpening} > ${sharedHeading})`;
 const balancedOpening = `${opening}[data-top-columns="2"][data-has-latest="false"][data-has-context="true"]`;
 const photoOpening = `${balancedOpening}:has(.public-editorial-main-image > img):has(> .public-side-editorial-block .public-side-editorial-image)`;
@@ -490,16 +496,7 @@ export const publicLiveOpeningStyles = `
        board can appear and disappear without changing the composition. */
     ${paperPhoto} > .public-editorial-main-image > img {
       --paper-fade: min(50.2%, calc(254px / 1.25));
-      --paper-mask: linear-gradient(to right,
-        transparent,
-        rgb(0 0 0 / 1.6%) calc(.125 * var(--paper-fade)),
-        rgb(0 0 0 / 10.4%) calc(.25 * var(--paper-fade)),
-        rgb(0 0 0 / 27.5%) calc(.375 * var(--paper-fade)),
-        rgb(0 0 0 / 50%) calc(.5 * var(--paper-fade)),
-        rgb(0 0 0 / 72.5%) calc(.625 * var(--paper-fade)),
-        rgb(0 0 0 / 89.6%) calc(.75 * var(--paper-fade)),
-        rgb(0 0 0 / 98.4%) calc(.875 * var(--paper-fade)),
-        black var(--paper-fade));
+      --paper-mask: ${fusionMask};
       -webkit-mask-image: var(--paper-mask);
       mask-image: var(--paper-mask);
     }
@@ -972,6 +969,89 @@ export const publicLiveOpeningStyles = `
 
     ${opening} > .public-side-editorial-block .public-side-editorial-inner {
       gap: 14px;
+    }
+  }
+
+`;
+
+export const publicHeadlineFusionStyles = `
+  /* Opt-in on this photograph only. The score is a separate, unmasked layer.
+     Keep the original desktop measurements and measured first baseline. */
+  ${(["black", "benfica", "sporting", "porto"] as HeadlineTone[]).map(value => `
+    ${fusionLead}:has(.public-cover-headline-copy > [data-headline-tone="${value}"]) {
+      --fusion-wash: ${headlineWash(value)};
+      --fusion-author: ${headlinePalette[value].byline};
+    }`).join("")}
+
+  ${fusion} {
+    background: var(--fusion-wash, ${headlineWash("black")});
+    background-clip: padding-box;
+    border-radius: 6px;
+    padding: 0;
+  }
+  ${fusion}::before { content: none; }
+  ${fusion} > .public-editorial-main-image { background: transparent; }
+  ${fusionCopy} {
+    font-family: "Jornada Papel Texto", Arial, sans-serif;
+    overflow-wrap: anywhere;
+    gap: 9.6px;
+  }
+  /* LiveHeadline may set an inline colour when the result changes. */
+  ${fusionCopy} > :is(h1, h2) {
+    margin: 0;
+    color: #fffdfa !important;
+    font-family: "Jornada Papel Titulo", Georgia, serif;
+    letter-spacing: -.034em;
+    line-height: 1.127;
+    text-wrap: pretty;
+  }
+  ${fusionCopy} > .public-headline-author { color: var(--fusion-author, #ced1d6); }
+  ${fusionCopy} > p { margin: 0; color: #fff8f6; }
+
+  @media (min-width: 761px) {
+    ${fusion} > .public-editorial-main-image {
+      height: auto;
+      max-height: none;
+      aspect-ratio: auto;
+      align-self: stretch;
+      contain: size;
+    }
+    ${fusion} > .public-editorial-main-image > img {
+      --paper-fade: min(50.2%, calc(254px / 1.25));
+      --paper-mask: ${fusionMask};
+      -webkit-mask-image: var(--paper-mask);
+      mask-image: var(--paper-mask);
+    }
+    ${fusionCopy} {
+      padding-inline-start: min(3.6cqw, calc(32px / 1.25));
+      padding-block: var(--paper-start, 22px) 20px;
+    }
+  }
+
+  @media (max-width: 760px) {
+    ${fusion} {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "copy" "media";
+      gap: 0;
+      min-height: 0;
+    }
+    ${fusionCopy} { padding: 21px 20px 10px; }
+    ${fusionCopy} > :is(h1, h2) { font-size: clamp(23px, 6.4vw, 29px); }
+    ${fusionCopy} > p {
+      display: block;
+      overflow: visible;
+      line-height: 1.5;
+    }
+    ${fusion} > .public-editorial-main-image {
+      border-radius: 0 0 6px 6px;
+      height: auto;
+      aspect-ratio: 4 / 3;
+      max-height: 385px;
+    }
+    ${fusion} > .public-editorial-main-image > img {
+      --vertical-mask: linear-gradient(to bottom, transparent, rgb(0 0 0 / 50%) 10%, black 23%);
+      -webkit-mask-image: var(--vertical-mask);
+      mask-image: var(--vertical-mask);
     }
   }
 `;

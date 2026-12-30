@@ -1,3 +1,4 @@
+import { HEADLINE_TABLE, type SavedHeadlineChoice } from "@/lib/live-headline-fusion";
 import type { OpeningSelection } from "@/lib/live-opening-picks";
 import { cookies } from "next/headers";
 import { ADMIN_SESSION_COOKIE, verifyAdminSession } from "@/lib/admin-session";
@@ -14,8 +15,9 @@ import {
 type Match = Parameters<typeof projectLigaPreviews>[1][number];
 type Control = {
   picks?: OpeningSelection | null;
+  formats?: SavedHeadlineChoice[];
   matchday_id: string;
-  side: SideRow | null;
+  side?: SideRow | null;
   day: {
     number: number;
     season: { label: string; competition: { slug: string } };
@@ -43,10 +45,11 @@ const day = "day:matchdays!matchday_id(number,season:seasons!season_id(label,com
 
 // Called on explicit entry into the editor and again on publication. The
 // runtime opening can differ from raw placement 5 during a match.
-export async function loadOpening(includePicks = false) {
+export async function loadOpening(section: "direita" | "destaques" | "manchete" = "direita") {
   const controls = await fetchSupabaseAdminTable<Control>(
-    "matchday_editorial_desk_control?select=matchday_id," + day + "," + SIDE_SELECT +
-    (includePicks ? ",picks:live_opening_picks_v1" : "") + "&is_managed=eq.true&limit=2",
+    "matchday_editorial_desk_control?select=matchday_id," + day + "," +
+    (section === "manchete" ? `formats:${HEADLINE_TABLE}(article_id,format,revision)` : SIDE_SELECT) +
+    (section === "destaques" ? ",picks:live_opening_picks_v1" : "") + "&is_managed=eq.true&limit=2",
   );
   const target = resolveManagedMatchdayEditorialDesk(controls);
   if (target.kind !== "single") return "A Mesa precisa de uma única jornada viva.";
@@ -60,7 +63,8 @@ export async function loadOpening(includePicks = false) {
     matchdayId: target.matchdayId,
     label: active.season.label + " · J" + active.number,
     path: "/competicoes/" + encodeURIComponent(competition) + "/" + encodeURIComponent(season) + "/jornadas/" + active.number,
-    active, side, previews, layout: previews?.layout ?? snapshot, picks: controls[0].picks ?? null,
+    formats: controls[0].formats ?? [],
+    active, side: side ?? null, previews, layout: previews?.layout ?? snapshot, picks: controls[0].picks ?? null,
   };
 }
 

@@ -27,7 +27,7 @@ async function listPublished(day: string, ids?: string[]) {
 }
 
 export async function loadHighlights(ids?: string[]) {
-  const opening = await loadOpening(true);
+  const opening = await loadOpening("destaques");
   if (typeof opening === "string") return opening;
   const { layout, active, side, previews, picks, matchdayId, path, label } = opening;
   if (layout.latest.destination.kind !== "headline")

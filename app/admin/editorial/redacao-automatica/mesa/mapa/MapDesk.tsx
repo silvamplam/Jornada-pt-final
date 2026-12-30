@@ -193,6 +193,7 @@ export default function MapDesk({initial}:{initial:Board}){
         </div>
         {units.map(strip)}
         <div className={s.bottom}><a href={board.path+"#classificacao"} target="_blank" rel="noopener">Classificação →</a>
+          <a href={root+"/manchete"} target="_blank" rel="noopener">Compor a manchete →</a>
           <a href={root+"/direita"} target="_blank" rel="noopener">Compor a direita →</a>
           <a href={root+"/destaques"} target="_blank" rel="noopener">Cinco chamadas →</a></div>
       </div>

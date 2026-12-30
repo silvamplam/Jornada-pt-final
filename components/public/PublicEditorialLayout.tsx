@@ -1,5 +1,5 @@
 import PublicEditorialImage from "./PublicEditorialImage";
-import { publicLiveOpeningStyles } from "./publicLiveOpeningStyles";
+import { publicHeadlineFusionStyles, publicLiveOpeningStyles } from "./publicLiveOpeningStyles";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { excludeSelectedEditorialItemsFromLatest } from "@/lib/public-four-news-latest-dedup";
 import { editorialImageFramingProps } from "@/lib/editorial-image-framing";
@@ -92,6 +92,7 @@ export function PublicInlineMediaPlayer({
 }
 
 export type PublicHeadlineData = {
+  fusion?: boolean;
   liveLabel?: string | null;
   score?: ReactNode;
   title?: string | null;
@@ -955,7 +956,7 @@ export function PublicHeadlineBlock({ data, alignPhotoTitle = false }: { data: P
   );
 
   return (
-    <article className="public-matchday-editorial">
+    <article className="public-matchday-editorial" data-headline-format={data.fusion ? "fusion" : undefined}>
       {linkUrl ? (
         <a
           aria-label={liveLabel ? undefined : `Abrir ${title}`}
@@ -1190,6 +1191,7 @@ export function PublicEditorialLayout({
     >
       <style>{publicEditorialLayoutPolishStyles}</style>
       {scope === "matchday" ? <style>{publicLiveOpeningStyles}</style> : null}
+      {scope === "matchday" && headline.fusion ? <style>{publicHeadlineFusionStyles}</style> : null}
       <div className="public-matchday-cover">
         {topColumnCount > 0 ? (
           <div
@@ -1202,7 +1204,7 @@ export function PublicEditorialLayout({
             {hasMainColumn ? (
               <div className="public-matchday-main-column">
                 {showHeadline ? (
-                  <PublicHeadlineBlock data={headline} alignPhotoTitle={scope === "matchday" && topColumnCount === 3} />
+                  <PublicHeadlineBlock data={headline} alignPhotoTitle={scope === "matchday" && (topColumnCount === 3 || !!headline.fusion)} />
                 ) : null}
                 <PublicHighlightsSection data={belowHeadline} imageTitleOnly={scope === "matchday"} />
               </div>

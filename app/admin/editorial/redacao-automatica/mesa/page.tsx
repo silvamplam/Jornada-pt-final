@@ -1034,6 +1034,7 @@ export default async function EditorialDeskPage({ searchParams }: MesaPageProps)
                 <Link prefetch={false} href="/admin/editorial/redacao-automatica/mesa/edicao">Atualizar edição</Link>
                 <Link prefetch={false} href="/admin/editorial/redacao-automatica/mesa/abordagens">Abordagens</Link>
                 <Link prefetch={false} href="/admin/editorial/redacao-automatica/mesa/mapa">Mapa da viva</Link>
+                <Link prefetch={false} href="/admin/editorial/redacao-automatica/mesa/manchete">Compor a manchete</Link>
                 <Link prefetch={false} href="/admin/editorial/redacao-automatica/mesa/destaques">Cinco destaques</Link>
                 <Link prefetch={false} href="/admin/editorial/redacao-automatica/mesa/direita">Compor a direita</Link>
                 <Link prefetch={false} href="/admin/editorial/redacao-automatica/mesa/agenda">Agenda mediática</Link>
