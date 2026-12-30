@@ -161,10 +161,24 @@ function draw(canvas: HTMLCanvasElement, alternate: HTMLCanvasElement, header: H
 }
 
 function mountProjection(canvas: HTMLCanvasElement, alternate: HTMLCanvasElement) {
-  const header = canvas.parentElement;
-  if (!header) return;
+  const layer = canvas.parentElement;
+  const header = layer?.parentElement;
+  if (!layer || !header) return;
   const rail = header.parentElement?.querySelector<HTMLElement>(".public-matchday-nav-compact");
   const motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
+  // Fade both exposures together as the wordmark leaves the viewport. The
+  // canvases extend into the sticky navigation, so observing them would
+  // leave the light source visible even after the masthead has scrolled out.
+  const brand = header.querySelector('[data-projection="brand"]');
+  const visibility = new IntersectionObserver(entries => {
+    const { intersectionRatio } = entries[entries.length - 1];
+    layer.hidden = intersectionRatio === 0;
+    layer.style.opacity = String(intersectionRatio);
+  }, { threshold: Array.from({ length: 33 }, (_, i) => i / 32) });
+  if (brand && rail) {
+    layer.hidden = true;
+    visibility.observe(brand);
+  }
   let frame = 0;
   const schedule = () => {
     if (frame) return;
@@ -188,6 +202,7 @@ function mountProjection(canvas: HTMLCanvasElement, alternate: HTMLCanvasElement
   return () => {
     cancelAnimationFrame(frame);
     observer.disconnect();
+    visibility.disconnect();
     selection.disconnect();
     rail?.removeEventListener("scroll", schedule);
     motion.removeEventListener("change", schedule);
@@ -202,9 +217,9 @@ export default function PublicHeaderProjection({ className }: { className: strin
     if (canvas.current && alternate.current) return mountProjection(canvas.current, alternate.current);
   });
   return (
-    <>
-      <canvas aria-hidden="true" ref={canvas} className={className} />
-      <canvas aria-hidden="true" ref={alternate} className={className} />
-    </>
+    <div className={className}>
+      <canvas aria-hidden="true" ref={canvas} />
+      <canvas aria-hidden="true" ref={alternate} />
+    </div>
   );
 }
