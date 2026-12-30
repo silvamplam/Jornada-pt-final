@@ -1190,8 +1190,8 @@ export function PublicEditorialLayout({
       aria-label={ariaLabel}
     >
       <style>{publicEditorialLayoutPolishStyles}</style>
-      {scope === "matchday" ? <style>{publicLiveOpeningStyles}</style> : null}
-      {scope === "matchday" && headline.fusion ? <style>{publicHeadlineFusionStyles}</style> : null}
+      {scope === "matchday" && topColumnCount > 0 ? <style>{publicLiveOpeningStyles}</style> : null}
+      {scope === "matchday" && showHeadline && headline.fusion ? <style>{publicHeadlineFusionStyles}</style> : null}
       <div className="public-matchday-cover">
         {topColumnCount > 0 ? (
           <div

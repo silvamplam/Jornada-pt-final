@@ -26,6 +26,43 @@ function render(scope: "home" | "matchday", count = 3) {
   />));
 }
 
+test("a zona de vídeos não volta a aplicar as cores do Papel à manchete em Fusão", () => {
+  for (const fusion of [true, false]) {
+    const $ = load(renderToStaticMarkup(<main data-live-edition="">
+      <PublicEditorialLayout
+        scope="matchday" liveEdition
+        headline={{ fusion, title: "Dérbi", titleColor: "#B4232C", author: "Redação", subtitle: "Entrada",
+          imageUrl: "/jogo.jpg", linkUrl: "/jogo", fallbackTitle: "", fallbackSubtitle: "" }}
+        sideBlock={{ isPublished: true, title: "Lateral" }}
+        belowHeadline={{ highlightHeading: "", highlights, roundupItems: [], showRoundupVideo: false, complementary: { isPublished: false } }}
+        latestNews={[{ id: "ultima", title: "Última" }]}
+      />
+      <PublicEditorialLayout
+        scope="matchday" ariaLabel="Resumos" ownsSectionBoundary={false}
+        showHeadline={false} showSideBlock={false} showLatestNews={false}
+        headline={{ fallbackTitle: "", fallbackSubtitle: "" }}
+        sideBlock={{ isPublished: false }}
+        belowHeadline={{ highlightHeading: "", highlights: [], roundupItems: [], showRoundupVideo: false,
+          complementary: { isPublished: true, title: "Vídeo" } }}
+        latestNews={[]}
+      />
+    </main>));
+    const sections = $(".public-editorial-layout-panel");
+    assert.equal(sections.length, 2);
+    assert.doesNotMatch(sections.last().find("style").text(), /--paper-strength|--fusion-wash/);
+    const css = sections.first().find("style").text();
+    assert.equal($('h2[data-headline-tone="benfica"]').length, 1);
+    assert.equal($('[data-headline-format="fusion"]').length, Number(fusion));
+    // Test the emitted selectors against the rendered article, independent of style order.
+    for (const declaration of ["--paper-strength:", "color: #34485b;", "color: #24394b;"]) {
+      const rule = css.split("}").find(block => block.includes(declaration));
+      assert.ok(rule, declaration);
+      const selector = rule.split("{")[0].trim();
+      assert.equal($(selector).length, Number(!fusion), selector);
+    }
+  }
+});
+
 test("a abertura Viva renderiza somente imagem e título nos três inferiores, preservando artigos e ligações", () => {
   const $ = render("matchday");
   const cards = $(".public-below-headline-highlights .public-cover-story");

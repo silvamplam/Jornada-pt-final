@@ -11,10 +11,15 @@ const liveWithLabel = `${liveLatest}:has(> ${sharedHeading})`;
 const margemNews = `${liveWithLabel} > .public-matchday-news`;
 const margemSide = `${liveWithLabel} > .public-side-editorial-block`;
 const margemTrio = `${liveWithLabel} .public-below-headline-highlights[data-highlight-count="3"]`;
-const paperPhoto = `${liveLatest} .public-cover-headline:has(> .public-editorial-main-image > img)`;
+const photoLead = ".public-cover-headline:has(> .public-editorial-main-image > img)";
+const paperPhoto = `${liveLatest} ${photoLead}`;
 const paperCopy = `${paperPhoto} > .public-cover-headline-copy`;
 const fusionLead = '[data-headline-format="fusion"]';
-const fusion = `[data-live-edition] ${opening} > .public-matchday-main-column > .public-matchday-editorial${fusionLead} > .public-cover-headline:has(> .public-editorial-main-image > img)`;
+// Both formats share their geometry. Their palettes must never match the same
+// article, even if a later section on the page emits the opening styles again.
+const paperOnly = `${liveLatest} .public-matchday-editorial:not(${fusionLead}) > ${photoLead}`;
+const paperOnlyCopy = `${paperOnly} > .public-cover-headline-copy`;
+const fusion = `[data-live-edition] ${opening} > .public-matchday-main-column > .public-matchday-editorial${fusionLead} > ${photoLead}`;
 const fusionCopy = `${fusion} > .public-cover-headline-copy`;
 const openingStrip = `[data-live-edition] .public-league-match-strip-scroll:has(+ ${latestOpening} > ${sharedHeading})`;
 const balancedOpening = `${opening}[data-top-columns="2"][data-has-latest="false"][data-has-context="true"]`;
@@ -478,7 +483,7 @@ export const publicLiveOpeningStyles = `
 
     /* Papel, live three-column photo lead only. The edition shell already
        supplies the 20px left margin at the 125% reference scale. */
-    ${paperPhoto} {
+    ${paperOnly} {
       --paper-strength: 0.86;
       --paper-opacity: calc(.71 + .29 * var(--paper-strength));
       border-radius: 6px;
@@ -487,6 +492,9 @@ export const publicLiveOpeningStyles = `
         linear-gradient(#101010, #635448);
       background-clip: padding-box;
     }
+    ${paperOnlyCopy} > :is(h1, h2) { color: #101d2a; }
+    ${paperOnlyCopy} > .public-headline-author { color: #34485b; }
+    ${paperOnlyCopy} > p { color: #24394b; }
 
     ${paperPhoto} > .public-editorial-main-image {
       background: transparent;
@@ -530,7 +538,6 @@ export const publicLiveOpeningStyles = `
       font-weight: 700;
       letter-spacing: -.034em;
       line-height: 1.127;
-      color: #101d2a;
       text-wrap: pretty;
       max-width: 11em;
     }
@@ -540,7 +547,6 @@ export const publicLiveOpeningStyles = `
       line-height: 14.4px;
       font-weight: 700;
       letter-spacing: -.013em;
-      color: #34485b;
     }
 
     ${paperCopy} > p {
@@ -548,7 +554,6 @@ export const publicLiveOpeningStyles = `
       font-size: clamp(14px, 1.24vw, 14.8px);
       line-height: 1.5;
       letter-spacing: -.015em;
-      color: #24394b;
     }
 
     ${latestOpening} > .public-side-editorial-block {
