@@ -71,7 +71,8 @@ test("a marca e os estilos do topo chegam a todas as páginas públicas sem dupl
   assert.deepEqual(consumersOf("<PublicWordmark"), [
     "app/admin/editorial/redacao-automatica/mesa/agenda/Agenda.tsx",
     "components/public/PublicContinuity.tsx",
-    "components/public/PublicMasthead.tsx"
+    "components/public/PublicMasthead.tsx",
+    "components/public/PublicZoneShortcuts.tsx"
   ]);
   for (const path of ["app/competicao/[slug]/page.tsx", "app/competicao/[slug]/jornada/[matchday]/page.tsx"]) {
     assert.match(readFileSync(path, "utf8"), /<SiteHeader context=\{context\}/);
@@ -174,14 +175,15 @@ test("só a jornada ativa recebe fundo de destaque na faixa da época de cada li
   assert.match(rule('.public-matchday-nav-compact a[aria-current="page"]'), /background:\s*var\(--league-header-active\);/);
 });
 
-test("a luz parte da jornada selecionada e não interceta a navegação", () => {
-  const projection = readFileSync("components/public/PublicHeaderProjection.tsx", "utf8");
-  assert.match(projection, /brand: 0\.51, number: 0\.41, date: 0\.42/);
-  assert.doesNotMatch(projection, /shadowBlur|blur\(|getImageData\(/);
-  assert.match(projection, /prefers-reduced-motion: no-preference/);
-  assert.match(styles, /@media \(prefers-reduced-motion: no-preference\)[^@]+animation: projectionPass 5s ease-in-out infinite alternate/);
-  assert.ok(projection.includes('a[aria-current="page"]'));
-  assert.match(desktopRule(".projection"), /pointer-events:\s*none/);
+test("o cabeçalho é liso e a marca compacta usa apenas o espaço livre dos atalhos", () => {
+  const masthead = readFileSync("components/public/PublicMasthead.tsx", "utf8");
+  const shortcuts = readFileSync("components/public/PublicZoneShortcuts.module.css", "utf8");
+  assert.doesNotMatch(masthead, /PublicHeaderProjection|<canvas/);
+  assert.doesNotMatch(styles, /projectionPass|--projection-|\.projection\b/);
+  assert.match(shortcuts, /\.signature\s*\{[^}]*container-type:\s*inline-size/);
+  assert.match(shortcuts, /\.signature > a\s*\{[^}]*visibility:\s*hidden/);
+  assert.match(shortcuts, /@container\s*\(min-width:[^)]+\)\s*\{\s*\.rail\[data-compact\] \.signature > a\s*\{[^}]*visibility:\s*visible/);
+  assert.match(shortcuts, /@media \(max-width: 760px\)[\s\S]*?\.signature\s*\{\s*display:\s*none/);
 });
 
 test("a marca fica centrada, o número à direita e o ponto herda a cor de pt em todos os cabeçalhos", () => {
@@ -192,7 +194,7 @@ test("a marca fica centrada, o número à direita e o ponto herda a cor de pt em
   assert.doesNotMatch(styles + wordmark, /--league-header-indicator|\bcircle\s*\{/);
   assert.match(desktopRule(".number"), /grid-column:\s*2;/);
   assert.match(desktopRule(".context"), /grid-area:\s*1 \/ 3;/);
-  assert.match(desktopRule('.number:has(~ .context [data-projection="date"])::after'), /width:\s*1px;/);
+  assert.match(desktopRule('.number:has(~ .context [data-edition-part="date"])::after'), /width:\s*1px;/);
   assert.doesNotMatch(desktopRule(".number"), /border/);
   const brand = desktopRule(".topStack .matchdayBrand");
   assert.match(brand, /top:\s*50%/);

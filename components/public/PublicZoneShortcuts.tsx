@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { LiveSectionLink } from "@/lib/public-live-sections";
+import PublicWordmark from "./PublicWordmark";
 import styles from "./PublicZoneShortcuts.module.css";
 
 export default function PublicZoneShortcuts({ links }: { links: readonly LiveSectionLink[] }) {
@@ -56,11 +57,19 @@ export default function PublicZoneShortcuts({ links }: { links: readonly LiveSec
     observer.observe(rail);
     observer.observe(season);
     observer.observe(page);
+    // The title row can meet the viewport edge at a fractional pixel.
+    const header = rail.parentElement?.querySelector(".public-site-topbar");
+    const visibility = new IntersectionObserver(entries => {
+      const entry = entries[entries.length - 1];
+      rail.toggleAttribute("data-compact", entry.boundingClientRect.top < 0 && entry.intersectionRatio < .01);
+    }, { threshold: .01 });
+    if (header) visibility.observe(header);
     mobile.addEventListener("change", measure);
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("hashchange", schedule);
     return () => {
       observer.disconnect();
+      visibility.disconnect();
       mobile.removeEventListener("change", measure);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("hashchange", schedule);
@@ -77,6 +86,7 @@ export default function PublicZoneShortcuts({ links }: { links: readonly LiveSec
           {label}
         </a>
       ))}
+      <span className={styles.signature}><PublicWordmark /></span>
     </nav>
   );
 }

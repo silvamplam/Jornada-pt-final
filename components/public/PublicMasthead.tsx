@@ -5,7 +5,6 @@ import {
   resolvePublicCompetitionMastheadLogoPresentation
 } from "@/lib/public-competition-navigation";
 import PublicCompetitionNavigation from "@/components/public/PublicCompetitionNavigation";
-import PublicHeaderProjection from "@/components/public/PublicHeaderProjection";
 import PublicWordmark from "@/components/public/PublicWordmark";
 import headerStyles from "@/components/public/PublicLeagueNewsHeader.module.css";
 
@@ -58,7 +57,6 @@ export default function PublicMasthead({
       data-competition={activeCompetitionSlug || undefined}
     >
       <header className="public-site-topbar" aria-label="Topo do Jornada.pt">
-        <PublicHeaderProjection className={headerStyles.projection} />
         {competitions.length > 0 && (
           <PublicCompetitionNavigation
             competitions={competitions}
@@ -88,7 +86,7 @@ export default function PublicMasthead({
         />
         {(dateLabel || actions) && (
           <div className={headerStyles.context}>
-            {dateLabel && <span data-projection="date"><EditionDate label={dateLabel} /></span>}
+            {dateLabel && <span data-edition-part="date"><EditionDate label={dateLabel} /></span>}
             {actions ? <div className="public-site-actions" aria-label="Ações">{actions}</div> : null}
           </div>
         )}

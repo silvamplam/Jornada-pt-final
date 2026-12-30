@@ -33,8 +33,6 @@
   --league-header-active: #075689;
   --league-header-muted: #d4e2f2;
   --wordmark-suffix: #97b7d6;
-  --projection-light: #1da2fc;
-  --projection-source: #eafdff;
   --wordmark-number-height: 51.2px;
   --mast-inset: 16px;
   --number-slot: 115.2px;
@@ -55,8 +53,6 @@
 .topStack[data-competition="premier-league"]:global(.public-top-stack) {
   --league-header-background: #37003c;
   --wordmark-suffix: #bd96c4;
-  --projection-light: #ce76ec;
-  --projection-source: #f3d9ff;
   --league-header-season: #29002d;
   --league-header-active: #69296c;
   --league-header-muted: #fff;
@@ -65,8 +61,6 @@
 .topStack[data-competition="la-liga"]:global(.public-top-stack) {
   --league-header-background: #d63f39;
   --wordmark-suffix: #531818;
-  --projection-light: #ff9981;
-  --projection-source: #fff0d6;
   --league-header-season: #b23130;
   --league-header-active: #922822;
   --league-header-muted: #fff;
@@ -97,20 +91,6 @@
   background: var(--league-header-background);
 }
 
-.projection {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-}
-
-.projection > canvas {
-  position: absolute;
-  inset: 0 0 auto;
-  width: 100%;
-  height: 100%;
-}
-
 .topStack .matchdayBrand {
   position: absolute;
   top: 50%;
@@ -129,7 +109,7 @@
 }
 
 .topStack :global(.public-site-topbar):has(.number) {
-  grid-template-columns: minmax(0, 1fr) var(--number-slot) var(--date-slot) var(--edition-inset, 3.2px);
+  grid-template-columns: minmax(0, 1fr) var(--number-slot) var(--date-slot) var(--edition-inset, 0px);
 }
 
 .number {
@@ -142,7 +122,7 @@
   padding-left: 1.6px;
 }
 
-.number:has(~ .context [data-projection="date"])::after {
+.number:has(~ .context [data-edition-part="date"])::after {
   content: "";
   position: absolute;
   right: 0;
@@ -402,18 +382,6 @@
 .topStack :global(.public-games-season-nav [data-phase] .public-matchday-nav) {
   grid-column: 1;
   grid-row: 1;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .projection > canvas + canvas:not([hidden]) {
-    background: var(--league-header-background);
-    animation: projectionPass 5s ease-in-out infinite alternate;
-  }
-}
-
-@keyframes projectionPass {
-  from { opacity: 0; }
-  to { opacity: 1; }
 }
 
 @media (max-width: 1144px) {

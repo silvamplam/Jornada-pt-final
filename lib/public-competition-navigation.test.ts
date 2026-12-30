@@ -337,8 +337,14 @@ test("cada liga mostra um só emblema, a data e a classificação da jornada sel
     })));
     const shortcuts = local('nav[aria-label="Secções da jornada"]');
     assert.equal(shortcuts.length, 1);
-    assert.deepEqual(shortcuts.find("a").map((_, a) => local(a).text()).get(), ["Capa", "Na margem"]);
-    assert.equal(shortcuts.find("a").last().attr("href"), "#zona-na-margem");
+    const anchors = shortcuts.find('a[href^="#"]');
+    assert.deepEqual(anchors.map((_, a) => local(a).text()).get(), ["Capa", "Na margem"]);
+    assert.equal(anchors.last().attr("href"), "#zona-na-margem");
+    const signature = shortcuts.find('a[aria-label="Jornada.pt"][href="/"]');
+    assert.equal(signature.length, 1);
+    assert.equal(signature.find("svg").length, 1, "a marca compacta não repete o número da jornada");
+    assert.equal(signature.find("svg").attr("viewBox"), local("header a[href='/'] svg").attr("viewBox"));
+    assert.equal(local('.public-top-stack canvas').length, 0);
     const archive = load(renderToStaticMarkup(React.createElement(PublicMatchdayHeader, {
       context, competitions: competitionFixtures,
     })));
@@ -358,9 +364,9 @@ test("cada liga mostra um só emblema, a data e a classificação da jornada sel
     const emblem = top.find('a[aria-label="Liga de teste"]');
     assert.equal(emblem.attr("href"), href);
     assert.match(top.text(), /11 a 14 de dezembro de 2026/);
-    assert.equal(top.find('canvas[aria-hidden="true"]').length, 2, "as duas exposições da projeção são decorativas");
+    assert.equal(top.find("canvas").length, 0, "a faixa da liga não desenha luz");
     for (const target of ["brand", "number", "date"]) {
-      assert.equal(top.find('[data-projection="' + target + '"]').length, 1);
+      assert.equal(top.find('[data-edition-part="' + target + '"]').length, 1);
     }
     assert.equal(emblem.find("img").attr("src"), resolvePublicCompetitionMastheadLogoPresentation(current)?.logoUrl);
 
@@ -392,7 +398,7 @@ test("a data da bancada mantém os dois extremos e suporta dias únicos e datas 
     const $ = load(renderToStaticMarkup(React.createElement(PublicMasthead, {
       competitions: [], dateLabel: label, matchdayNumber: 1
     })));
-    const date = $('header [data-projection="date"]');
+    const date = $('header [data-edition-part="date"]');
     const abbreviated = date.find('[aria-hidden="true"]');
     if (abbreviated.length) {
       assert.equal(date.find(".joiner").text(), label);

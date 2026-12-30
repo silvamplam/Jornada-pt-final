@@ -25,7 +25,7 @@ function MatchdayNumber({ number }: { number: number }) {
   });
 
   return (
-    <svg data-projection="number" aria-hidden="true" className={styles.number} viewBox={`-12 -34 ${width + 21} 99`} fill="none"
+    <svg aria-hidden="true" className={styles.number} viewBox={`-12 -34 ${width + 21} 99`} fill="none"
       stroke="currentColor" strokeWidth="12.96" strokeLinecap="round" strokeLinejoin="round">
       <g transform="skewX(-5.5)">{paths}</g>
     </svg>
@@ -42,9 +42,9 @@ export default function PublicWordmark({ className, matchdayNumber, leadingNumbe
   const numbered = matchdayNumber != null && Number.isSafeInteger(matchdayNumber) && matchdayNumber > 0;
   const number = numbered ? <MatchdayNumber number={matchdayNumber} /> : null;
   const brand = (
-    <a className={[styles.wordmark, className].filter(Boolean).join(" ")} href="/"
+    <a className={[styles.wordmark, className].filter(Boolean).join(" ")} href="/" data-edition-part="brand"
       aria-label={numbered ? `Jornada.pt — Jornada ${matchdayNumber}` : "Jornada.pt"}>
-      <svg data-projection="brand" className={styles.name} aria-hidden="true" viewBox="-11 -36 651 117"
+      <svg className={styles.name} aria-hidden="true" viewBox="-11 -36 651 117"
         fill="none" stroke="currentColor" strokeWidth="12.444444" strokeLinecap="round" strokeLinejoin="round">
         <g transform="skewX(-5.5)">
           <path d="M54 -29V29C54 48 42 59 26 59C12 59 2 50 0 38M27 -29H68" />
@@ -73,7 +73,7 @@ export default function PublicWordmark({ className, matchdayNumber, leadingNumbe
 
   return leadingNumberClassName && number ? (
     <>
-      <span className={leadingNumberClassName} aria-hidden="true">{number}</span>
+      <span data-edition-part="number" className={leadingNumberClassName} aria-hidden="true">{number}</span>
       {brand}
     </>
   ) : brand;
