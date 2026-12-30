@@ -14,14 +14,14 @@ export function headlineWash(value: "paper" | HeadlineTone) {
   return `linear-gradient(166deg, ${ink} 5%, ${foot} 88%)`;
 }
 
-// Bring the midpoint and clear photo forward by 16% of the fade width.
+// The photo reaches half opacity at 27% of the reference width.
 // Keep the first stops light where long titles overlap the image.
 export const fusionMask = `linear-gradient(to right, transparent,
-  rgb(0 0 0 / 1.6%) calc(.08 * var(--paper-fade)),
-  rgb(0 0 0 / 10.4%) calc(.18 * var(--paper-fade)),
-  rgb(0 0 0 / 27.5%) calc(.26 * var(--paper-fade)),
-  rgb(0 0 0 / 50%) calc(.34 * var(--paper-fade)),
-  rgb(0 0 0 / 72.5%) calc(.43 * var(--paper-fade)),
-  rgb(0 0 0 / 89.6%) calc(.54 * var(--paper-fade)),
-  rgb(0 0 0 / 98.4%) calc(.68 * var(--paper-fade)),
-  black calc(.84 * var(--paper-fade)))`;
+  rgb(0 0 0 / 1.6%) calc(.06 * var(--paper-fade)),
+  rgb(0 0 0 / 10.4%) calc(.14 * var(--paper-fade)),
+  rgb(0 0 0 / 27.5%) calc(.20 * var(--paper-fade)),
+  rgb(0 0 0 / 50%) calc(.27 * var(--paper-fade)),
+  rgb(0 0 0 / 72.5%) calc(.36 * var(--paper-fade)),
+  rgb(0 0 0 / 89.6%) calc(.47 * var(--paper-fade)),
+  rgb(0 0 0 / 98.4%) calc(.61 * var(--paper-fade)),
+  black calc(.77 * var(--paper-fade)))`;
