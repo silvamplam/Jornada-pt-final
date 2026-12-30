@@ -6,7 +6,7 @@
 
 @media (min-width: 800px) {
   :global(.public-top-stack):has(> nav.rail:not([hidden])) {
-    --title-row: calc(var(--league-masthead-height) - 17px);
+    --title-row: var(--edition-row-height);
   }
   :global(.public-top-stack):has(> nav.rail:not([hidden])) > :global(.public-site-topbar) {
     min-height: var(--title-row);

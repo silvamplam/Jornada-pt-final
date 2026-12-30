@@ -28,6 +28,7 @@
 
 .topStack:global(.public-top-stack) {
   --league-masthead-height: 124px;
+  --edition-row-height: calc(var(--league-masthead-height) - 17px);
   --league-header-background: #052243;
   --league-header-season: #021730;
   --league-header-active: #075689;
@@ -109,7 +110,12 @@
 }
 
 .topStack :global(.public-site-topbar):has(.number) {
-  grid-template-columns: minmax(0, 1fr) var(--number-slot) var(--date-slot) var(--edition-inset, 0px);
+  /* The J16 reference centre is at 1353 of 1540, leaving 187 on the right.
+     Grid percentages exclude the two side paddings. */
+  --edition-center-from-right: calc((100% + 2 * var(--mast-inset)) * 187 / 1540);
+  --edition-half-width: calc((var(--number-slot) + var(--date-slot)) / 2);
+  grid-template-columns: minmax(0, 1fr) var(--number-slot) var(--date-slot)
+    max(0px, var(--edition-center-from-right) - var(--mast-inset) - var(--edition-half-width));
 }
 
 .number {
@@ -140,10 +146,6 @@
   min-width: 0;
   font: 400 13.2px/1.17 "Jornada Date", Georgia, serif;
   text-align: center;
-}
-
-.number, .number ~ .context {
-  transform: translateY(-2.8px);
 }
 
 .date {
@@ -382,6 +384,16 @@
 .topStack :global(.public-games-season-nav [data-phase] .public-matchday-nav) {
   grid-column: 1;
   grid-row: 1;
+}
+
+@media (min-width: 800px) {
+  /* Use the same centre line with and without the section shortcuts. */
+  .number, .number ~ .context {
+    position: relative;
+    align-self: start;
+    top: calc(var(--edition-row-height) / 2 - 2.8px);
+    transform: translateY(-50%);
+  }
 }
 
 @media (max-width: 1144px) {

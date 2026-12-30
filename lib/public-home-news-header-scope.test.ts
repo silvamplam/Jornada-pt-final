@@ -186,6 +186,18 @@ test("o cabeçalho é liso e a marca compacta usa apenas o espaço livre dos ata
   assert.match(shortcuts, /@media \(max-width: 760px\)[\s\S]*?\.signature\s*\{\s*display:\s*none/);
 });
 
+test("o número e a data mantêm a posição da J16 com ou sem atalhos", () => {
+  const season = readFileSync("components/public/PublicSeasonNavigation.tsx", "utf8");
+  const shortcuts = readFileSync("components/public/PublicZoneShortcuts.module.css", "utf8");
+  const header = desktopRule(".topStack :global(.public-site-topbar):has(.number)");
+  assert.doesNotMatch(season, /public-site-topbar|--edition-inset|alignEdition/);
+  assert.doesNotMatch(styles, /--edition-inset/);
+  assert.match(header, /--edition-center-from-right:[^;]*187 \/ 1540/);
+  assert.match(header, /grid-template-columns:[^;]*var\(--edition-center-from-right\)/);
+  assert.match(shortcuts, /--title-row:\s*var\(--edition-row-height\)/);
+  assert.match(styles, /\.number, \.number ~ \.context\s*\{[^}]*top:[^;]*var\(--edition-row-height\)/);
+});
+
 test("a marca fica centrada, o número à direita e o ponto herda a cor de pt em todos os cabeçalhos", () => {
   const wordmark = readFileSync("components/public/PublicWordmark.module.css", "utf8");
   const svg = readFileSync("components/public/PublicWordmark.tsx", "utf8");
