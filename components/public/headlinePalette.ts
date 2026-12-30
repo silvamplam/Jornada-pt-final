@@ -14,13 +14,14 @@ export function headlineWash(value: "paper" | HeadlineTone) {
   return `linear-gradient(166deg, ${ink} 5%, ${foot} 88%)`;
 }
 
-// Match the existing 254 px transition at the paper's reference scale (125%).
+// Bring the midpoint and clear photo forward by 16% of the fade width.
+// Keep the first stops light where long titles overlap the image.
 export const fusionMask = `linear-gradient(to right, transparent,
-  rgb(0 0 0 / 1.6%) calc(.125 * var(--paper-fade)),
-  rgb(0 0 0 / 10.4%) calc(.25 * var(--paper-fade)),
-  rgb(0 0 0 / 27.5%) calc(.375 * var(--paper-fade)),
-  rgb(0 0 0 / 50%) calc(.5 * var(--paper-fade)),
-  rgb(0 0 0 / 72.5%) calc(.625 * var(--paper-fade)),
-  rgb(0 0 0 / 89.6%) calc(.75 * var(--paper-fade)),
-  rgb(0 0 0 / 98.4%) calc(.875 * var(--paper-fade)),
-  black var(--paper-fade))`;
+  rgb(0 0 0 / 1.6%) calc(.08 * var(--paper-fade)),
+  rgb(0 0 0 / 10.4%) calc(.18 * var(--paper-fade)),
+  rgb(0 0 0 / 27.5%) calc(.26 * var(--paper-fade)),
+  rgb(0 0 0 / 50%) calc(.34 * var(--paper-fade)),
+  rgb(0 0 0 / 72.5%) calc(.43 * var(--paper-fade)),
+  rgb(0 0 0 / 89.6%) calc(.54 * var(--paper-fade)),
+  rgb(0 0 0 / 98.4%) calc(.68 * var(--paper-fade)),
+  black calc(.84 * var(--paper-fade)))`;
