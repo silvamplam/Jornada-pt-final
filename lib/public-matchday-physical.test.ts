@@ -365,6 +365,53 @@ test("a projeção pública conserva a apresentação e rejeita uma peça retira
   });
 });
 
+test("a leitura pública mantém as escolhas dos clubes e das chamadas sem pedidos suplementares", async () => {
+  const { raw, articles } = fixture({
+    placements: [1,2,3,4].map(position => ({ type: "opening", position })),
+  });
+  const clubIds = [id(80, 1), id(80, 2)];
+  const assignments = [{profile_key: PROFILE_KEY}];
+  const rows = articles.map((article, i) => i === 3 ? article : {
+    ...article, club_ids: [clubIds, [], null][i],
+  });
+  const club_calls = [
+    {id:id(40,5),slug:"chamada",label:"Mercado",club_ids:clubIds},
+    {id:id(40,6),slug:"nenhum",label:"Benfica",club_ids:[]},
+    {id:id(40,7),slug:"antiga",label:"Sporting",club_ids:null},
+    {id:id(40,8),slug:"sem-escolha",label:null},
+  ];
+  await withArticleContextTransport({}, async calls => {
+    const read = () => readPublicMatchdayEditorialSnapshot(MATCHDAY_ID);
+    const layout = await read();
+    assert.ok(layout.kind === "physical");
+    assert.deepEqual(layout.opening.slots.slice(0,4).map(s => s.item?.clubIds), [clubIds, [], null, null]);
+    assert.deepEqual(layout.clubCalls, new Map([
+      ["/noticias/chamada",{label:"Mercado",clubIds}],
+      ["/noticias/nenhum",{label:"Benfica",clubIds:[]}],
+    ]));
+    assert.deepEqual(await read(), layout);
+    assert.equal(calls.length, 2);
+    assert.ok(calls.every(call => call.table === "rpc/read_public_layout_v1"));
+    assert.equal(calls[1].query.get("p_known"), "f".repeat(32));
+  }, async ({query}) => {
+    const revision = "f".repeat(32);
+    const payload = query.get("p_known") === revision ? null : { ...raw, articles:rows, assignments, club_calls };
+    return Response.json([{ revision, payload }]);
+  });
+});
+
+test("a leitura de contingência conserva as escolhas na própria consulta de artigos", async () => {
+  const current = fixture({ placements: [{type:"opening",position:1}] });
+  current.articles[0] = { ...current.articles[0], club_ids: [] };
+  const paths: string[] = [];
+  const snapshot = await readPublicMatchdayEditorialSnapshot(MATCHDAY_ID, { fetchTable:fetcherFor(current,paths) });
+  assert.ok(snapshot.kind === "physical");
+  assert.deepEqual(snapshot.opening.slots[0].item?.clubIds, []);
+  const articleReads = paths.filter(path => path.startsWith("editorial_articles?"));
+  assert.equal(articleReads.length, 1);
+  assert.match(articleReads[0], /\bclub_ids\b/);
+});
+
 test("reader físico recupera os títulos configurados de Vídeos e Destaque", () => {
   const snapshot = buildFixture({
     roundupHeading: "OS JOGOS EM VÍDEO",

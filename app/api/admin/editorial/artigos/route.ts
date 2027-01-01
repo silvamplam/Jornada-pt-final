@@ -2,6 +2,7 @@ import { waitUntil } from "@vercel/functions";
 import { forgetEdition } from "@/lib/public-edition.server";
 import { withArticleResponsibility } from "@/lib/editorial-responsibility.server";
 import { declarationFromForm } from "@/lib/editorial-responsibility";
+import { articleClubsFromForm } from "@/lib/editorial-article-clubs";
 import {
   ARTICLE_ADMIN_PATH,
   articleAdminRedirect,
@@ -162,7 +163,10 @@ function chronicleFromForm(form: FormData): EditorialChronicleChange | undefined
 }
 
 function articleInputFromFormData(formData: FormData): EditorialArticleInput {
+  const clubs = articleClubsFromForm(formData);
+  if (!clubs) throw new ArticleAdminError("invalid-article-clubs");
   return {
+    ...clubs,
     label: formText(formData.get("label")),
     title: formText(formData.get("title")),
     subtitle: formText(formData.get("subtitle")),
@@ -220,6 +224,7 @@ function parseSupabaseError(error: unknown): ParsedSupabaseError {
 }
 
 function classifySupabaseError(error: ParsedSupabaseError) {
+  if (["invalid-article-clubs", "article-clubs-changed"].includes(error.message)) return error.message;
   if (["invalid-chronicle", "chronicle-changed", "chronicle-draft-replace"].includes(error.message)) {
     return error.message;
   }

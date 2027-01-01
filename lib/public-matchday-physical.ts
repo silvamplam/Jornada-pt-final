@@ -31,6 +31,7 @@ type AssignmentRow = Readonly<{
 }>;
 
 export type PublicMatchdayPhysicalArticleRow = Readonly<{
+  club_ids?: string[] | null;
   liga_opening_time?: string | null;
   id: string;
   slug: string | null;
@@ -44,6 +45,8 @@ export type PublicMatchdayPhysicalArticleRow = Readonly<{
 }>;
 
 export type PublicMatchdayPhysicalItem = Readonly<{
+  // Missing/null uses the original editorial rules. [] explicitly means no club.
+  clubIds?: string[] | null;
   ligaEligible?: boolean;
   leadTitleColor?: string;
   id: string;
@@ -98,6 +101,8 @@ export type PublicMatchdayPhysicalSnapshot = Readonly<{
   kind: "physical";
   authority: "physical";
   stateToken: string;
+  // Text calls can point at articles outside the visible slots. No extra reads.
+  clubCalls?: ReadonlyMap<string, { label: string | null; clubIds: string[] }>;
   opening: Readonly<{
     slots: readonly PublicMatchdayPhysicalSpecialSlot[];
   }>;
@@ -289,6 +294,7 @@ function resolvePublicItems(
 
     itemByPlacementId.set(placement.id, {
       // Only the public scope is needed. Keep the desk’s classification private.
+      clubIds: article.club_ids ?? null,
       ligaEligible: bankItem.classification ? bankItem.classification.key !== "outside_liga_other" : undefined,
       leadTitleColor: headlineTitleColorForClassification(bankItem.classification?.key ?? null),
       id: placement.id,
@@ -480,6 +486,7 @@ export async function readPublicMatchdayPhysicalSnapshot(
   type PublicProjection = Omit<MatchdayLiveLayoutWorkspaceReaderRowV22, "state_token"> & {
     assignments: AssignmentRow[];
     articles: PublicMatchdayPhysicalArticleRow[];
+    club_calls?: Pick<PublicMatchdayPhysicalArticleRow, "id" | "slug" | "label" | "club_ids">[];
   };
   let projection: PublicProjection | undefined;
 
@@ -533,7 +540,18 @@ export async function readPublicMatchdayPhysicalSnapshot(
     ) {
       return physicalError("authority-profile-mismatch");
     }
-    if (projection) return buildPublicMatchdayPhysicalSnapshot(workspace, projection.articles);
+    if (projection) {
+      const layout = buildPublicMatchdayPhysicalSnapshot(workspace, projection.articles);
+      if (!projection.club_calls?.length) return layout;
+      const clubCalls = new Map<string, { label: string | null; clubIds: string[] }>();
+      for (const row of projection.club_calls) {
+        const slug = cleanText(row.slug);
+        if (slug && Array.isArray(row.club_ids)) {
+          clubCalls.set(`/noticias/${slug}`, { label: cleanText(row.label), clubIds: row.club_ids });
+        }
+      }
+      return clubCalls.size ? { ...layout, clubCalls } : layout;
+    }
 
     const placedSourceIds = Array.from(new Set(
       workspace.placements.map((placement) => {
@@ -550,7 +568,7 @@ export async function readPublicMatchdayPhysicalSnapshot(
 
     const articles = placedSourceIds.length > 0
       ? await fetchTable<PublicMatchdayPhysicalArticleRow>(
-          `editorial_articles?select=id,slug,status,label,title,subtitle,image_url,author,published_at,liga_opening_time&id=in.(${articleIdsFilter(
+          `editorial_articles?select=id,slug,status,label,title,subtitle,image_url,author,published_at,liga_opening_time,club_ids&id=in.(${articleIdsFilter(
             placedSourceIds,
           )})`,
         )

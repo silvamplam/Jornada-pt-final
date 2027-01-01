@@ -18,7 +18,7 @@ const actions: Record<string,string> = {
 const fields: Record<string,string> = {
   title:"Título", subtitle:"Pós-título", label:"Antetítulo", body:"Texto", author:"Assinatura pública",
   image_caption:"Legenda", image_url:"Fotografia", slug:"Endereço", status:"Estado", context:"Enquadramento",
-  published_at:"Hora de publicação",
+  published_at:"Hora de publicação", club_ids:"Clubes da peça",
 };
 const methods: Record<string,string> = {
   manual:"Entrada manual", offline_local_html:"Importação local", http_automatic_article:"Recolha automática da Mesa",

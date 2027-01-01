@@ -1,4 +1,5 @@
 export type ClubIdentity = {
+  id?: string | null;
   name?: string | null;
   short_name?: string | null;
   public_name?: string | null;

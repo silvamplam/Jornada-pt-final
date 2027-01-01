@@ -15,6 +15,8 @@ export type EditorialArticleScope = "home" | "competition" | "matchday" | "gener
 export type EditorialArticleAction = "save" | "publish";
 
 export type EditorialArticleInput = Readonly<{
+  club_ids?: string[] | null;
+  previous_club_ids?: string[] | null;
   label: string | null;
   title: string | null;
   subtitle: string | null;
@@ -43,6 +45,7 @@ export type CanonicalEditorialArticleContext = Readonly<{
 }>;
 
 export type EditorialArticlePayload = Readonly<{
+  club_ids?: string[] | null;
   title: string;
   slug: string;
   status: EditorialArticleStatus;
@@ -60,6 +63,7 @@ export type EditorialArticlePayload = Readonly<{
 }>;
 
 export type EditorialArticleInsertPayload = Readonly<{
+  club_ids?: string[];
   id: string;
   title: string;
   slug: string;
@@ -155,7 +159,7 @@ export interface EditorialArticleServiceTransport {
   readSeason(seasonId: string): Promise<SeasonContextRow | null>;
   readMatchday(matchdayId: string): Promise<MatchdayContextRow | null>;
   insertArticle(payload: EditorialArticleInsertPayload, chronicle?: EditorialChronicleChange): Promise<readonly CreatedArticleRow[]>;
-  updateArticle(articleId: string, payload: EditorialArticleUpdatePayload, chronicle?: EditorialChronicleChange): Promise<void>;
+  updateArticle(articleId: string, payload: EditorialArticleUpdatePayload, chronicle?: EditorialChronicleChange, previousClubs?: string[] | null): Promise<void>;
   syncPublishedArticleLiveSnapshots?(
     input: EditorialArticlePublishedLiveSnapshotSyncInput,
   ): Promise<void>;
@@ -365,6 +369,7 @@ async function buildPayload(
     slug,
     status: targetStatus,
     scope: editorialArticleScopeForContext(context),
+    ...(input.club_ids === undefined ? {} : { club_ids: input.club_ids }),
     label,
     author,
     subtitle,
@@ -492,7 +497,7 @@ export function createEditorialArticleService(
         ...payload,
         updated_at: transport.now(),
       };
-      await transport.updateArticle(articleId, updatePayload, options.chronicle);
+      await transport.updateArticle(articleId, updatePayload, options.chronicle, input.previous_club_ids);
       if (currentArticle.status === "published" && targetStatus === "published") {
         await transport.syncPublishedArticleLiveSnapshots?.({
           articleId,

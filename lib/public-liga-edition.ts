@@ -13,25 +13,34 @@ import type { PublicSeasonMatch } from "./public-matchday";
 
 type Match = Pick<PublicSeasonMatch, "id" | "homeTeam" | "awayTeam">;
 type Slot = { position: number; item: Item | null };
-type Link = { title: string; linkUrl?: string | null };
+type Link = { title: string; linkUrl?: string | null; clubIds?: string[] | null };
 const plain = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").trim().toLowerCase();
 const liga = /^(?:1\.?\s*a? liga|primeira liga|liga portugal(?: betclic)?|liga betclic)$/;
 
 // News distribution is independent of fixture attribution. Never use a club
 // mention to attach a score, a report or a conference to a match.
-function leagueScope(matches: readonly Match[], teams: readonly ClubIdentity[]) {
+function leagueScope(matches: readonly Match[], teams: readonly ClubIdentity[], league?: string) {
   const members = teams.length ? teams : matches.flatMap(m => [m.homeTeam, m.awayTeam].flatMap(t => t ? [t] : []));
+  const memberIds = new Set(members.flatMap(team => team.id ? [team.id] : []));
   const aboutClub = createClubScope(members);
+  const heading = league && plain(league);
+  const isHeading = (part: string) => !heading ? liga.test(part) : heading === "2a liga"
+    ? /^(?:2\.?\s*a? liga|segunda liga|liga portugal 2)$/.test(part) : part === heading;
   const domestic = (section: string) => liga.test(section) || aboutClub({ label: section });
   function accept(item: Link & { label?: string | null; timeLabel?: string; ligaEligible?: boolean }, section = "") {
-    if (item.ligaEligible || aboutClub(item)) return true;
+    // A confirmed list is exhaustive, even when a headline names a rival.
+    // "No club" still permits a story explicitly about the league itself.
+    if (item.clubIds?.length) return item.clubIds.some(id => memberIds.has(id));
     const label = plain(item.label ?? item.timeLabel ?? "").replace(/^\d{1,2}[:h]\d{2}\s*[·|–—-]?\s*/, "");
-    if (label.split(/\s*[|·]\s*/).some(part => liga.test(part))) return true;
+    if (label.split(/\s*[|·]\s*/).some(isHeading)) return true;
+    if (item.clubIds != null) return false;
+    if (league) return aboutClub(item);
+    if (item.ligaEligible || aboutClub(item)) return true;
     // A placed club story may name only the player. A section is not
     // sufficient evidence for a generic news item classified elsewhere.
     return !!section && domestic(section) && (!liga.test(section) || item.ligaEligible !== false);
   }
-  return { accept, domestic };
+  return { accept, domestic, members };
 }
 
 // Reuse the same visibility check as the cover. An unfinished or disabled
@@ -65,10 +74,21 @@ function fill<T extends Slot>(slots: readonly T[], items: Item[]): T[] {
 // Only the separate 1ª Liga tab receives this view. The desk and the cover
 // keep all their placements. Never promote stories from disabled column runs.
 export function ligaEdition(layout: Layout, matches: readonly Match[], teams: readonly ClubIdentity[] = []): Layout {
-  const { accept, domestic } = leagueScope(matches, teams);
+  const { accept, domestic, members } = leagueScope(matches, teams);
   const unique = uniqueLinks();
-  const select = (slots: readonly Slot[], section = "") => slots.flatMap(({ item }) =>
-    item && accept(item, section) && unique(item) ? [item] : []);
+  const clubCalls = new Map(layout.clubCalls);
+  // Remember excluded stories as well. A stale mention in a text call
+  // must not bring a story back after the director changed its clubs.
+  function remember(item: Item) {
+    if (item.clubIds == null) return;
+    const key = publicEditorialLinkKey(item.linkUrl);
+    if (key) clubCalls.set(key, { label: item.label, clubIds: item.clubIds });
+  }
+  const select = (slots: readonly Slot[], section = "") => slots.flatMap(({ item }) => {
+    if (!item) return [];
+    remember(item);
+    return accept(item, section) && unique(item) ? [item] : [];
+  });
   const central = select(layout.opening.slots.slice(0, 4));
   let side: Item | undefined = select(layout.opening.slots.slice(4))[0];
   const faixa = select(layout.faixa.slots);
@@ -101,11 +121,15 @@ export function ligaEdition(layout: Layout, matches: readonly Match[], teams: re
   // from previously removed stories. Do not copy the main calls below.
   for (const { zone, items } of sections) {
     const name = plain(zone.publicTitle);
-    if (!extras.length || name === "atualidade" || liga.test(name)) continue;
+    if (!extras.length || items.length >= zone.slots.length || name === "atualidade" || liga.test(name)) continue;
     const inClub = createClubScope([{ name: zone.publicTitle }]);
+    const zoneIds = new Set(extras.some(item => item.clubIds?.length) ? members.flatMap(member =>
+      member.id && createClubScope([member])({label: zone.publicTitle}) ? [member.id] : []) : []);
     for (let i=0; i<extras.length && items.length < zone.slots.length;) {
-      if (inClub(extras[i])) items.push(...extras.splice(i,1));
-      else i++;
+      const item = extras[i];
+      if (item.clubIds == null ? inClub(item) : item.clubIds.some(id => zoneIds.has(id))) {
+        items.push(...extras.splice(i,1));
+      } else i++;
     }
   }
   const current = sections.find(s => plain(s.zone.publicTitle) === "atualidade");
@@ -139,9 +163,11 @@ export function ligaEdition(layout: Layout, matches: readonly Match[], teams: re
   // The desk assigns the story directly to this round's video block.
   // A generic heading is valid there. Only the story can be filtered out.
   const active = layout.video.active && layout.blocks.some(block => block.kind === "video");
-  const keepHighlight = active && highlight && unique(highlight);
+  if (active && highlight) remember(highlight);
+  const keepHighlight = active && highlight && (highlight.clubIds == null || accept(highlight)) && unique(highlight);
   return {
     ...layout, opening: { slots }, settings: projectedHeadlineSettings(slots),
+    ...(clubCalls.size ? {clubCalls} : {}),
     faixa: { ...layout.faixa, slots: fill(layout.faixa.slots, faixa) },
     zones, blocks,
     latest: destination.kind === "zone" && !retained.has(destination.zoneId)
@@ -159,7 +185,13 @@ export function ligaLatest<T extends Link & { timeLabel: string }>(
   for (const { item } of layout.opening.slots) if (item) unique(item);
   const known = new Set(layout.zones.flatMap(zone => zone.slots.flatMap(({item}) =>
     item ? [publicEditorialLinkKey(item.linkUrl)] : [])));
-  return items.filter(item => (known.has(publicEditorialLinkKey(item.linkUrl)) || accept(item)) && unique(item));
+  return items.filter(item => {
+    const key = publicEditorialLinkKey(item.linkUrl);
+    if (!key) return false;
+    const choice = layout.clubCalls?.get(key);
+    if (choice) return accept({ ...item, clubIds: choice.clubIds, label: choice.label ?? "" }) && unique(item);
+    return ((item.clubIds == null && known.has(key)) || accept(item)) && unique(item);
+  });
 }
 
 const lisbon = new Intl.DateTimeFormat("pt-PT", {
@@ -196,11 +228,10 @@ export function leagueGroups(items: readonly Item[], title: string) {
 // On other league tabs the Portuguese desk's generic classification is
 // irrelevant. Use only that season's clubs and the league's own heading.
 export function storiesForLeague(layout: Layout, teams: readonly ClubIdentity[], league: string) {
-  const aboutClub = createClubScope(teams);
+  const { accept } = leagueScope([], teams, league);
   const unique = uniqueLinks();
   const select = (slots: readonly Slot[]) => slots.flatMap(({item}) =>
-    item && (aboutClub(item) || plain(item.label ?? "").split(/\s*[|·]\s*/).includes(plain(league)))
-      && unique(item) ? [item] : []);
+    item && accept(item) && unique(item) ? [item] : []);
   const {active,highlight} = layout.video;
   return [
     ...select(layout.opening.slots), ...select(layout.faixa.slots),

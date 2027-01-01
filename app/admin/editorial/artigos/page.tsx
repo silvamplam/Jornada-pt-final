@@ -165,6 +165,8 @@ function pageMessage(params: Awaited<NonNullable<PageProps["searchParams"]>>) {
     "duplicate-slug": "Já existe um artigo com esse endereço.",
     "invalid-context": "A competição, época e jornada escolhidas não pertencem ao mesmo contexto.",
     "invalid-chronicle": "Confirma o jogo, a competição e a época em «Onde publicar». Nada foi guardado.",
+    "invalid-article-clubs": "Confirma a seleção em «Clubes da peça». Nada foi guardado.",
+    "article-clubs-changed": "A seleção de clubes foi alterada entretanto. Revê a ficha atual antes de voltar a guardar.",
     "chronicle-changed": "A ligação ao jogo mudou entretanto. Nada foi guardado. Revê a crónica do cartão em «Onde publicar».",
     "chronicle-draft-replace": "Só podes substituir outra crónica ao publicar. Para guardar o rascunho escolhe «Sem jogo associado».",
     "invalid-published-at": "A data de publicação não é válida.",

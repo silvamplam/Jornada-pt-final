@@ -622,3 +622,22 @@ test("fronteira pública é server-only e a route permanece apenas adapter HTTP"
   assert.doesNotMatch(route, /writeSupabaseAdminReturning/);
   assert.doesNotMatch(route, /function normalizeContextIds|function buildPayload/);
 });
+
+test("clubes na criação e nas correções, sem limpar a escolha em atualizações antigas ou de lote", async () => {
+  const { state, service } = fixture();
+  const clubs = ["aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"];
+  const options = { action: "save", initialPlacement: "none" } as const;
+  await service.createArticle(completeInput({ club_ids: clubs }), options);
+  assert.deepEqual(state.inserted[0].club_ids, clubs);
+  state.currentArticle = { id: ARTICLE_ID, status: "published", matchday_id: null, slug: "titulo-canonico" };
+  for (const choice of [[], null, undefined, clubs]) {
+    const row = completeInput({ club_ids: choice, previous_club_ids: clubs });
+    await service.updateArticle(ARTICLE_ID, row, options);
+    const payload = state.updated.at(-1)!.payload;
+    assert.deepEqual(payload.club_ids, choice);
+    assert.equal("club_ids" in payload, choice !== undefined);
+    assert.equal("previous_club_ids" in payload, false);
+    assert.equal(payload.published_at, row.published_at);
+    assert.equal(payload.slug, state.currentArticle.slug);
+  }
+});

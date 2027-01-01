@@ -68,15 +68,22 @@ type MatchdayContextRow = {
   season_id: string | null;
 };
 
+function writeHeaders(previousClubs?: string[] | null) {
+  const headers = articleResponsibilityHeaders();
+  if (previousClubs !== undefined) headers["x-jornada-previous-clubs"] = JSON.stringify(previousClubs);
+  return headers;
+}
+
 async function writeChronicle(
   article: EditorialArticleInsertPayload | (EditorialArticleUpdatePayload & { id: string }),
   selection: EditorialChronicleChange,
+  previousClubs?: string[] | null,
 ) {
   const rows = await writeSupabaseAdminReturning<CreatedArticleRow>(
     "rpc/save_editorial_match_chronicle",
     {
       method: "POST",
-      headers: articleResponsibilityHeaders(),
+      headers: writeHeaders(previousClubs),
       body: JSON.stringify({
         p_article: article,
         p_create: "created_at" in article,
@@ -141,16 +148,16 @@ const service = createEditorialArticleService({
     );
   },
 
-  async updateArticle(articleId, payload, chronicle) {
+  async updateArticle(articleId, payload, chronicle, previousClubs) {
     if (chronicle) {
-      await writeChronicle({ ...payload, id: articleId }, chronicle);
+      await writeChronicle({ ...payload, id: articleId }, chronicle, previousClubs);
       return;
     }
     await writeSupabaseAdmin(
       `editorial_articles?id=eq.${encodeURIComponent(articleId)}`,
       {
         method: "PATCH",
-        headers: articleResponsibilityHeaders(),
+        headers: writeHeaders(previousClubs),
         body: JSON.stringify(payload),
       },
     );

@@ -1,4 +1,5 @@
 import ChronicleTools from "./_chronicleTools";
+import ArticleClubs from "./_articleClubs";
 import { completeEditorialImagePreviews } from "@/lib/editorial-image-preview-upload";
 import {
   EDITORIAL_CONTEXT_DESTINATION,
@@ -13,6 +14,7 @@ import { singleLink, type ArticleChronicle } from "@/lib/editorial-chronicle";
 
 export type EditorialArticle = {
   id: string;
+  club_ids?: string[] | null;
   chronicle?: ArticleChronicle | ArticleChronicle[] | null;
   slug: string | null;
   title: string | null;
@@ -549,6 +551,7 @@ export function ArticleEditorForm({
             ) : null}
           </label>
 
+          <ArticleClubs key={article?.id ?? "new"} initialClubIds={article?.club_ids} />
           <div className="article-admin-publication-date article-admin-full">
             <span>Data Jornada.pt</span>
             <strong>{publicationDateLabel}</strong>

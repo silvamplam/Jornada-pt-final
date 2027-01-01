@@ -175,3 +175,77 @@ test("os separadores mostram todos os destinos sem exceder as grelhas", () => {
     assert.ok(output.every(g=>g.slots.length>=4 && g.slots.length<=6));
   }
 });
+
+test("a seleção de clubes prevalece sobre título, classificação e prova sem mudar a capa", () => {
+  const benfica = { id:"slb", name:"Benfica" }, chelsea = { id:"cfc", name:"Chelsea" };
+  const source = layout([
+    { ...article("Benfica vai a Londres", "1ª Liga", true), clubIds: ["cfc"] },
+    { ...article("Pavlidis marcou tantos golos como há dois anos", "Serie A", false), clubIds: ["slb"] },
+    { ...article("Negócio de janeiro", "Transferências", false), clubIds: ["slb", "cfc"] },
+  ], [zone("Benfica", { ...article("Reforço do Benfica", "Benfica", true), clubIds: ["cfc"] })]);
+  const saved = structuredClone(source);
+  const result = ligaEdition(source, [], [benfica]);
+  const home = result.opening.slots.flatMap(slot => slot.item?.title ?? []);
+  assert.deepEqual(home, ["Pavlidis marcou tantos golos como há dois anos", "Negócio de janeiro"]);
+  assert.equal(result.zones.length, 0);
+  const abroad = storiesForLeague(source, [chelsea], "Premier League");
+  assert.deepEqual(abroad.map(item=>item.title), ["Benfica vai a Londres", "Negócio de janeiro", "Reforço do Benfica"]);
+  assert.equal(abroad[1].linkUrl, result.opening.slots[1].item?.linkUrl);
+  assert.deepEqual(storiesForLeague(source, [{id:"como",name:"Como"}], "Serie A"), []);
+  assert.deepEqual(source, saved);
+});
+
+test("nenhum clube só permite o nome explícito da prova, null e ausência mantêm a inferência", () => {
+  const benfica = {id:"slb", name:"Benfica"}, chelsea = {id:"cfc", name:"Chelsea"};
+  const source = layout([
+    { ...article("Benfica e Chelsea", "Benfica", true), clubIds: [] },
+    { ...article("Alteração do regulamento", "1.ª Liga | Regulamento", false), clubIds: [] },
+    { ...article("Novo calendário", "Premier League | Calendário"), clubIds: [] },
+    { ...article("Confirmado", "Benfica | Taça da Liga"), clubIds: null },
+    article("Sem escolha", "Benfica | Formação"),
+  ], [zone("Benfica", { ...article("Futebol", "Taça de Portugal", true), clubIds: [] })]);
+  const result = ligaEdition(source, [], [benfica]);
+  assert.deepEqual(result.opening.slots.flatMap(slot => slot.item?.title ?? []),
+    ["Alteração do regulamento", "Confirmado", "Sem escolha"]);
+  assert.deepEqual(result.zones, []);
+  assert.deepEqual(storiesForLeague(source, [chelsea], "Premier League").map(item=>item.title), ["Novo calendário"]);
+});
+
+test("as chamadas mantêm a escolha do artigo mesmo quando este saiu da abertura filtrada", () => {
+  const teams = [{id:"slb",name:"Benfica"}];
+  const source = layout([
+    { ...article("Chelsea", "Benfica", true), clubIds: ["cfc"] },
+    { ...article("Sem clube", "Benfica", true), clubIds: [] },
+  ], []);
+  const videoStory = { ...article("Vídeo", "Benfica"), clubIds: ["cfc"] };
+  const edition = ligaEdition({
+    ...source, video: { ...source.video, active:true, highlight:videoStory },
+    blocks: [{ kind:"video", blockId:"resumos", sortOrder:1 }],
+    clubCalls: new Map([
+      ["/noticias/transferencia", {label:"Mercado",clubIds:["slb"]}],
+      ["/noticias/aviso", {label:"1ª Liga",clubIds:[]}],
+      ["/noticias/sem-clube", {label:null,clubIds:[]}],
+    ]),
+  }, [], teams);
+  assert.equal(edition.video.active, true);
+  assert.equal(edition.video.highlight, null);
+  const rows = [
+    {title:"Benfica", linkUrl:"https://www.jornada.pt/noticias/Chelsea?ref=x", timeLabel:"1ª Liga"},
+    {title:"Benfica e o mercado", linkUrl:"/noticias/Sem clube", timeLabel:"1ª Liga"},
+    {title:"Vídeo Benfica", linkUrl:videoStory.linkUrl, timeLabel:"1ª Liga"},
+    {title:"Avançado a caminho", linkUrl:"/noticias/transferencia", timeLabel:"12:05 · Mercado"},
+    {title:"Calendário", linkUrl:"/noticias/aviso", timeLabel:"12:04"},
+    {title:"Futebol", linkUrl:"/noticias/sem-clube", timeLabel:"12:03 · 1ª Liga"},
+  ];
+  assert.deepEqual(ligaLatest(rows, edition, [], teams).map(item=>item.title), ["Avançado a caminho", "Calendário"]);
+});
+
+test("um clube participante pode estar fora da ronda e os jogos suprem só a ausência da lista da época", () => {
+  const game = [{ id:"derbi", homeTeam:{id:"slb",name:"Benfica"}, awayTeam:{id:"scp",name:"Sporting"} }] as PublicSeasonMatch[];
+  const source = layout([{ ...article("Primeira", "Mercado"), clubIds:["slb"] },
+    { ...article("Segunda", "Mercado"), clubIds:["braga"] }], []);
+  const ids = (edition:Layout) => edition.opening.slots.flatMap(s=>s.item?.id ?? []);
+  assert.deepEqual(ids(ligaEdition(source, game)), ["Primeira"]);
+  assert.deepEqual(ids(ligaEdition(source, game, [{id:"braga",name:"Braga"}])), ["Segunda"]);
+  assert.deepEqual(ids(ligaEdition(source, game, [{id:"slb"},{id:"scp"},{id:"braga"}])), ["Primeira","Segunda"]);
+});
