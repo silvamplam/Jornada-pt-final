@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { materializeEditorialVisualFamilySlots } from "./editorial-visual-families";
-import { leagueGroups, leagueReserve, ligaEdition, ligaLatest, storiesForLeague } from "./public-liga-edition";
+import { leagueGroups, leagueReserve, ligaEdition, ligaLatest, remainingLeagueStories, storiesForLeague, type LeagueArchiveRow } from "./public-liga-edition";
 import type { PublicSeasonMatch } from "./public-matchday";
 import type {
   PublicMatchdayPhysicalItem as Item, PublicMatchdayPhysicalSnapshot as Layout,
@@ -248,4 +248,36 @@ test("um clube participante pode estar fora da ronda e os jogos suprem só a aus
   assert.deepEqual(ids(ligaEdition(source, game)), ["Primeira"]);
   assert.deepEqual(ids(ligaEdition(source, game, [{id:"braga",name:"Braga"}])), ["Segunda"]);
   assert.deepEqual(ids(ligaEdition(source, game, [{id:"slb"},{id:"scp"},{id:"braga"}])), ["Primeira","Segunda"]);
+});
+
+test("o arquivo é independente dos lugares da capa e das grelhas, sem limite nem repetição de URL", () => {
+  const teams = [{id:"slb", name:"Benfica"}];
+  const rows: LeagueArchiveRow[] = Array.from({length:306}, (_,i) =>
+    ["n"+i, "O mesmo título", "Benfica", null, null] as const);
+  const links = ["https://jornada.pt/noticias/n0?ref=capa", "/noticias/n2/", null];
+  const result = remainingLeagueStories([...rows, rows[1]], teams, "1ª Liga", links);
+  assert.equal(result.length, 304);
+  assert.deepEqual(result.map(article => article.linkUrl),
+    rows.filter(([slug]) => !["n0", "n2"].includes(slug)).map(([slug]) => "/noticias/"+slug));
+  assert.equal("clubIds" in result[0], false);
+});
+
+test("em cada separador a mesma notícia aparece na grelha ou no arquivo e mantém o endereço", () => {
+  const rows: LeagueArchiveRow[] = [
+    ["dupla", "Negócio", "Mercado", null, ["slb","cfc"]],
+    ["b", "Benfica B vence o dérbi", "2ª Liga", null, ["slb-b"]],
+    ["foz", "Homenagem", "Taça da AF Porto", null, []],
+    ["comparacao", "Pavlidis marcou tantos como antes", "Benfica", null, ["slb"]],
+    ["prova", "Nova data", "Premier League | Regulamento", null, []],
+    ["jogos", "Sete jogos na Premier League", "Inglaterra | 17.ª jornada", null, null],
+    ["liga", "Liga pede audiência", "LIGA | Publicidade", null, null],
+    ["fora", "A final", "Liga dos Campeões asiática", null, null],
+  ];
+  const inTab = (name:string, id:string, league:string, visible:string[]=[]) =>
+    remainingLeagueStories(rows, [{id,name}], league, visible).map(story=>story.linkUrl);
+  assert.deepEqual(inTab("Benfica","slb","1ª Liga",["/noticias/dupla"]), ["/noticias/comparacao","/noticias/liga"]);
+  assert.deepEqual(inTab("Benfica B","slb-b","2ª Liga"), ["/noticias/b","/noticias/liga"]);
+  assert.deepEqual(inTab("Chelsea","cfc","Premier League"), ["/noticias/dupla","/noticias/prova","/noticias/jogos"]);
+  assert.deepEqual(inTab("Como","como","Serie A"), []);
+  assert.deepEqual(inTab("Porto","fcp","1ª Liga"), ["/noticias/liga"]);
 });

@@ -34,6 +34,14 @@ function leagueScope(matches: readonly Match[], teams: readonly ClubIdentity[], 
     const label = plain(item.label ?? item.timeLabel ?? "").replace(/^\d{1,2}[:h]\d{2}\s*[·|–—-]?\s*/, "");
     if (label.split(/\s*[|·]\s*/).some(isHeading)) return true;
     if (item.clubIds != null) return false;
+    // Older round previews sometimes put the competition in the title.
+    // "Liga" acting as the Portuguese organiser concerns both divisions.
+    if ((!heading || heading === "2a liga") && /^liga\s*[|·]/.test(label)
+        && /^liga\s/.test(plain(item.title))) return true;
+    if (heading && /\bjornada\b/.test(label)) {
+      const title = " " + plain(item.title).replace(/[^a-z0-9]+/g, " ") + " ";
+      if (title.includes(" " + heading + " ")) return true;
+    }
     if (league) return aboutClub(item);
     if (item.ligaEligible || aboutClub(item)) return true;
     // A placed club story may name only the player. A section is not
@@ -238,4 +246,28 @@ export function storiesForLeague(layout: Layout, teams: readonly ClubIdentity[],
     ...visibleZones(layout).flatMap(zone => select(zone.slots)),
     ...(active && highlight && layout.blocks.some(b=>b.kind==="video") ? select([{position:1,item:highlight}]) : []),
   ];
+}
+
+// Compact rows from read_public_league_archive_v1, newest first. The server
+// keeps the club IDs and sends only the selected public links to the reader.
+export type LeagueArchiveRow = readonly [
+  slug: string, title: string, label: string | null, publishedAt: string | null, clubIds: string[] | null,
+];
+
+export function remainingLeagueStories(
+  rows: readonly LeagueArchiveRow[], teams: readonly ClubIdentity[], league: string,
+  displayed: readonly (string | null | undefined)[],
+) {
+  if (!rows.length) return [];
+  const { accept } = leagueScope([], teams, league === "1ª Liga" ? undefined : league);
+  // A repeated title is not a repeated article. Deduplicate only against
+  // links that actually appear in the target tab, never against all of Hoje.
+  const seen = new Set(displayed.map(publicEditorialLinkKey));
+  return rows.flatMap(([slug, title, label, publishedAt, clubIds]) => {
+    const linkUrl = "/noticias/" + slug.trim();
+    const key = publicEditorialLinkKey(linkUrl);
+    if (!key || seen.has(key) || !accept({ title, label, clubIds })) return [];
+    seen.add(key);
+    return [{ linkUrl, title, label, publishedAt }];
+  });
 }

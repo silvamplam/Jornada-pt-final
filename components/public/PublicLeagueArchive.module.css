@@ -1,0 +1,88 @@
+.archive {
+  width: min(100%, 1200px);
+  margin: clamp(28px, 4vw, 48px) auto 0;
+  scroll-margin-top: 156px;
+  color: var(--edition-ink, #123457);
+  font: 400 14px/1.4 "Jornada Papel Texto", Arial, sans-serif;
+  border-top: 2px solid currentColor;
+}
+
+.archive h2 {
+  margin: 14px 0 12px;
+  font: 700 clamp(20px, 2vw, 25px)/1.2 "Jornada Papel Titulo", Georgia, serif;
+  letter-spacing: -.025em;
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(24px, 3vw, 44px);
+}
+
+.list > li {
+  border-top: 1px solid var(--edition-rule, #b6c3ce);
+}
+
+.list > li:only-child {
+  grid-column: 1 / -1;
+}
+
+.list a {
+  display: block;
+  padding: 12px 0 14px;
+  font-size: 12px;
+  color: #465666;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.list time {
+  display: inline-block;
+  margin-right: 10px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.list time strong {
+  margin-left: 4px;
+  color: #c40012;
+}
+
+.label {
+  font-weight: 700;
+}
+
+.title {
+  display: block;
+  margin-top: 4px;
+  color: #101d2a;
+  font: 700 clamp(16px, 1.36vw, 18px)/1.25 "Jornada Papel Titulo", Georgia, serif;
+  letter-spacing: -.025em;
+}
+
+.list a:is(:hover, :focus-visible) .title,
+.more summary:hover {
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
+.more summary {
+  padding: 12px 0;
+  border-top: 1px solid var(--edition-rule, #b6c3ce);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.more:not([open]) summary span:last-child,
+.more[open] summary span:first-child {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

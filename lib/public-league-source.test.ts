@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readLeagueSource } from "./public-league-source.server";
+import { readLeagueArchive, readLeagueSource } from "./public-league-source.server";
 import type { PublicMatchdayPhysicalSnapshot } from "./public-matchday-physical";
 
 const id = "00000001-0000-4000-8000-000000000001";
@@ -28,7 +28,7 @@ test("lê só a jornada gerida da época da capa e o respetivo RPC público, com
     await deps!.fetchTable!(`rpc/read_public_layout_v1?p_matchday_id=${round}`);
     await deps!.fetchTable!("rpc/read_matchday_live_layout_workspace_v22");
     return layout;
-  });
+  }, AbortSignal.timeout(1500), async () => []);
   assert.equal(source, layout);
   assert.equal(paths.length, 2);
   const query = new URLSearchParams(paths[0].split("?")[1]);
@@ -62,4 +62,39 @@ test("o suplemento termina mesmo que o leitor não responda ao cancelamento", as
     return new Promise<never>(() => {});
   }, controller.signal);
   assert.equal(await pending, null);
+});
+
+test("as duas leituras usam a mesma jornada e a segunda só transfere alterações", async () => {
+  const prior = { ...process.env };
+  try {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://league-archive.test";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "local-test";
+    const revision = "a".repeat(32);
+    const payload = [["a", "Reforço", "Benfica", null, ["slb"]]];
+    const path = "rpc/read_public_league_archive_v1?p_matchday_id=" + id;
+    const paths: string[] = [];
+    const read = async <T>(url: string, signal?: AbortSignal) => {
+      if (url.startsWith("seasons?")) return [season] as T[];
+      assert.ok(signal);
+      paths.push(url);
+      return [{ revision, payload: url === path ? payload : null }] as T[];
+    };
+    const source = await readLeagueSource(read, async round => {
+      assert.equal(round, id);
+      return layout;
+    });
+    assert.deepEqual(source?.archive, payload);
+    assert.deepEqual(await readLeagueArchive(id, read), payload);
+    assert.deepEqual(paths, [path, path + "&p_known=" + revision]);
+    const failed = async <T>(): Promise<T[]> => { throw new Error("offline"); };
+    assert.deepEqual(await readLeagueArchive(id, failed), []);
+    assert.deepEqual(await readLeagueArchive(id, read, AbortSignal.abort()), []);
+    assert.equal(paths.length, 2);
+    assert.equal("archive" in layout, false);
+  } finally {
+    for (const key of ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]) {
+      if (prior[key] === undefined) delete process.env[key];
+      else process.env[key] = prior[key];
+    }
+  }
 });
