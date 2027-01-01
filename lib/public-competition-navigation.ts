@@ -23,6 +23,7 @@ export type PublicCompetitionNavigationLogoVariant =
   | "liga-portugal-horizontal"
   | "liga-portugal-2-horizontal"
   | "serie-a-enilive"
+  | "serie-a-horizontal"
   | "bundesliga"
   | "ligue-1"
   | "laliga-horizontal"
@@ -135,36 +136,56 @@ export function resolvePublicCompetitionLogoPresentation(
     : null;
 }
 
-// Official negative assets are used only on competition mastheads.
-// Other navigation surfaces retain their positive artwork.
+// Dark mastheads have a single landscape slot. Use the horizontal artwork
+// here only. Keep the positive navigation marks and the database untouched.
+const MASTHEAD_LOGOS: Readonly<Record<string, PublicCompetitionNavigationLogoPresentation>> = {
+  "liga-portugal": {
+    logoUrl: "/brand/competitions/navigation/liga-portugal-betclic-horizontal.svg",
+    variant: "liga-portugal-horizontal",
+    intrinsicWidth: 301,
+    intrinsicHeight: 58
+  },
+  "liga-portugal-2": {
+    logoUrl: "/brand/competitions/navigation/liga-portugal-2-meu-super.svg",
+    variant: "liga-portugal-2-horizontal",
+    intrinsicWidth: 157,
+    intrinsicHeight: 40
+  },
+  "serie-a": {
+    logoUrl: "/brand/competitions/navigation/serie-a-horizontal.svg",
+    variant: "serie-a-horizontal",
+    intrinsicWidth: 230,
+    intrinsicHeight: 86
+  },
+  bundesliga: {
+    logoUrl: "/brand/competitions/navigation/bundesliga-horizontal.svg",
+    variant: "bundesliga",
+    intrinsicWidth: 157,
+    intrinsicHeight: 32
+  },
+  "ligue-1": {
+    logoUrl: "/brand/competitions/navigation/ligue-1-mcdonalds-horizontal.svg",
+    variant: "ligue-1",
+    intrinsicWidth: 148,
+    intrinsicHeight: 36
+  },
+  "premier-league": {
+    logoUrl: "/brand/competitions/navigation/premier-league-negative.svg",
+    variant: "premier-league-lockup",
+    intrinsicWidth: 248,
+    intrinsicHeight: 106
+  },
+  "la-liga": {
+    logoUrl: "/brand/competitions/navigation/laliga-lockup-negative.svg",
+    variant: "laliga-horizontal",
+    intrinsicWidth: 190,
+    intrinsicHeight: 40
+  }
+};
+
 export function resolvePublicCompetitionMastheadLogoPresentation(
   competition: PublicCompetitionMenuItem | null
 ): PublicCompetitionNavigationLogoPresentation | null {
-  const presentation = resolvePublicCompetitionLogoPresentation(competition);
-  if (!presentation) return null;
-  if (competition?.slug === "ligue-1") {
-    return {
-      ...presentation,
-      logoUrl: "/brand/competitions/navigation/ligue-1-negative.png",
-      intrinsicWidth: 60,
-      intrinsicHeight: 99
-    };
-  }
-  if (competition?.slug === "premier-league") {
-    return {
-      ...presentation,
-      logoUrl: "/brand/competitions/navigation/premier-league-negative.svg",
-      intrinsicWidth: 248,
-      intrinsicHeight: 106
-    };
-  }
-  if (competition?.slug === "la-liga") {
-    return {
-      ...presentation,
-      logoUrl: "/brand/competitions/navigation/laliga-lockup-negative.svg",
-      intrinsicWidth: 190,
-      intrinsicHeight: 40
-    };
-  }
-  return presentation;
+  if (!competition) return null;
+  return MASTHEAD_LOGOS[competition.slug] ?? resolvePublicCompetitionLogoPresentation(competition);
 }

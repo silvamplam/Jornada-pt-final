@@ -32,3 +32,13 @@ La Liga masthead text uses charcoal. Its control, active and hover backgrounds k
 - Ligue 1 McDonald's, white mark for dark headers, provided by the LFP. https://www.lfp.fr/assets/LFP_LOGOTYPE_L1_MCDONALDS_MASTER_WHITE_RVB_2abe51b6ce.png
 
 The SVG files and French PNG are unchanged. Header, active tab and season row colours are interface choices. Liga Portugal supplies #067A5E for Liga Portugal Meu Super on its competition page.
+
+## Horizontal masthead artwork (2027-01-01)
+
+The seven mastheads use self-contained SVGs. The page scales each mark at its own ratio. The pre-existing Premier League and La Liga vectors remain in use. Positive navigation assets remain separate.
+
+- `liga-portugal-betclic-horizontal.svg` uses the white horizontal paths on page 8 of [Liga Portugal's brand manual](https://www.ligaportugal.pt/backoffice/assets/LP_Betclic2025_26_Manual_Normas_AF_RBG_8a995cbea4.pdf).
+- `liga-portugal-2-meu-super.svg` uses the white horizontal paths on page 10 of the [Liga Portugal Meu Super brand book](https://www.ligaportugal.pt/backoffice/assets/V02_Lg_LP_224_Meu_Super_Brand_Book_AF_b1873b1919.pdf).
+- `ligue-1-mcdonalds-horizontal.svg` contains the white wordmark and gold arches from the first page of the [LFP 2026/27 dark calendar](https://www.lfp.fr/assets/L1_MD_2627_CALENDRIER_SOMBRE_920e8f5afd.pdf).
+- `serie-a-horizontal.svg` uses the institutional symbol, SERIE A lettering and flag from the cover of the [Lega Serie A 2026/27 regulations](https://images.legaseriea.it/image/private/fl_attachment/prd/aegoankwttfmjaamki5o.pdf). The side-by-side arrangement and white lettering on blue are a Jornada.pt adaptation. Gradients have been optimised for the web. The existing Enilive badge remains available on other surfaces.
+- `bundesliga-horizontal.svg` uses the player and lettering paths from `bundesliga.svg` above, arranged side by side in white against the red masthead. This horizontal presentation is a Jornada.pt adaptation.

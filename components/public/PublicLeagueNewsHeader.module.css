@@ -243,22 +243,21 @@
   object-fit: contain;
 }
 
-.competitionIdentity img[data-variant="premier-league-lockup"] {
-  width: 60.8px;
-}
-
-/* Bound the vertical marks by the second row, independently of their aspect ratio. */
-.competitionIdentity img:is([data-variant="serie-a-enilive"], [data-variant="bundesliga"], [data-variant="ligue-1"]) {
+/* Equalise the visual weight of wide wordmarks and taller symbols without
+   stretching the artwork or displacing the table link or the centred title. */
+.competitionIdentity img[data-variant]:not([data-variant="fallback"]) {
   display: block;
-  width: auto;
-  height: 40px;
+  width: min(var(--mark-width), 14vw);
+  height: auto;
 }
 
-.competitionIdentity img[data-variant="bundesliga"] {
-  background: #fff;
-  box-sizing: border-box;
-  padding: 2px;
-}
+.competitionIdentity img[data-variant="liga-portugal-horizontal"] { --mark-width: 134px; }
+.competitionIdentity img[data-variant="liga-portugal-2-horizontal"] { --mark-width: 112px; }
+.competitionIdentity img[data-variant="premier-league-lockup"] { --mark-width: 88px; }
+.competitionIdentity img[data-variant="laliga-horizontal"] { --mark-width: 120px; }
+.competitionIdentity img[data-variant="serie-a-horizontal"] { --mark-width: 104px; }
+.competitionIdentity img[data-variant="bundesliga"] { --mark-width: 154px; }
+.competitionIdentity img[data-variant="ligue-1"] { --mark-width: 116px; }
 
 .topStack :global(.public-site-actions) {
   display: flex;
@@ -598,9 +597,9 @@
   .days { font-size: clamp(18px, 4.2vw, 25px); }
   .fullDate { max-width: 30vw; }
   .competitionIdentity img { width: 68px; }
-  .competitionIdentity img[data-variant="premier-league-lockup"] { width: 54px; }
-  .competitionIdentity img:is([data-variant="serie-a-enilive"], [data-variant="bundesliga"], [data-variant="ligue-1"]) {
-    height: 32px;
+  .competitionIdentity img[data-variant]:not([data-variant="fallback"]) {
+    width: min(var(--mark-width), 32vw);
+    max-height: 36px;
   }
 }
 
@@ -663,32 +662,36 @@
   .topStack :global(.public-matchday-leg-nav) { gap: 24px; }
 }
 
-/* Edição on phones keeps the league switcher and table available below the
-   date, even though the narrow design has just one row for the identity. */
+/* The league row needs the full phone width on both covers and stories. */
 @media (max-width: 799px) {
-  main:global(.public-matchday-shell) > .topStack:has(.number) {
+  :is(main:global(.public-matchday-shell), :global(.news-article-shell)) > .topStack:has(.number) {
     --brand-row-height: clamp(67px, 13vw, 77px);
     --title-row: calc(var(--brand-row-height) + 44px);
   }
 
-  main:global(.public-matchday-shell) > .topStack:has(.number) .matchdayBrand {
+  :is(main:global(.public-matchday-shell), :global(.news-article-shell)) > .topStack:has(.number) .matchdayBrand {
     width: min(44vw, 204px, 96%);
     grid-area: 1 / 1;
     justify-self: start;
   }
 
-  main:global(.public-matchday-shell) > .topStack:has(.number) :is(.number, .context) {
+  :is(main:global(.public-matchday-shell), :global(.news-article-shell)) > .topStack:has(.number) :is(.number, .context) {
     grid-row: 1;
   }
 
-  main:global(.public-matchday-shell) > .topStack:has(.number) :global(nav[data-message-ticker="false"]) {
+  :is(main:global(.public-matchday-shell), :global(.news-article-shell)) > .topStack:has(.number) :global(nav[data-message-ticker="false"]) {
     grid-area: 2 / 1 / 3 / -1;
     width: 100%;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: fit-content(53%) minmax(0, 1fr) auto;
   }
 
-  main:global(.public-matchday-shell) > .topStack:has(.number) :global(nav[data-message-ticker="false"]) > :first-child {
+  :is(main:global(.public-matchday-shell), :global(.news-article-shell)) > .topStack:has(.number) :global(nav[data-message-ticker="false"]) > :first-child {
     grid-column: 1;
+  }
+
+  :is(main:global(.public-matchday-shell), :global(.news-article-shell)) > .topStack:has(.number) .competitionIdentity {
+    justify-self: end;
+    max-width: calc(100% - 8px);
   }
 }
 

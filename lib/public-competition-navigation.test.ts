@@ -223,7 +223,7 @@ test("resolve dinamicamente a competicao ativa e troca o respetivo emblema", asy
   assert.deepEqual(
     officialFixtures.map((competition) => resolvePublicCompetitionMastheadLogoPresentation(competition)?.logoUrl),
     [
-      "/brand/competitions/navigation/liga-portugal-betclic-horizontal.png",
+      "/brand/competitions/navigation/liga-portugal-betclic-horizontal.svg",
       "/brand/competitions/navigation/laliga-lockup-negative.svg",
       "/brand/competitions/navigation/premier-league-negative.svg"
     ]
@@ -259,6 +259,26 @@ test("resolve dinamicamente a competicao ativa e troca o respetivo emblema", asy
   assert.equal(ligaPortugalAsset.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
   assert.equal(laligaAsset.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
   assert.match(premierLeagueAsset.toString("utf8", 0, 200), /<svg\b/);
+});
+
+test("os sete cabeçalhos usam vetores horizontais autónomos, sem miniaturas nem deformação", async () => {
+  const styles = await readFile(new URL("../components/public/PublicLeagueNewsHeader.module.css", import.meta.url), "utf8");
+  for (const slug of ["liga-portugal", "liga-portugal-2", "premier-league", "la-liga", "serie-a", "bundesliga", "ligue-1"]) {
+    const mark = resolvePublicCompetitionMastheadLogoPresentation({ ...competitionFixtures[0], slug })!;
+    assert.match(mark.logoUrl, /^\/brand\/competitions\/navigation\/[\w-]+\.svg$/);
+    const asset = await readFile(new URL("../public" + mark.logoUrl, import.meta.url), "utf8");
+    const svg = load(asset, { xml: true });
+    assert.equal(svg("svg").length, 1, slug);
+    assert.ok(svg("path").length, slug);
+    assert.equal(svg("image, script, foreignObject, text").length, 0, slug);
+    assert.doesNotMatch(asset, /(?:href\s*=\s*["'](?!#)|url\(\s*["']?(?:https?:|data:))/i);
+    const [, , width, height] = svg("svg").attr("viewBox")!.trim().split(/[\s,]+/).map(Number);
+    assert.ok(width / height > 2, slug);
+    assert.ok(Math.abs((mark.intrinsicWidth / mark.intrinsicHeight) / (width / height) - 1) < 0.001, slug);
+    const style = cssRule(styles, `.competitionIdentity img[data-variant="${mark.variant}"]`);
+    const display = Number(style.match(/--mark-width:\s*(\d+)px/)?.[1]);
+    assert.ok(display >= 86 && display * height / width <= 40, slug);
+  }
 });
 
 test("faz fallback para texto e esconde apenas imagens vazias ou com erro", async () => {
