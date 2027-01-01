@@ -9,7 +9,7 @@ import {intervalSummary} from "./liga-match-interval";
 import {runLigaAutomation} from "./liga-match-runner";
 import {originalTime} from "./liga-photo-time";
 
-const m:Fixture={home:"Braga",away:"Académico de Viseu",kickoff_at:"2026-12-22T18:45Z",round_no:15,
+const m:Fixture={competition_slug:"liga-portugal",home:"Braga",away:"Académico de Viseu",kickoff_at:"2026-12-22T18:45Z",round_no:15,
   id:"m",matchday_id:"round",season:"2026/27",status:"live",home_score:1,away_score:0,live_revision:4,
   minute:69,live_base_minute:69,is_clock_running:true,live_started_at:"2026-12-22T20:11Z"};
 const feed={event:"100022",home:"10",away:"20",kickoff:Date.parse(m.kickoff_at)};

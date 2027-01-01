@@ -8,7 +8,7 @@ import { publishedCopyFor } from "./liga-match-copy";
 import { runLigaAutomation } from "./liga-match-runner";
 
 const story={id:"art",label:"DIRETO | Braga-Porto",version:"antes"};
-const fixture:Fixture={home:"Braga",away:"FC Porto",kickoff_at:"2026-12-22T18:45Z",round_no:15,
+const fixture:Fixture={competition_slug:"liga-portugal",home:"Braga",away:"FC Porto",kickoff_at:"2026-12-22T18:45Z",round_no:15,
   id:"m",matchday_id:"round",season:"2026/27",status:"live",home_score:0,away_score:0,live_revision:3,
   minute:27,live_base_minute:27,is_clock_running:true,live_started_at:"2026-12-22T19:12Z",
   coverage:{article:"art",ready:true},stories:[story],archive:[{...story,image:"image",caption:"Arquivo"}]};

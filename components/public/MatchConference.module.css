@@ -1,15 +1,15 @@
 .trigger {
   position: absolute;
   z-index: 3;
-  /* At 125% the microphone centre is 41px from the card's left edge. */
-  left: calc(var(--match-card-inline-padding, 6px) + 8.6px);
+  left: 0;
   /* The edition moves the TV row below the card, independently of the rule. */
   inset-block-start: var(--edition-strip-detail-axis, calc(100% - 10px));
   translate: 0 -50%;
   appearance: none;
-  display: block;
+  display: grid;
+  place-items: center;
   box-sizing: border-box;
-  width: 34px;
+  width: 49px;
   height: 28px;
   padding: 0;
   margin: 0;
@@ -18,22 +18,15 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   text-decoration: none;
-  color: #052b54;
+  font: 700 10px/1.1 "Jornada Papel Texto", Arial, sans-serif;
+  letter-spacing: -.025em;
+  text-align: center;
+  white-space: nowrap;
+  color: #19415c;
 }
-.trigger > svg {
-  /* Anchor the microphone to the row centre, independently of native
-     button layout and the rounding of a 19px icon inside a 28px hit area. */
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  translate: -50% -50%;
-  display: block;
-  width: 19px;
-  height: 19px;
-  pointer-events: none;
-}
-.trigger:hover > svg, .trigger[aria-expanded=true] > svg {
-  color: #0065bd;
+.trigger:is(:hover, :focus-visible, [aria-expanded="true"]) [data-press-label] {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .trigger:focus-visible, .choices :is(a,button):focus-visible {
   outline: 2px solid #1667c9;

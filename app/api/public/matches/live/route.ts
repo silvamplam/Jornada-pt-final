@@ -16,14 +16,14 @@ const SNAPSHOT_MS = 1_800;
 
 async function readScores(ids: string[], signal: AbortSignal) {
   const rows = await fetchSupabaseAdminTable<PublicMatchStripLiveUpdate>(
-    "matches?select=id,status,minute,live_started_at,live_base_minute,is_clock_running,home_score,away_score,live_revision" +
+    "matches?select=id,status,minute,live_started_at,live_base_minute,is_clock_running,home_score,away_score,live_revision,premier_goals" +
     `&id=in.(${ids.join(",")})&limit=${ids.length}`, signal
   );
   const requested = new Set(ids);
   const matches = rows
     .filter((row) => requested.has(row.id.toLowerCase()))
     .sort((a, b) => a.id.localeCompare(b.id));
-  const body = JSON.stringify({ matches });
+  const body = JSON.stringify({ matches }, (key,value) => key==="premier_goals" && value===null ? undefined : value);
   const etag = 'W/"' + createHash("sha256").update(body).digest("base64url") + '"';
   return { body, etag };
 }

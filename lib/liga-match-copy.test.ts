@@ -14,7 +14,7 @@ const ref = {id:"story",label,version:"2026-12-20T21:33:05Z"};
 const base = { status:"live", home_score:0, away_score:0, minute:47,
   is_clock_running:true, live_started_at:"2026-12-20T21:33:00Z", live_base_minute:47, live_revision:3 };
 const goal = {...base, away_score:1, live_revision:4};
-const match: Fixture = { ...base, status:"live", id:"fixture",matchday_id:"round",home:"Santa Clara",away:"Vitória SC",
+const match: Fixture = { ...base, competition_slug:"liga-portugal", status:"live", id:"fixture",matchday_id:"round",home:"Santa Clara",away:"Vitória SC",
   season:"2026/27",round_no:15,kickoff_at:"2026-12-20T20:30:00Z",stories:[ref] };
 
 test("só uma peça do direto, da jornada e na ordem certa", () => {
@@ -129,7 +129,7 @@ test("o golo confirmado exige uma só escrita com a versão do jogo e a versão 
     assert.equal(data.p_title,liveCopy(label,base,goal)!.title);
     return [{live_revision:4,edited:"2026-12-20T21:49:00Z"}] as T[];
   },async url=>url.includes("espn.com")?day:pages.shift()!,new Date("2026-12-20T21:49:00Z"));
-  assert.deepEqual(paths,["rpc/liga_desk_fixtures_v3","rpc/liga_score_copy_v1"]);
+  assert.deepEqual(paths,["rpc/liga_desk_fixtures_v4","rpc/liga_score_copy_v1"]);
   assert.equal(result.clocks,1);
   assert.equal(result.headlines,1);
   assert.equal(result.failedCount,0);

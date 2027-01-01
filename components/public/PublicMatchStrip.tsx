@@ -35,7 +35,7 @@ export type PublicMatchStripBroadcastChannel = {
   logo_url?: string | null;
 };
 
-export type PublicMatchStripMatch = {
+export type PublicMatchStripMatch = import("@/lib/match-coverage").CoverageFields & {
   id: string;
   scheduled_date: string | null;
   kickoff_at?: string | null;
@@ -321,7 +321,7 @@ function CompactMatchCard({
   const splitFinal = currentMatchday && visualVariant === "clean" && kind === "finished" && Boolean(chronicleHref);
   // A página aberta pode ainda ter as ligações recebidas antes do apito.
   // O estado do próprio encontro decide, mesmo nos descontos.
-  const conferences = visualVariant === "clean" && conferencePhase(match.status)
+  const conferences = match.coverage_override !== false && visualVariant === "clean" && conferencePhase(match.status)
     && match.match_press_links?.length ? match.match_press_links : null;
   const broadcastChannelName = match.broadcastChannel?.name?.trim();
   const schedule = miniCardSchedule(match);
@@ -379,6 +379,12 @@ function CompactMatchCard({
       : scheduledDateTimeMatch[1]
     : null;
   const scheduleTimeVisual = scheduledDateTimeMatch?.[2] ?? null;
+  // In mixed strips the TV row must accommodate both Pré-jogo and the channel.
+  const dateBesideTime = league && conferences && scheduledCivilDate && scheduleDateVisual
+    ? scheduleIsToday
+      ? "HOJE"
+      : [scheduledCivilDate.day, scheduledCivilDate.month].map(n => String(n).padStart(2, "0")).join("/")
+    : null;
   const hasScheduledHeaderTime = Boolean(
     visualVariant === "clean"
       && kind === "scheduled"
@@ -455,10 +461,12 @@ function CompactMatchCard({
     </span>
   ) : scheduleContent;
   const cleanHeaderContent = league ? (
-    <span className={styles.mixedStatus}>
-      <strong title={league}>{league}</strong>
+    <span className={styles.mixedStatus} data-with-date={dateBesideTime ? true : undefined}>
+      <strong title={league}>{dateBesideTime ? league.replace(" · J"," J") : league}</strong>
       <span>{confirmed ? "ÀS "+confirmed : kind === "scheduled" && scheduleTimeVisual
-        ? <time aria-label={schedule.accessible} dateTime={match.kickoff_at ?? undefined}>{scheduleTimeVisual}</time>
+        ? <time aria-label={schedule.accessible} dateTime={match.kickoff_at ?? undefined}>
+            {dateBesideTime && <span className={styles.mixedDate}>{dateBesideTime}</span>}{scheduleTimeVisual}
+          </time>
         : cleanHeaderLead ?? (kind==="finished" ? "FINAL" : kind==="halftime" ? "INT." : kind==="live" ? "DIRETO" : presentation.statusLabel.toUpperCase())}</span>
     </span>
   ) : confirmed ? (
@@ -587,7 +595,7 @@ function CompactMatchCard({
       </span>
       {visualVariant === "clean" && kind !== "finished" ? (
         <span className={styles.broadcast} data-public-match-broadcast>
-          {league && kind === "scheduled" && scheduleTimeVisual && scheduleDateVisual &&
+          {league && !dateBesideTime && kind === "scheduled" && scheduleTimeVisual && scheduleDateVisual &&
             <span className={styles.mixedDate}>{scheduleDateVisual}</span>}
           {kind === "postponed" ? (
             <span className={styles.cleanScheduledTime}>Nova data por definir</span>
@@ -619,8 +627,7 @@ function CompactMatchCard({
             : `Acompanhar ${homeFullName} – ${awayFullName}`} />
       ) : null}
       {conferences ? (
-        <MatchConference links={conferences} home={homeCompactName} away={awayCompactName}
-          textLabel={currentMatchday} />
+        <MatchConference links={conferences} home={homeCompactName} away={awayCompactName} />
       ) : null}
       {showReports && match.summary ? (
         <MatchSummaryAction
@@ -703,7 +710,8 @@ function MatchStripPanel({
                     ? coverLeagues.get(coverRound.slug) + " · J" + match.otherRound.number
                     : coverLeagues.get((match.otherRound ?? coverRound).slug)
                   : undefined)}
-                coverageHref={coverageLinks?.[match.id] ?? (match.otherRound && match.otherRound.href+"#jogo-"+match.id)}
+                coverageHref={(match.status === "scheduled" && match.otherRound ? undefined : coverageLinks?.[match.id])
+                  ?? (match.otherRound && match.otherRound.href+"#jogo-"+match.id)}
                 visualVariant={variant}
               />
             ))}

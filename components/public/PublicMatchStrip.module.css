@@ -1502,6 +1502,12 @@
 }
 .mixedStatus > strong { min-width:0; overflow:hidden; text-overflow:ellipsis }
 .mixedStatus > span { flex-shrink:0; }
+.panel .card .status > .mixedStatus[data-with-date] {
+  gap:2px;
+  margin-inline:-3px;
+  letter-spacing:-.035em;
+}
 .mixedDate {flex:none;margin-right:auto;font-size:10px;font-weight:600;white-space:nowrap}
 .mixedStatus time { font-weight:700; color:#152e43 }
+.mixedStatus time .mixedDate { margin-right:3px; color:#55646d; font-weight:500 }
 .panel .card:target { outline:2px solid #347499; outline-offset:-2px }

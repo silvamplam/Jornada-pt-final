@@ -5,7 +5,7 @@ import { confirmedSummaryPlayer, runLigaAutomation } from "./liga-match-runner";
 import { parseVsportsMatchdayDiscoveries } from "./vsports-video-summary-discovery";
 import { pendingSummaryIds } from "./public-match-strip-live-refresh";
 
-const sc: Fixture = { id: "00000000-0000-0000-0000-000000000001", season: "2026/27",
+const sc: Fixture = { competition_slug: "liga-portugal", id: "00000000-0000-0000-0000-000000000001", season: "2026/27",
   matchday_id: "j15", round_no: 15, kickoff_at: "2026-12-20T20:30:00Z",
   home: "Santa Clara", away: "Vitória SC", status: "scheduled", home_score: null, away_score: null,
   minute: null, is_clock_running: false, live_base_minute: null, live_started_at: null, live_revision: 0 };
@@ -158,7 +158,7 @@ test("duas verificações no mesmo lote, sem duplicar a leitura da mesa, a foto 
   assert.equal(rounds,2);
   assert.equal(next,1);
   assert.equal(calls.length,2);
-  assert.equal(calls[0],"rpc/liga_desk_fixtures_v3");
+  assert.equal(calls[0],"rpc/liga_desk_fixtures_v4");
   assert.match(calls[1],/live_revision=eq/);
   assert.equal(output.clocks,1);
 });

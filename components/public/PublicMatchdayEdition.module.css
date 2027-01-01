@@ -446,7 +446,7 @@
   color: #036342;
 }
 
-/* The edition shares a right edge, even with a microphone on the left. */
+/* Keep the channel aligned when Pré-jogo is on the left. */
 .edition .matchStrip article[data-public-match-card] > [data-public-match-broadcast] {
   --match-broadcast-inset: 0px;
 }
@@ -474,20 +474,6 @@
   outline: 2px solid currentColor;
   outline-offset: -2px;
 }
-.edition .matchStrip article[data-public-match-card] > [data-public-conference]:has([data-press-label]) {
-  left: 0;
-  width: 49px;
-  font: 700 10px/1.1 "Jornada Papel Texto", Arial, sans-serif;
-  letter-spacing: -.025em;
-  color: #19415c;
-  text-align: center;
-  display: grid;
-  place-items: center;
-}
-.edition .matchStrip [data-public-conference]:is(:hover, :focus-visible, [aria-expanded="true"]) [data-press-label] {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
 
 /* Once the chronicle is available, only the explicit video action plays a video. */
 .edition .matchStrip :global(.public-matchday-strip) article[data-split-final] > button[aria-haspopup="dialog"] {
@@ -511,10 +497,6 @@
 }
 .edition .matchStrip :global(.public-matchday-strip) article[data-interrupted] :is([data-public-match-team-names] > span, [data-public-match-team-score], [data-coverage-link]) {
   color: #724000;
-}
-
-.edition .matchStrip article[data-public-match-card] > [data-public-conference] {
-  left: 2px;
 }
 
 .edition .matchStrip :global(.public-matchday-strip) article[data-public-match-card] > :is(button[aria-haspopup="dialog"], a):not([data-public-conference], [data-coverage-link]) {

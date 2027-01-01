@@ -1,7 +1,9 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 import { coverBoard, followFixture, isRoundGame, withAnnouncements, type CalendarMatch } from "./public-cover";
-import { announcementCalls, fixtureForStory } from "./public-announcement-opening";
+import {
+  announcementCalls, confirmedScorers, fixtureForStory, openingLeagueGames, showLeagueCall,
+} from "./public-announcement-opening";
 import { openingScore } from "./public-opening-score";
 import { mergePublicMatchStripLiveUpdates, publicLiveMatchIds } from "./public-match-strip-live-refresh";
 
@@ -25,6 +27,55 @@ const nations:CalendarMatch = {
 const href = "/noticias/torreense-roma";
 const story = {linkUrl:href, label:"Direto | Torreense–Roma", title:"Torreense adianta-se",imageUrl:"foto"};
 const reports = {[cup.id]:href};
+
+const english: CalendarMatch = {
+  ...domestic, id: "eng", status: "live", kickoff_at: cup.kickoff_at,
+  homeTeam: {name: "Fulham", slug: "fulham"}, awayTeam: {name: "Arsenal", slug: "arsenal"},
+  home_score: 0, away_score: 1, premier_goals: [{name:"Saka", minute:13, side:"away"}],
+};
+
+test("A mesma escolha vale na Hoje e na liga, sem promoção automática das outras ligas", () => {
+  const pl = "premier-league";
+  const guest = {...english, otherRound:{...here,slug:pl}};
+  const out = {...english, id:"skipped", coverage_override:false};
+  const derby = {...english, id:"extra", awayTeam:{name:"Brentford", slug:"brentford"}};
+  const manual = {...derby,coverage_override:true};
+  assert.deepEqual(openingLeagueGames([guest,cup,domestic],here.slug,now),[guest]);
+  assert.deepEqual(openingLeagueGames([english,out,derby],pl,now),[english]);
+  assert.deepEqual(openingLeagueGames([manual,derby],"serie-a",now),[manual]);
+  assert.deepEqual(openingLeagueGames([manual,derby],pl,now),[manual]);
+  const links = {eng:"/noticias/fulham-arsenal"};
+  const placed = [{item:{title:"Golo",imageUrl:"foto",linkUrl:links.eng}}];
+  const [call] = announcementCalls([guest],[guest],links,placed,[]);
+  assert.deepEqual(call,{id:"eng",league:"Premier League",href:links.eng,onPhoto:true});
+  assert.deepEqual(announcementCalls([english],[english],links,placed,[],undefined,pl),[call]);
+  assert.deepEqual(announcementCalls([out],[out],links,[],[],undefined,pl),[]);
+});
+
+test("Da barra à abertura só após o apito e até quatro horas após o início para o final", () => {
+  const soon = {...english,status:"scheduled",kickoff_at:"2027-01-01T19:30Z"};
+  assert.deepEqual(openingLeagueGames([soon],"premier-league",now),[soon]);
+  assert.equal(showLeagueCall(soon,now),false);
+  assert.equal(showLeagueCall(english,now),true);
+  assert.equal(showLeagueCall({...english,status:"halftime"},now),true);
+  assert.equal(showLeagueCall({...english,status:"postponed"},now),false);
+  assert.equal(showLeagueCall({...english,coverage_override:false},now),false);
+  assert.equal(showLeagueCall(domestic,now),true);
+  assert.equal(showLeagueCall(domestic,now+1),false);
+  assert.equal(showLeagueCall({...domestic,kickoff_at:null},now),false);
+});
+
+test("Golos de acordo com o lado e o resultado confirmado, incluindo descontos e correções", () => {
+  assert.deepEqual(confirmedScorers(english),["Saka 13′"]);
+  const both: CalendarMatch = {...english,home_score:1,premier_goals:[
+    ...english.premier_goals!, {name:"Wilson",minute:45,added:3,side:"home"},
+  ]};
+  assert.deepEqual(confirmedScorers(both),["Saka 13′","Wilson 45+3′"]);
+  assert.deepEqual(confirmedScorers({...english,home_score:1,away_score:0}),[]);
+  assert.deepEqual(confirmedScorers({...english,away_score:0}),[]);
+  assert.deepEqual(confirmedScorers({...english,premier_goals:null}),[]);
+  assert.deepEqual(confirmedScorers({...english,premier_goals:[{name:"",minute:5,side:"away"}]}),[]);
+});
 
 test("Dois países, um único direto e nenhum efeito nas rotinas da liga", () => {
   const games = [nations,cup,domestic];

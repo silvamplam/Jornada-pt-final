@@ -8,7 +8,9 @@ import { finalAccount, matchBody } from "./liga-match-body";
 import { checkFault } from "./liga-match-evidence";
 import { scorerName } from "./liga-match-names";
 import { liveCopy, livePair, publicClub, type DeskReference } from "./liga-match-copy";
-import { clockChange, corroboratedFullTime, corroboratedGoal, dailyReports, fullSummary, key, liveReports, vsportsBoard, type Fixture, type Report } from "./liga-match-automation";
+import { clockChange, confirmedClockChange, corroboratedFullTime, corroboratedGoal, dailyReports, fullSummary, key, liveReports, vsportsBoard, type Fixture, type Report } from "./liga-match-automation";
+import { coverageSelected, type CoverageFields } from "./match-coverage";
+import { premierReports } from "./premier-feed";
 import { fixtureNumber, fixtureUrl, lineupCopy, officialSheet, previewFor } from "./liga-match-lineups";
 import { firstGoalCopy, provisionalReport, savedBicycle } from "./liga-match-report";
 import {
@@ -18,6 +20,11 @@ import {
 
 type Read = (url: string, navigation?: boolean) => Promise<string>;
 type Write = <T>(path: string, init: RequestInit) => Promise<T[]>;
+type DeskFixture = Fixture & CoverageFields & {
+  competition_slug: string;
+  home_slug: string | null;
+  away_slug: string | null;
+};
 
 const vs = "https://vsports.pt/";
 const zz = "https://www.zerozero.pt/";
@@ -295,13 +302,54 @@ async function halfStep(start:Date) {
   return Date.now()-start.getTime()<=18000 ? new Date() : null;
 }
 
+async function processPremier(matches: DeskFixture[], write: Write, read: Read, now: Date, stale: Set<string>) {
+  const result = { confirmed:0, clocks:0, failedCount:0 };
+  if (!matches.length) return result;
+  const reports = await premierReports(matches, now, read).catch(() => null);
+  if (!reports) return {...result, failedCount:matches.length};
+  await Promise.all(matches.map(async match => {
+    const report = reports.get(match.id);
+    if (!report) return;
+    result.confirmed++;
+    const change = confirmedClockChange(match, report, now);
+    const goals = (report.goals ?? []).map(({player,minute,side,added}) =>
+      ({name:player, minute, side, ...(added ? {added} : {})}));
+    // A validated list can arrive after the score. Never resend a partial
+    // report to replace the scorers of a previously confirmed result.
+    if (!change && goals.length <= (match.premier_goals?.length ?? 0)) return;
+    try {
+      const [row] = await write<{live_revision:number}>("rpc/premier_step_v1", {
+        method:"POST", body:JSON.stringify({
+          p_id:match.id, p_kickoff:match.kickoff_at, p_version:match.live_revision,
+          p_home_slug:match.home_slug, p_away_slug:match.away_slug,
+          p_phase:report.phase, p_minute:report.minute, p_home:report.home, p_away:report.away, p_goals:goals,
+        }),
+      });
+      if (!row) { stale.add(match.id); return; }
+      if (change) result.clocks++;
+      // Mirror the RPC's clock and revision before the intermediate check.
+      const running = report.phase==="live";
+      Object.assign(match, row, { status:report.phase, home_score:report.home, away_score:report.away,
+        minute:report.minute, live_base_minute:running ? report.minute : null,
+        live_started_at:running ? now.toISOString() : null, is_clock_running:running });
+      if (goals.length) match.premier_goals = goals;
+    } catch {
+      stale.add(match.id);
+      result.failedCount++;
+    }
+  }));
+  return result;
+}
+
 export async function runLigaAutomation(rawWrite: Write, read: Read = readLigaPage, now = new Date(),
   photos?: typeof import("./liga-match-photos.server").publishLivePhotos,
   next:((start:Date)=>Promise<Date|null>)|undefined=read===readLigaPage?halfStep:undefined) {
   const started = Date.now();
   const { write, paused } = monitorLiga(rawWrite);
-  const batch = await write<Fixture>("rpc/liga_desk_fixtures_v3", { method: "POST", body: "{}" });
-  const fixtures = batch.map(m => ({ ...m }));
+  const batch = await write<DeskFixture>("rpc/liga_desk_fixtures_v4", { method: "POST", body: "{}" });
+  const fixtures = batch.filter(m => (m.competition_slug === "liga-portugal" ||
+    (m.competition_slug === "premier-league" && m.home_slug && m.away_slug && m.home_slug !== m.away_slug)) &&
+    coverageSelected(m.competition_slug,m.home_slug,m.away_slug,m.coverage_override)).map(m => ({ ...m }));
   const navigation=new Map<string,Promise<string>>();
   const shared:Read=(url,stable)=>{
     if (!stable) return read(url);
@@ -309,11 +357,29 @@ export async function runLigaAutomation(rawWrite: Write, read: Read = readLigaPa
     return navigation.get(url)!;
   };
   const earlyGoals=new Map<string,number>();
-  const priorityOnly = batch.length > 0 && await shouldDefer();
+  const priorityOnly = fixtures.length > 0 && await shouldDefer();
   const defer = () => priorityOnly || paused();
-  const first=await processFixtures(fixtures,write,shared,now,photos,false,earlyGoals,defer);
-  recordLigaCycle(started, first.confirmed, batch.some(m => m.status === "live" || m.status === "halftime"));
+  const stale = new Set<string>();
+  const processBatch = async (games:DeskFixture[], at:Date, intermediate:boolean) => {
+    // Only the Portuguese branch can use Liga sheets, VSPORTS, photos and
+    // the existing editorial workflow. Share the monitored database client.
+    const [result, premier] = await Promise.all([
+      processFixtures(games.filter(m=>m.competition_slug==="liga-portugal"),write,shared,at,photos,intermediate,earlyGoals,defer),
+      processPremier(games.filter(m=>m.competition_slug==="premier-league"),write,shared,at,stale),
+    ]);
+    const domesticCount = result.consideredCount;
+    result.consideredCount = games.length;
+    result.reports += premier.confirmed;
+    result.confirmed += premier.confirmed;
+    result.clocks += premier.clocks;
+    result.failedCount += premier.failedCount;
+    return {...result,domesticCount};
+  };
+  const live=fixtures.some(m => m.status === "live" || m.status === "halftime");
+  const first=await processBatch(fixtures,now,false);
+  recordLigaCycle(started, first.confirmed, live);
   const active=fixtures.filter(m=>{
+    if (stale.has(m.id)) return false;
     const age=(now.getTime()-Date.parse(m.kickoff_at))/60000;
     if (m.status==="halftime") return age>=55 && age<=90;
     return m.status!=="finished" && (m.status==="scheduled" || m.is_clock_running) && age>=0;
@@ -322,7 +388,7 @@ export async function runLigaAutomation(rawWrite: Write, read: Read = readLigaPa
     || ("photos" in first && "changed" in first.photos && first.photos.changed)) return first;
   const again=await next(now);
   if (!again) return first;
-  const second=await processFixtures(active,write,shared,again,photos,true,earlyGoals,defer);
+  const second=await processBatch(active,again,true);
   for (const k of ["reports","boards","confirmed","clocks","headlines","editorialConflicts","chronicles","failedCount"] as const)
     first[k]+=second[k];
   for (const k of ["checked","changed","headings","failed"] as const) first.bodies[k]+=second.bodies[k];

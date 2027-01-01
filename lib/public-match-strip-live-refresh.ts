@@ -5,7 +5,7 @@ export const PUBLIC_MATCH_STRIP_MAX_MATCH_IDS = 50;
 
 const MATCH_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type PublicMatchStripLiveUpdate = {
+export type PublicMatchStripLiveUpdate = Pick<import("./match-coverage").CoverageFields,"premier_goals"> & {
   id: string;
   live_revision: number;
   status: string | null;
@@ -125,6 +125,7 @@ export function mergePublicMatchStripLiveUpdates<T extends StripMatch>(
     return {
       ...match,
       live_revision: update.live_revision,
+      ...(update.premier_goals !== undefined && {premier_goals:update.premier_goals}),
       status: update.status,
       minute: update.minute,
       live_started_at: update.live_started_at,

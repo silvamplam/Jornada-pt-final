@@ -10,6 +10,7 @@ test("uma só reconciliação em seis controlos normais e reconciliação no fec
   for (let i=0; i<6; i++) await reconcileAfterLiga(i*30000, result, send);
   assert.deepEqual(calls, ["rpc/liga_flush_classifications_v1"]);
   await reconcileAfterLiga(180000, { ...result, consideredCount: 0 }, send);
+  await reconcileAfterLiga(180000, { ...result, domesticCount: 0 }, send);
   assert.equal(calls.length, 1);
   await reconcileAfterLiga(60000, { ...result, chronicles: 1 }, send);
   assert.equal(calls.length, 2);
@@ -26,7 +27,7 @@ test("dois atrasos seguidos adiam acessórios. O marcador continua e uma escrita
     return [];
   });
   const post = { method: "POST" };
-  await api.write("rpc/liga_desk_fixtures_v3", post);
+  await api.write("rpc/liga_desk_fixtures_v4", post);
   assert.equal(api.paused(), false);
   await api.write("rpc/liga_write_body_v1", post);
   assert.equal(api.paused(), true);

@@ -1,10 +1,10 @@
 import { unstable_cache } from "next/cache";
-import { coverLeagues, competitionEdition, type CalendarMatch } from "./public-cover";
+import { coverLeagues, competitionEdition, recentSelectedResult, type CalendarMatch } from "./public-cover";
 import { preferredSeasonForCompetition } from "./public-competition-menu";
 import { fetchSupabaseAdminTable, getSupabaseServiceConfig, type SupabaseCompetition, type SupabaseSeason } from "./supabase";
 import type { PublicMatchStripTeam } from "@/components/public/PublicMatchStrip";
 
-type Row = Pick<CalendarMatch,"id"|"scheduled_date"|"kickoff_at"|"status"|"home_score"|"away_score"|"minute"|"live_revision"|"live_started_at"|"live_base_minute"|"is_clock_running"|"broadcastChannel">
+type Row = Pick<CalendarMatch,"id"|"scheduled_date"|"kickoff_at"|"status"|"home_score"|"away_score"|"minute"|"live_revision"|"live_started_at"|"live_base_minute"|"is_clock_running"|"broadcastChannel"|"match_press_links"|"coverage_override"|"premier_goals">
   & {season_id:string; round:{number:number}|null; homeTeam:PublicMatchStripTeam|null; awayTeam:PublicMatchStripTeam|null};
 type SeasonLink = {id:string;slug:string;base:string};
 const timeZone = "Europe/Lisbon";
@@ -19,7 +19,7 @@ export async function calendarWindow(seasons:SeasonLink[],day:string,read=fetchS
   const to = new Date(start+8*86400000).toISOString();
   const teams="name,public_name,short_name,code,slug,logo_url";
   const rows = await read(
-    "matches?select=id,season_id,scheduled_date,kickoff_at,status,minute,live_revision,home_score,away_score,"+
+    "matches?select=id,season_id,scheduled_date,kickoff_at,status,minute,live_revision,home_score,away_score,coverage_override,premier_goals,match_press_links,"+
     "live_started_at,live_base_minute,is_clock_running,broadcastChannel:broadcast_channels!broadcast_channel_id(name,logo_url),"+
     "round:matchdays!matchday_id(number),homeTeam:teams!home_team_id("+teams+"),awayTeam:teams!away_team_id("+teams+")"+
     "&season_id=in.("+seasons.map(s=>encodeURIComponent(s.id)).join(",")+")&matchday_id=not.is.null"+
@@ -32,13 +32,14 @@ export async function calendarWindow(seasons:SeasonLink[],day:string,read=fetchS
     const number=row.round?.number;
     if (!ref || !number || !Number.isInteger(number) || number<1 || !row.homeTeam || !row.awayTeam) return [];
     const {round,season_id,...game}=row;
-    return [{...game,matchdayNumber:number,otherRound:{slug:ref.slug,number,dates:"",
+    return [{...game,match_press_links:ref.slug === "liga-portugal" && game.match_press_links?.length
+      ? game.match_press_links : undefined,matchdayNumber:number,otherRound:{slug:ref.slug,number,dates:"",
       href:competitionEdition(ref.base+"/jornadas/"+number)}}];
   });
 }
 const cachedWindow=unstable_cache(
   async (_scope:string, seasons:SeasonLink[], day:string) => calendarWindow(seasons,day),
-  ["public-cover-window-v1"],{revalidate:300}
+  ["public-cover-window-v2"],{revalidate:300,tags:["match-coverage"]}
 );
 
 export async function coverCalendar(menu:{competitions():Promise<SupabaseCompetition[]>;seasons():Promise<SupabaseSeason[]>},
@@ -81,6 +82,6 @@ export function nearbyCalendar(games:CalendarMatch[], selectedIds:ReadonlySet<st
     if (day <= today) rounds.add(game.otherRound.href);
     return true;
   });
-  return visible.filter(game => rounds.has(game.otherRound!.href) ||
+  return visible.filter(game => rounds.has(game.otherRound!.href) || recentSelectedResult(game,nowMs) ||
     civil.format(Date.parse(game.kickoff_at!)) === nextDate);
 }

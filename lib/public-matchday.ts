@@ -19,7 +19,7 @@ export type PublicSeasonParticipant = SupabaseSeasonTeam & {
   team: SupabaseTeam | null;
 };
 
-export type PublicSeasonMatch = SupabaseMatch & {
+export type PublicSeasonMatch = SupabaseMatch & import("@/lib/match-coverage").CoverageFields & {
   match_press_links?: readonly PressLink[] | null;
   live_revision: number;
   live_started_at: string | null;
@@ -956,7 +956,7 @@ export async function getPublicMatchdayDiagnostic({
         `matches?select=season_id,matchday_id,home_team_id,away_team_id,scheduled_date,kickoff_at,status,home_score,away_score&season_id=eq.${encodeURIComponent(season.id)}&matchday_id=in.(${classificationMatchdayIds.join(",")})&limit=1000`
       )) : [],
       fetchSupabaseAdminTable<PublicSeasonMatch>(
-        `matches?select=id,competition_id,season_id,matchday_id,home_team_id,away_team_id,status,minute,live_revision,live_started_at,live_base_minute,is_clock_running,scheduled_date,kickoff_at,home_score,away_score,venue,broadcast_channel_id,match_press_links&season_id=eq.${encodeURIComponent(season.id)}&matchday_id=eq.${encodeURIComponent(matchday.id)}&order=scheduled_date.asc.nullslast,kickoff_at.asc.nullslast,id.asc&limit=1000`
+        `matches?select=id,competition_id,season_id,matchday_id,home_team_id,away_team_id,status,minute,live_revision,live_started_at,live_base_minute,is_clock_running,scheduled_date,kickoff_at,home_score,away_score,venue,broadcast_channel_id,match_press_links,coverage_override,premier_goals&season_id=eq.${encodeURIComponent(season.id)}&matchday_id=eq.${encodeURIComponent(matchday.id)}&order=scheduled_date.asc.nullslast,kickoff_at.asc.nullslast,id.asc&limit=1000`
       ),
       readMatchdayEditorial(matchday.id),
       readPublishedMatchdayHighlights(matchday.id),
@@ -1013,6 +1013,7 @@ export async function getPublicMatchdayDiagnostic({
     const broadcastChannelsById = byId(broadcastChannels);
     const matchesForMatchday = matchdayMatches.map((match) => ({
       ...match,
+      match_press_links: competition.slug === "liga-portugal" ? match.match_press_links : undefined,
       matchday,
       homeTeam: teamsById.get(match.home_team_id) ?? null,
       awayTeam: teamsById.get(match.away_team_id) ?? null,

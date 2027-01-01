@@ -4,7 +4,7 @@ import {confirmedPeriod} from "./liga-live-confirmation";
 import {runLigaAutomation} from "./liga-match-runner";
 import type {Fixture,Report} from "./liga-match-automation";
 
-const m:Fixture={home:"FC Famalicão",away:"FC Porto",kickoff_at:"2026-12-21T20:45:00Z",
+const m:Fixture={competition_slug:"liga-portugal",home:"FC Famalicão",away:"FC Porto",kickoff_at:"2026-12-21T20:45:00Z",
   season:"2026/27",round_no:15,status:"live",home_score:0,away_score:0,id:"fixture",matchday_id:"m",
   minute:17,live_started_at:"2026-12-21T20:50:24Z",live_base_minute:2,live_revision:1,is_clock_running:true};
 const link="/jogos-em-direto/128/famalicao-vs-fc-porto";

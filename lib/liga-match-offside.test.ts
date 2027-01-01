@@ -5,7 +5,7 @@ import {matchNotes, type MatchNotes} from "./liga-match-sources";
 import {runLigaAutomation} from "./liga-match-runner";
 import {corroboratedFullTime,type Fixture,type Report} from "./liga-match-automation";
 
-const game:Fixture={home:"Sporting",away:"Estoril",kickoff_at:"2026-12-22T20:45:00Z",round_no:15,
+const game:Fixture={competition_slug:"liga-portugal",home:"Sporting",away:"Estoril",kickoff_at:"2026-12-22T20:45:00Z",round_no:15,
   id:"scp-15",matchday_id:"round",season:"2026/27",status:"live",home_score:1,away_score:1,live_revision:4,
   minute:61,live_base_minute:61,is_clock_running:true,live_started_at:"2026-12-22T22:17:00Z"};
 const now=new Date("2026-12-22T22:19:45Z");
@@ -161,7 +161,7 @@ test("o fecho publica uma vez, conserva o fora de jogo e tem uma alternativa sem
         '<div class="game-report"><div class="game-report__time">57\x27</div><div class="game-report__content">'+clip+'</div></div>';
       return "";
     },end);
-    assert.deepEqual(paths,["rpc/liga_desk_fixtures_v3","rpc/liga_event_v1"]);
+    assert.deepEqual(paths,["rpc/liga_desk_fixtures_v4","rpc/liga_event_v1"]);
     assert.equal(receipt.chronicles,1);
     assert.equal(articles[0].p_label,"Sporting 2-1 Estoril");
     assert.equal(articles[0].p_title,"Luis Guilherme completa a reviravolta do Sporting");

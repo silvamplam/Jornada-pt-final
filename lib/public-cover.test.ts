@@ -120,3 +120,40 @@ test("Mantém todos os diretos, as taças e os anúncios sem repetir equipas ou 
   const foreign=coverBoard([game("pt","scheduled",1),game("en","live",-1,true),match],local,now);
   assert.deepEqual(foreign.cards.map(m=>m.id),["en","pt","two"]);
 });
+
+test("Uma escolha na Mesa substitui a regra só nesse encontro, sem alterar a jornada", () => {
+  const games = [
+    {...english("pick",2,"leeds-united","everton"),coverage_override:true},
+    {...english("out",3,"arsenal","chelsea"),coverage_override:false},
+    english("next",4,"arsenal","fulham"),
+    {...game("pt","scheduled",1),coverage_override:false},
+    {...english("italia",2,"milan","roma"),otherRound:{...abroad,slug:"serie-a",href:"/italia"},coverage_override:true},
+  ];
+  const board = coverBoard(games,local,now);
+  assert.deepEqual(board.cards.map(m=>m.id),["pick","italia","next"]);
+  assert.deepEqual([...board.upcoming],["pick","next","italia"]);
+  assert.equal(games.length,5);
+  assert.equal(followFixture(games[1],now),false);
+  assert.equal(followFixture(games[3],now),false);
+  const resumed = games.map(m=>({...m,coverage_override:null}));
+  assert.deepEqual(coverBoard(resumed,local,now).cards.map(m=>m.id),["pt","out","next"]);
+});
+
+test("Um direto inglês não anuncia jogos sem cobertura da mesma jornada", () => {
+  const games = [
+    {...english("pick",-1,"leeds-united","everton"),coverage_override:true,status:"live"},
+    english("out",3,"hull-city","fulham"),
+    english("auto",4,"arsenal","chelsea"),
+  ];
+  assert.deepEqual(coverBoard(games,local,now).cards.map(m=>m.id),["pick","auto"]);
+  assert.equal(followFixture(games[1],now),false);
+  assert.equal(followFixture(games[2],now),true);
+});
+
+test("O último final inglês continua na Hoje mesmo depois de recarregar a página",()=>{
+  const final = {...english("pick",-2,"leeds-united","everton"),coverage_override:true,status:"finished"};
+  const remaining = english("rest",25,"ipswich-town","hull-city");
+  const boardAt = (at:number) => coverBoard(nearbyCalendar([final,remaining],new Set(),at),local,at);
+  assert.deepEqual(boardAt(now).cards.map(m=>m.id),["pick"]);
+  assert.deepEqual(boardAt(now+2*3600000+1).cards,[]);
+});

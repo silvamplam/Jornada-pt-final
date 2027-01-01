@@ -4,9 +4,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import { conferenceChoices, type PressLink } from "@/lib/match-press-links";
 import styles from "./MatchConference.module.css";
 
-type Props = { textLabel?: boolean; links: readonly PressLink[]; home: string; away: string };
+type Props = { links: readonly PressLink[]; home: string; away: string };
 
-export default function MatchConference({ links, home, away, textLabel }: Props) {
+export default function MatchConference({ links, home, away }: Props) {
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
@@ -18,15 +18,9 @@ export default function MatchConference({ links, home, away, textLabel }: Props)
     return () => window.removeEventListener("resize", close);
   }, [open]);
   if (!choices.length) return null;
-  const trigger = textLabel ? <span data-press-label>Pré-jogo</span> : (
-    <svg aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24"
-      fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
-      <rect x="8.5" y="2.65" width="7" height="11.9" rx="3.5" />
-      <path d="M5.35 10.8v.4a6.65 6.65 0 0 0 13.3 0v-.4M12 17.85v3.35M8.6 21.2h6.8" />
-    </svg>
-  );
+  const trigger = <span data-press-label>Pré-jogo</span>;
   if (choices.length === 1) {
-    const label = "Ler a conferência de imprensa de " + choices[0].coach;
+    const label = "Pré-jogo. Ler a conferência de imprensa de " + choices[0].coach;
     return (
       <a className={styles.trigger} data-public-conference="single" href={choices[0].href}
         title={label} aria-label={label + " (abre num novo separador)"} target="_blank" rel="noopener">
@@ -55,7 +49,7 @@ export default function MatchConference({ links, home, away, textLabel }: Props)
     setOpen(true);
   }
 
-  const label = "Escolher a conferência de imprensa de " + home + " ou " + away;
+  const label = "Pré-jogo. Escolher a conferência de imprensa de " + home + " ou " + away;
   return (
     <>
       <button className={styles.trigger} type="button" data-public-conference="choice"

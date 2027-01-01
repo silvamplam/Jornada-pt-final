@@ -6,6 +6,7 @@ import { classifyVideoSummaryTitle, cleanRoundupTitleFromYouTube } from "./match
 import { parseVsportsMatchdayDiscoveries } from "./vsports-video-summary-discovery";
 
 export type Fixture = {
+  competition_slug?: string;
   photoGoals?: Goal[];
   coverage?: import("./liga-match-lineups").Coverage | null;
   stories?: import("./liga-match-copy").DeskReference[] | null;
@@ -197,6 +198,13 @@ export function clockChange(match: Fixture, reports: ReturnType<typeof liveRepor
   if (r.phase === "live" && r.minute <= 45 &&
       (match.status === "halftime" || (match.live_base_minute ?? 0) > 45)) return null;
   if (r.phase === "live" && match.status === "halftime" && (r.added || age < 54)) return null;
+  return confirmedClockChange(match,r,now);
+}
+
+// Each league verifies the report against its own sources first. The clock
+// tolerance and the treatment of added time are shared by both competitions.
+export function confirmedClockChange(match: Fixture, r: Report, now: Date) {
+  const age = (now.getTime() - Date.parse(match.kickoff_at)) / 60000;
   const time = getPublicLiveMinute(match, now);
   // A feed may hold at 45 or 90 while the referee plays added time.
   const atBoundary = (r.minute === 45 || r.minute === 90) && time !== null && time >= r.minute;
@@ -250,10 +258,10 @@ type Event = {
 
 // The public daily scoreboard includes the actual match period. A scheduled,
 // delayed, suspended or cancelled game must never start a clock.
-export function dailyReports(raw: string, season: string) {
+export function dailyReports(raw: string, season: string, league: "por.1" | "eng.1" = "por.1") {
   const reports = new Map<string, Report | null>();
   const data = JSON.parse(raw) as { leagues?: { slug: string }[]; events?: Event[] };
-  if (data.leagues?.length !== 1 || data.leagues[0].slug !== "por.1" || !Array.isArray(data.events)) return reports;
+  if (data.leagues?.length !== 1 || data.leagues[0].slug !== league || !Array.isArray(data.events)) return reports;
   for (const game of data.events) {
     if (game.season?.year !== Number(season.slice(0, 4)) || !Number.isFinite(Date.parse(game.date))) continue;
     const teams = game.competitions?.[0]?.competitors;
@@ -273,7 +281,7 @@ export function dailyReports(raw: string, season: string) {
     if (state?.name === "STATUS_FULL_TIME" && state.completed) {
       const goals = feed ? feed.goals : confirmedGoals(fixture?.details, h.team.id, a.team.id, base.home, base.away);
       unique<Report>(reports, pair, { ...base, phase: "finished", minute: 90, added: false,
-        ...(goals ? { goals } : {}), ...(feed && goals ? {finalFeed:feed} : {}) });
+        ...(goals ? { goals } : {}), ...(feed && (goals || league === "eng.1") ? {finalFeed:feed} : {}) });
     } else if (state?.name === "STATUS_HALFTIME" || state?.name === "STATUS_HALF_TIME") {
       unique<Report>(reports, pair, { ...base, ...(feed ? {feed} : {}), phase: "halftime", minute: 45, added: false });
     } else if (state?.name === "STATUS_FIRST_HALF" || state?.name === "STATUS_SECOND_HALF"

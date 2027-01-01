@@ -1,0 +1,63 @@
+import { revalidateTag } from "next/cache";
+import { redirect } from "next/navigation";
+import { allowed } from "../direita/desk";
+import ui from "../direita/right.module.css";
+import s from "./editor.module.css";
+import { dayMatches, deskDate, gameCard, saveChoice, type Pick, type SaveResult } from "./desk";
+import Editor from "./Editor";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title:"Jogos a acompanhar · Mesa da Redação" };
+
+const mesa = "/admin/editorial/redacao-automatica/mesa";
+type Props = { searchParams: Promise<{ dia?: string | string[] }> };
+
+export default async function CoveragePage({searchParams}:Props) {
+  if (!(await allowed())) redirect("/admin/login?next="+mesa+"/jogos");
+  const now = Date.now();
+  const {day, today, tomorrow} = deskDate((await searchParams).dia, now);
+  const rows = await dayMatches(day).catch(() => null);
+
+  async function save(id:string, previous:Pick, next:Pick):Promise<SaveResult> {
+    "use server";
+    if (!(await allowed())) return {error:"A sessão expirou. Volta a entrar na Mesa."};
+    if (!rows) return {error:"Volta a abrir a lista de jogos."};
+    try {
+      const result = await saveChoice(rows, id, previous, next);
+      if ("saved" in result) revalidateTag("match-coverage");
+      return result;
+    } catch {
+      return {error:"Não foi possível confirmar a escolha. Atualiza a lista antes de tentar novamente."};
+    }
+  }
+
+  return <main className={ui.page}>
+    <header className={ui.top}>
+      <a href={mesa}>← Mesa da Redação</a>
+      <a href="/" target="_blank" rel="noopener">Ver a viva ↗</a>
+    </header>
+    <section className={ui.notice}>
+      <div className={ui.kicker}>Planeamento da cobertura</div>
+      <h1>Jogos a acompanhar</h1>
+      <p className={s.intro}>Em automático, entram todos os jogos da 1ª Liga e os do Arsenal, Manchester City,
+        Chelsea e Manchester United na Premier League. A escolha manual vale só para este encontro.</p>
+      <p className={ui.hint}>A «Hoje» anuncia os jogos escolhidos com hora confirmada para hoje ou amanhã.
+        O direto automático está disponível na 1ª Liga e na Premier League. O pré-jogo e a crónica ficam na 1ª Liga.</p>
+      <div className={s.dates}>
+        <nav aria-label="Dias da cobertura">
+          <a href={"?dia="+today} aria-current={day===today ? "date":undefined}>Hoje</a>
+          <a href={"?dia="+tomorrow} aria-current={day===tomorrow ? "date":undefined}>Amanhã</a>
+        </nav>
+        <form method="get" action={mesa+"/jogos"}>
+          <label>Data <input key={day} type="date" name="dia" defaultValue={day} required /></label>
+          <button type="submit">Ver jogos</button>
+        </form>
+      </div>
+      {rows ? <Editor key={day} games={rows.map(row=>gameCard(row,now))} save={save} />
+        : <p role="alert" className={ui.warning}>Não foi possível carregar os jogos. <a href={"?dia="+day}>Voltar a tentar</a></p>}
+      <p className={s.footer}>A barra da “Hoje” anuncia os jogos escolhidos para hoje e amanhã com hora confirmada.
+        As rotinas automáticas de jogo abrangem a 1ª Liga e a Premier League. Nas outras ligas, a redação faz o acompanhamento.
+        “Só resultado” mantém o jogo no calendário da competição.</p>
+    </section>
+  </main>;
+}

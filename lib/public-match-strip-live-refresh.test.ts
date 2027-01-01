@@ -149,7 +149,7 @@ test("rota agrupa leitores, valida IDs, revalida com 304 e não guarda falhas", 
     calls++;
     const url = new URL(input);
     assert.equal(url.host, "live-test.invalid");
-    assert.equal(url.searchParams.get("select"), "id,status,minute,live_started_at,live_base_minute,is_clock_running,home_score,away_score,live_revision");
+    assert.equal(url.searchParams.get("select"), "id,status,minute,live_started_at,live_base_minute,is_clock_running,home_score,away_score,live_revision,premier_goals");
     if (fail) return new Response("private failure", { status: 500 });
     return Response.json([...rows].reverse());
   });
