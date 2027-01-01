@@ -3,7 +3,12 @@
 import { useState } from "react";
 import styles from "./_matchConference.module.css";
 
+const dateTime = new Intl.DateTimeFormat("pt-PT", {
+  timeZone: "Europe/Lisbon", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+});
+
 type Fixture = {
+  round: number; kickoff: string | null;
   id: string; home: string; away: string; homeTaken: boolean; awayTaken: boolean;
   coachHome: string; coachAway: string; revision: string | null;
 };
@@ -43,7 +48,7 @@ export default function MatchConferenceEditor({ article, day }: { article: strin
       if (!Array.isArray(items)) throw new Error();
       setFixtures(items);
       choose(items.find(f => f.revision));
-      if (!items.length) setMessage("Esta jornada já não tem jogos agendados ou em curso.");
+      if (!items.length) setMessage("Sem jogos disponíveis nesta jornada ou nos próximos sete dias.");
     } catch { setMessage("Não foi possível carregar os jogos."); }
     finally { setBusy(false); }
   }
@@ -72,14 +77,16 @@ export default function MatchConferenceEditor({ article, day }: { article: strin
   return (
     <details className={styles.box} onToggle={e => { if (e.currentTarget.open && !fixtures.length && !busy) void load(); }}>
       <summary>CI · Conferência de imprensa na barra</summary>
-      <p>Publica uma peça por conferência e preenche apenas o nome do treinador desta peça. Com duas peças, o microfone permite escolher o treinador. O microfone fica disponível até ao apito final, incluindo o intervalo e os descontos.</p>
+      <p>Escolhe o jogo da jornada da peça ou dos próximos sete dias, mesmo que seja de outra jornada. Publica uma peça por conferência e preenche apenas o nome do respetivo treinador. Com duas peças, o microfone permite escolher o treinador. O microfone fica disponível até ao apito final, incluindo o intervalo e os descontos.</p>
       <form onSubmit={e => { e.preventDefault(); if (!busy && game && (home.trim() || away.trim())) void save(false); }}>
         <fieldset disabled={busy}>
           {fixtures.length ? (
             <label>Jogo
               <select value={selection} onChange={e => choose(fixtures.find(f => f.id === e.target.value))}>
                 <option value="">Escolher jogo</option>
-                {fixtures.map(f => <option key={f.id} value={f.id}>{f.home} × {f.away}{f.revision ? " · ligado" : ""}</option>)}
+                {fixtures.map(f => <option key={f.id} value={f.id}>
+                  J{f.round} · {f.home} × {f.away}{f.kickoff ? " · " + dateTime.format(new Date(f.kickoff)) : ""}{f.revision ? " · ligado" : ""}
+                </option>)}
               </select>
             </label>
           ) : null}
