@@ -162,6 +162,11 @@ export default function PublicMatchdayClassification({ matchday, rows }: { match
               </tbody>
             </table>
           </div>
+          {rows.map(({ teamId, pointsDecision }) => pointsDecision && (
+            <p className={styles.note} key={teamId}>
+              <span>{pointsDecision.note} <a href={pointsDecision.source}>Ver decisão</a></span>
+            </p>
+          ))}
           <div className={styles.note}>
             <span><b>GM</b> Golos marcados · <b>GS</b> Golos sofridos · <b>DG</b> Diferença de golos</span>
             <span><b>C</b> Casa · <b>F</b> Fora · Jornada mais recente à direita</span>

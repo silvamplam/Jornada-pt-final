@@ -2663,6 +2663,8 @@ async function renderMatchday(
   const seasonSegment = seasonLabelToUrlSegment(context.season.label);
 
   const classificationRows = buildAccumulatedClassification({
+    competitionSlug: context.competition.slug,
+    seasonLabel: context.season.label,
     participants: context.participants,
     matches: context.matchesForSeason,
     matchdays: context.matchdays,

@@ -18,6 +18,7 @@ export type ClassificationParticipant = {
   team_id: string;
   team: {
     name: string;
+    slug?: string;
   } | null;
 };
 
@@ -52,6 +53,7 @@ export type ClassificationRow = {
   goalsAgainst: number;
   goalDifference: number;
   points: number;
+  pointsDecision?: { note: string; source: string };
   recentForm: ClassificationRecentResult[];
   home: ClassificationSplit;
   away: ClassificationSplit;
@@ -185,11 +187,15 @@ function syncTotalFromSplits(row: ClassificationRow) {
 }
 
 export function buildAccumulatedClassification({
+  competitionSlug,
+  seasonLabel,
   participants,
   matches,
   matchdays,
   selectedMatchday
 }: {
+  competitionSlug?: string;
+  seasonLabel?: string;
   participants: ClassificationParticipant[];
   matches: ClassificationMatch[];
   matchdays: ClassificationMatchday[];
@@ -302,6 +308,19 @@ export function buildAccumulatedClassification({
     syncTotalFromSplits(row);
     row.recentForm = row.recentForm.slice(-4);
   });
+
+  // The DNCG decision came after round 14 closed. It affects only overall points.
+  if (competitionSlug === "ligue-1" && seasonLabel === "2026/27" && selectedMatchday.number >= 15) {
+    const club = participants.find(({ team }) => team?.slug === "olympique-de-marseille");
+    const row = club && rows.get(club.team_id);
+    if (row) {
+      row.points -= 1;
+      row.pointsDecision = {
+        note: "O Marselha perdeu um ponto por decisão da DNCG de 17 de dezembro de 2026.",
+        source: "https://www.lfp.fr/article/decision-de-la-commission-de-controle-des-clubs-professionnels-du-17-12-2026"
+      };
+    }
+  }
 
   return Array.from(rows.values()).sort(
     (a, b) =>
