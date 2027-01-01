@@ -1,0 +1,73 @@
+import type { PublicMatchStripMatch } from "@/components/public/PublicMatchStrip";
+import { publicCompetitionCountry } from "./public-competition-navigation";
+import { getPublicTeamName } from "./public-team-name";
+import { coverSignal } from "./public-cover-signal";
+
+export const coverLeagues = new Map([
+  ["liga-portugal", "1ª Liga"], ["liga-portugal-2", "2ª Liga"],
+  ["premier-league", "Premier League"], ["la-liga", "La Liga"], ["serie-a", "Serie A"],
+  ["bundesliga", "Bundesliga"], ["ligue-1", "Ligue 1"],
+]);
+export const coverSections = ["Internacional", "Modalidades", "Na margem", "Do que se fala"];
+export type RoundLink = { slug:string; href:string; number:number; dates:string };
+export type CalendarMatch = PublicMatchStripMatch & { otherRound?: RoundLink };
+export type CoverFixture = {
+  id:string; slug:string; country:string; league:string; href:string; home:string; away:string;
+  kickoff_at:string|null; status:string|null; home_score:number|null; away_score:number|null; scheduled_date:string|null;
+};
+export function competitionEdition(href: string) {
+  if (!href.startsWith("/competicoes/liga-portugal/")) return href;
+  const [path,fragment] = href.split("#",2);
+  const [route,query] = path.split("?",2);
+  const params = new URLSearchParams(query);
+  params.set("edicao","liga");
+  return route + "?" + params.toString() + (fragment ? "#" + fragment : "");
+}
+
+const teamName = (t: CalendarMatch["homeTeam"]) => getPublicTeamName({
+  name:t?.name, publicName:t?.public_name, shortName:t?.short_name, code:t?.code,
+}, "compact");
+
+export function fixtureInfo(match:CalendarMatch, local:RoundLink):CoverFixture {
+  const {slug,href} = match.otherRound ?? local;
+  return { id:match.id,slug,league:coverLeagues.get(slug) ?? slug,country:publicCompetitionCountry(slug) ?? "",
+    href:href + "#jogo-" + match.id, home:teamName(match.homeTeam), away:teamName(match.awayTeam),
+    kickoff_at:match.kickoff_at ?? null, scheduled_date:match.scheduled_date, status:match.status ?? null,
+    home_score:match.home_score ?? null, away_score:match.away_score ?? null };
+}
+
+// Share the confirmed state of play between the masthead and the strip. Never
+// replace a competition's own matches when a different league goes live.
+export function coverBoard<T extends CalendarMatch>(matches:readonly T[], local:RoundLink, nowMs:number) {
+  const fixtures = matches.map(m => fixtureInfo(m,local)).filter(m => m.country);
+  const {live} = coverSignal(fixtures,nowMs);
+  const ids = new Set(live.map(g => g.id));
+  const playing = matches.filter(m => ids.has(m.id));
+  const rounds = new Map(playing.map(m => {
+    const round = m.otherRound ?? local;
+    return [round.href,round];
+  }));
+  const mixed = rounds.size > 1;
+  const round = playing[0]?.otherRound ?? local;
+  const inRound = matches.filter(m => (m.otherRound ?? local).href === round.href);
+  if (!mixed) return {fixtures, live, mixed, round, cards:inRound, before:0, after:0};
+
+  // Preserve all live games. Use any spare places for recent results and the next kickoffs.
+  const at = (m:T) => Date.parse(m.kickoff_at ?? "") || 0;
+  const finished = matches.filter(m=>m.status === "finished").sort((a,b)=>at(a)-at(b));
+  const scheduled = matches.filter(m=>(!m.status || m.status==="scheduled") && at(m)>nowMs)
+    .sort((a,b)=>at(a)-at(b));
+  const room = Math.max(0,8-playing.length);
+  const before = Math.min(finished.length,Math.max(Math.ceil(room/2),room-scheduled.length));
+  const after = Math.min(scheduled.length,room-before);
+  return {fixtures,live,mixed,round,before,after,cards:[
+    ...finished.slice(finished.length-before),...playing,...scheduled.slice(0,after)
+  ]};
+}
+
+// A scheduled foreign fixture is not a promise of minute-by-minute coverage.
+// Keep the usual refresh for the reader's own games and all confirmed live games.
+export function followFixture(match:CalendarMatch, nowMs:number) {
+  return !match.otherRound || match.status === "live" || match.status === "halftime" ||
+    Date.parse(match.kickoff_at ?? "") >= nowMs - 10 * 60000;
+}

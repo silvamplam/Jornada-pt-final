@@ -318,7 +318,7 @@
 /* Use complete cards only, including before hydration. The last two
    thresholds leave at least 128px per game on eight and nine-game rows. */
 .edition .matchStrip [data-public-match-carousel] [data-matchday-strip] {
-  --match-card-width: calc(100% / var(--edition-games, 1));
+  --match-card-width: calc(100% / min(var(--edition-games, 1), var(--cover-cards, 9)));
   --match-card-height: var(--edition-strip-height);
   --match-card-inline-padding: 9px;
   width: 100%;

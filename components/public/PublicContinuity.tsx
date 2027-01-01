@@ -10,6 +10,12 @@ import styles from "./PublicContinuity.module.css";
 const reads = new AsyncLocalStorage<PublicReadContext>();
 registerPublicReader(() => reads.getStore());
 
+// An optional timetable has its own short deadline. Its failure must not
+// invalidate a fully readable edition or suppress saving the outage copy.
+export function readSupplement<T>(work: () => Promise<T>) {
+  return reads.exit(work);
+}
+
 export async function publicMissing(path: string): Promise<never> {
   const reader = currentPublicReader();
   if (reader?.unavailable || reader?.denied) throw new Error("public-read-failed");

@@ -1484,3 +1484,18 @@
   background: #147a55;
   pointer-events: none;
 }
+
+.panel .card .status > .mixedStatus {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:4px;
+  min-width:0;
+  font-size:10px;
+  letter-spacing:-.02em;
+}
+.mixedStatus > strong { min-width:0; overflow:hidden; text-overflow:ellipsis }
+.mixedStatus > span { flex-shrink:0; }
+.mixedDate {flex:none;margin-right:auto;font-size:10px;font-weight:600;white-space:nowrap}
+.mixedStatus time { font-weight:700; color:#152e43 }
+.panel .card:target { outline:2px solid #347499; outline-offset:-2px }

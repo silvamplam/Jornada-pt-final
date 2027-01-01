@@ -211,6 +211,26 @@ export const publicLiveOpeningStyles = `
     border-bottom: 2px solid #113950;
   }
 
+  /* One wash behind the filete and both columns. The grid lines keep
+     the fade aligned as stories wrap without affecting their measurements. */
+  ${liveWithLabel} {
+    position: relative;
+    isolation: isolate;
+  }
+
+  ${liveWithLabel}::before {
+    content: "";
+    position: absolute;
+    grid-area: heading-start / heading-start / context-end / context-end;
+    inset: 0 calc(-1 * var(--edition-bleed, 16px));
+    z-index: -1;
+    pointer-events: none;
+    opacity: .03;
+    background: linear-gradient(to bottom,
+      rgb(20 30 42), rgb(20 30 42 / .94) 27%, rgb(20 30 42 / .65) 55%,
+      rgb(20 30 42 / .20) 79%, rgb(20 30 42 / 0) 96%);
+  }
+
   /* The opening with both Últimas and a side story is independent of the
      existing two-column opening and of the four-story companion zones. */
   @media (min-width: 761px) {
@@ -450,7 +470,8 @@ export const publicLiveOpeningStyles = `
   @media (min-width: 1051px) {
     ${latestOpening} {
       grid-template-columns: minmax(0, 1fr) clamp(196px, 18.3vw, 224px) clamp(178px, 16.9vw, 207px);
-      column-gap: clamp(22px, 2.1vw, 28px);
+      --opening-column-gap: clamp(22px, 2.1vw, 28px);
+      column-gap: var(--opening-column-gap);
       align-items: stretch;
       margin-bottom: 16px;
     }
@@ -470,6 +491,10 @@ export const publicLiveOpeningStyles = `
     ${liveWithLabel} {
       grid-template-areas: "main heading heading" "main latest context";
       grid-template-rows: auto 1fr;
+    }
+
+    ${liveWithLabel}::before {
+      inset-inline-start: calc(var(--opening-column-gap) / -2);
     }
 
   }
@@ -746,8 +771,7 @@ export const publicLiveOpeningStyles = `
       gap: calc(16px / 1.25);
       align-content: start;
       border-radius: 4px;
-      background: linear-gradient(rgb(240 235 224 / var(--margem-wash)),
-        rgb(235 230 220 / var(--margem-wash)) 53%, rgb(240 236 226 / var(--margem-wash)) 68%, transparent);
+      background: none;
     }
 
     ${margemSide} .public-side-editorial-image {
@@ -852,6 +876,10 @@ export const publicLiveOpeningStyles = `
       row-gap: 0;
     }
 
+    ${liveWithLabel}::before {
+      inset-block-start: 20px;
+    }
+
     ${liveWithLabel} > ${sharedHeading} {
       margin-block-start: 26px;
     }
@@ -925,6 +953,15 @@ export const publicLiveOpeningStyles = `
   }
 
   @media (max-width: 760px) {
+    ${liveWithLabel}::before {
+      grid-area: 2 / 1 / auto / -1;
+      inset: -6px -12px 0;
+    }
+
+    ${liveWithLabel}:has(> ${sharedHeading} + [data-public-latest-news]:not([data-live-goals]):not([data-opening-picks]))::before {
+      content: none;
+    }
+
     ${liveWithLabel} > ${sharedHeading} {
       margin-block-end: -16px;
     }

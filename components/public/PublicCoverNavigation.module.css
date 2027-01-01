@@ -1,0 +1,138 @@
+.cover:global(.public-top-stack) {
+  padding-inline:max(0px, var(--public-top-gutter) - 16px);
+  top:calc(-1 * var(--cover-head, 98px));
+  border:0;
+  background:transparent;
+}
+.cover:has(header:focus-visible, header :focus-visible) { top:0; }
+.frame {
+  container-type:inline-size;
+  max-width:1232px;
+  margin-inline:auto;
+  color:#fff;
+  background:var(--league-header-background,#052243);
+  font:700 13.6px/1.2 "Jornada Inter",Arial,sans-serif;
+}
+.cover .frame { --title-row:98px; --mast-inset:16px; }
+.nav a, .frame .round { text-decoration:none; color:inherit; }
+.frame a:focus-visible {outline:2px solid currentColor;outline-offset:-2px}
+.nav {
+  --gap:clamp(13px,1.98cqw,24px);
+  position:relative;
+  display:flex;
+  align-items:center;
+  gap:var(--gap);
+  min-height:39px;
+  margin-inline:var(--mast-inset);
+  white-space:nowrap;
+  color:#e4eef7;
+  letter-spacing:-.02em;
+}
+.nav::after {
+  content:"";
+  position:absolute;
+  bottom:0;
+  inset-inline:0;
+  height:2px;
+  background:#b8d5ef40;
+}
+.nav a, .home span {display:flex;align-items:center;position:relative;min-height:39px;flex-shrink:0}
+.nav a::after, .home span::after {
+  content:"";
+  position:absolute;
+  bottom:0;
+  left:0;
+  right:0;
+  height:2px;
+  background:currentColor;
+  transform:scaleX(0);
+}
+.nav a:is([aria-current],:hover,:focus-visible) {color:white}
+.nav a:not(.home):is([aria-current],:hover,:focus-visible)::after, .home:is([aria-current],:hover,:focus-visible) span::after {transform:scaleX(1)}
+.home {flex-basis:65px;justify-content:center;margin-right:23px}
+.home[data-live] { justify-content:flex-start; }
+.home::before,.sections::before{
+  content:"";position:absolute;top:calc(50% - 10px);height:20px;width:1px;
+  background:#cee6ff44;right:-23px;
+}
+.home b {margin-left:7px;min-width:17px;text-align:center;padding:1px 3px;border-radius:20px;background:#77e6ba;color:#003831;font-size:11.5px}
+.leagues,.sections {display:flex;gap:var(--gap);position:relative;align-items:center;scrollbar-width:none;overflow-x:auto}
+.leagues {min-width:0;flex:1}
+.leagues a {padding-inline:1px}
+.leagues i {position:absolute;width:4.5px;height:4.5px;border-radius:50%;background:#76e5ba;left:calc(100% + 4px)}
+.leagues a:last-child {margin-right:10px}
+.sections {gap:clamp(13px,1.88cqw,23px);color:#c6d9ea;padding-left:28px;flex-shrink:0}
+.sections::before {left:0;height:18px;top:calc(50% - 9px)}
+.round,.groups {
+  display:flex;align-items:center;background:#031c35;min-height:36px;
+  padding-inline:var(--mast-inset);font-size:12px;letter-spacing:-.02em;gap:14px;
+}
+.round span { color:#d5e6f4 }
+.round time {color:#b4cde4;font-weight:400;border-left:1px solid #d3e4fa36;padding-left:14px}
+.round strong:last-child {margin-left:auto;display:inline-flex;align-items:center;gap:9px}
+.round:hover strong:last-child {text-decoration:underline;text-underline-offset:3px}
+.round svg {width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.35}
+.groups {gap:0;color:#b6cde2;font-size:11.5px}
+.groups span {display:flex;align-items:center;justify-content:center;min-height:36px;gap:8px;white-space:nowrap}
+.groups b {font-weight:400}
+.groups .now {background:#0b373e;color:#effffb;box-shadow:inset 0 -2px #1e7657}
+.now b {color:#74e5b6}
+@container (max-width:1180px){
+  .nav {font-size:12.5px;--gap:1.55cqw}
+  .sections {padding-left:17px;gap:1.5cqw}
+}
+@container (max-width:1099px){
+  /* When the reader scrolls the strip, these labels summarise all games. */
+  .groups span{flex:1!important}
+  .groups .now{box-shadow:none;background:none;color:#80e7c2}
+}
+@container (max-width:1060px){
+  .nav {font-size:12px;--gap:1.37cqw}
+  .sections {padding-left:13px;gap:1.3cqw}
+  .cover header {--title-row:91px}
+}
+@container (max-width:990px){
+  .nav{flex-wrap:wrap;row-gap:0;--gap:clamp(14px,2.4cqw,23px);font-size:13px}
+  .sections{flex:1 0 100%;justify-content:flex-end;gap:var(--gap);padding:0;border-top:1px solid #c9e6ff20}
+  .sections::before{display:none}
+  .sections a {min-height:31px;color:#cbddee;font-size:12px}
+  .nav:has(.sections) .home span::after,.nav:has(.sections) .leagues a::after {bottom:1px}
+  .leagues {flex-basis:0}
+}
+@container (max-width:850px){
+  .cover header,.cover .nav,.cover .round,.cover .groups {--mast-inset:12px;--title-row:83px}
+  .nav {font-size:12px;--gap:16px}
+}
+@container (max-width:770px){
+  .home {flex-basis:58px;margin-right:10px}
+  .home::before {right:-10px}
+  .nav {font-size:11.6px;--gap:13px}
+}
+@container (max-width:690px){
+  .cover header,.cover .nav,.cover .round,.cover .groups {--mast-inset:11px;--title-row:118px}
+  .sections {justify-content:space-evenly;gap:8px}
+  .sections a {font-size:clamp(10px,2.75cqw,12px)}
+  .round,.groups {font-size:11px;gap:9px}
+  .round time {padding-left:9px}
+  .groups span{flex:1!important;gap:4px}
+}
+@container (max-width:525px){
+  .cover header{--title-row:108px}
+  .round time {display:none}
+  .round strong:last-child {gap:5px}
+  .groups {gap:0;font-size:10.5px}
+}
+@container (max-width:365px){
+  .cover header,.cover .nav,.cover .round,.cover .groups {--mast-inset:8px}
+  .nav {font-size:11px}
+  .sections a{font-size:10px}
+  .sections {gap:5px}
+  .round,.groups {font-size:10px}
+}
+:global(main):has(.frame) :global(:is([id^="zona-"], [id^="jogo-"], #classificacao, #destaques-na-hora)) {
+  scroll-margin-top:calc(var(--edition-link-offset, 86px) + 14px);
+}
+@media (max-width:1076px){.cover{--cover-head:91px}}
+@media (max-width:866px){.cover{--cover-head:83px}}
+@media (max-width:690px){.cover{--cover-head:118px}}
+@media (max-width:525px){.cover{--cover-head:108px}}

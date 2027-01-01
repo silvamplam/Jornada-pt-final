@@ -1,3 +1,7 @@
+import PublicCoverNavigation from "./PublicCoverNavigation";
+import PublicWordmark from "./PublicWordmark";
+import coverStyles from "./PublicCoverNavigation.module.css";
+import { competitionEdition, coverLeagues, type RoundLink } from "@/lib/public-cover";
 import type { CSSProperties } from "react";
 import type { PublicCompetitionMenuItem } from "@/lib/public-competition-menu";
 import { buildPublicMatchdayHeaderModel, type PublicMatchdayHeaderContext } from "@/lib/public-matchday-header";
@@ -12,10 +16,11 @@ type PublicMatchdayHeaderProps = {
   competitions: PublicCompetitionMenuItem[];
   classificationHref?: string;
   sectionLinks?: readonly LiveSectionLink[];
+  edition?: { general:boolean; round:RoundLink; highlights:boolean };
 };
 
 export default function PublicMatchdayHeader({
-  context, competitions, sectionLinks, classificationHref = "#classificacao",
+  context, competitions, sectionLinks, edition, classificationHref = "#classificacao",
 }: PublicMatchdayHeaderProps) {
   const {
     competitionBarColor, publicCompetitionMenu,
@@ -23,17 +28,35 @@ export default function PublicMatchdayHeader({
     visibleMatchdays, firstLegHref, secondLegHref, matchdayHref, selectedMatchdayDateContext,
   } = buildPublicMatchdayHeaderModel(context, competitions);
 
+  const links = sectionLinks ?? [];
+  const leagues = [...coverLeagues].flatMap(([slug,label]) => {
+    const item = publicCompetitionMenu.find(entry=>entry.slug===slug);
+    if(!item) return [];
+    // The season route resolves its preferred round. Link directly to the
+    // selected round for the current league, without a second lookup.
+    const href=competitionEdition(item.href);
+    return [{slug,label,href}];
+  });
+  const navigation=edition && <PublicCoverNavigation {...edition} leagues={leagues} links={links}>
+    {edition.general && <PublicWordmark />}
+  </PublicCoverNavigation>;
+  if (edition?.general) return <>
+    <style>{publicTopNavigationStyles}</style>
+    <div className={`public-top-stack ${coverStyles.cover}`}>{navigation}</div>
+  </>;
+  const toRound=(href:string)=>edition?competitionEdition(href):href;
+
   return (
     <>
       <style>{publicTopNavigationStyles}</style>
       <PublicMasthead
-        competitions={publicCompetitionMenu}
+        competitions={edition ? publicCompetitionMenu.map(item => ({...item,href:toRound(item.href)})) : publicCompetitionMenu}
         activeCompetitionSlug={context.competition.slug}
         classificationHref={classificationHref}
         matchdayNumber={context.matchday.number}
         dateLabel={selectedMatchdayDateContext}
       >
-        {classificationHref === "#classificacao" && sectionLinks?.length ? <PublicZoneShortcuts links={sectionLinks} /> : null}
+        {navigation ?? (classificationHref === "#classificacao" && sectionLinks?.length ? <PublicZoneShortcuts links={sectionLinks} /> : null)}
         <section className="public-season-nav-bar" aria-label="Navegacao de jornadas" style={{ "--public-season-accent": competitionBarColor } as CSSProperties}>
           <div className="public-hidden-heading">
             <h2>Jornadas</h2>
@@ -43,9 +66,9 @@ export default function PublicMatchdayHeader({
             <div className="public-season-context-card" aria-label="Contexto da competição">
               <label className="public-season-select-wrap">
                 <span>Época</span>
-                <select className="public-season-select" data-season-select defaultValue={currentSeasonHref}>
+                <select className="public-season-select" data-season-select defaultValue={toRound(currentSeasonHref)}>
                   {seasonOptions.map((season) => (
-                    <option key={season.id} value={season.href}>
+                    <option key={season.id} value={toRound(season.href)}>
                       {season.label}
                     </option>
                   ))}
@@ -53,10 +76,10 @@ export default function PublicMatchdayHeader({
               </label>
               {shouldSplitMatchdayNav ? (
                 <nav className="public-matchday-leg-nav" aria-label="Voltas da época">
-                  <a aria-current={activeMatchdayLeg === "first" ? "true" : undefined} href={firstLegHref}>
+                  <a aria-current={activeMatchdayLeg === "first" ? "true" : undefined} href={toRound(firstLegHref)}>
                     1.ª volta
                   </a>
-                  <a aria-current={activeMatchdayLeg === "second" ? "true" : undefined} href={secondLegHref}>
+                  <a aria-current={activeMatchdayLeg === "second" ? "true" : undefined} href={toRound(secondLegHref)}>
                     2.ª volta
                   </a>
                 </nav>
@@ -66,7 +89,7 @@ export default function PublicMatchdayHeader({
               {visibleMatchdays.map((matchday) => (
                 <a
                   aria-current={matchday.id === context.matchday.id ? "page" : undefined}
-                  href={matchdayHref(matchday.number)}
+                  href={toRound(matchdayHref(matchday.number))}
                   key={matchday.id}
                 >
                   J{String(matchday.number).padStart(2, "0")}

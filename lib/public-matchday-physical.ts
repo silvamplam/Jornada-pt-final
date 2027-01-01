@@ -44,6 +44,7 @@ export type PublicMatchdayPhysicalArticleRow = Readonly<{
 }>;
 
 export type PublicMatchdayPhysicalItem = Readonly<{
+  ligaEligible?: boolean;
   leadTitleColor?: string;
   id: string;
   sourceId: string;
@@ -287,6 +288,8 @@ function resolvePublicItems(
     }
 
     itemByPlacementId.set(placement.id, {
+      // Only the public scope is needed. Keep the desk’s classification private.
+      ligaEligible: bankItem.classification ? bankItem.classification.key !== "outside_liga_other" : undefined,
       leadTitleColor: headlineTitleColorForClassification(bankItem.classification?.key ?? null),
       id: placement.id,
       sourceId: bankItem.sourceId,

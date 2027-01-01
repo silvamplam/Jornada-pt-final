@@ -115,6 +115,7 @@ export async function readPublicCompetitionSeasons(competitionId: string, reques
 // One instance per page render. The active competition catalogue is FRESH and
 // shared with the menu, so deactivation never waits for a metadata TTL.
 export function createPublicMatchdayStructuralReaders() {
+  let menuSeasons: Promise<SupabaseSeason[]> | undefined;
   let catalogue: Promise<SupabaseCompetition[]> | undefined;
   const menuCompetitions = () => catalogue ??= fetchSupabaseAdminTable<SupabaseCompetition>(
     `competitions?select=${COMPETITION_FIELDS}&is_active=eq.true&order=name.asc&limit=100`
@@ -150,7 +151,7 @@ export function createPublicMatchdayStructuralReaders() {
     },
     menu: {
       competitions: menuCompetitions,
-      seasons: () => allowMissing(() => cachedMenuSeasons(projectScope())),
+      seasons: () => menuSeasons ??= allowMissing(() => cachedMenuSeasons(projectScope())),
     },
   };
 }

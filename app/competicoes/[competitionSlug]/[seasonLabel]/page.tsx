@@ -13,6 +13,7 @@ export const dynamic = "force-dynamic";
 export const preferredRegion = "dub1";
 
 type SeasonLandingPageProps = {
+  searchParams?: Promise<{ edicao?: string }>;
   params: Promise<{
     competitionSlug: string;
     seasonLabel: string;
@@ -137,19 +138,20 @@ async function readSeasonContext(competitionSlug: string, seasonLabel: string) {
   };
 }
 
-export default async function PublicSeasonLandingPage({ params }: SeasonLandingPageProps) {
+export default async function PublicSeasonLandingPage({ params, searchParams }: SeasonLandingPageProps) {
   const { competitionSlug, seasonLabel } = await params;
-  return withPublicContinuity(`/competicoes/${competitionSlug}/${seasonLabel}`, () => renderSeason(competitionSlug, seasonLabel));
+  const league = competitionSlug === "liga-portugal" && (await searchParams)?.edicao === "liga";
+  return withPublicContinuity(`/competicoes/${competitionSlug}/${seasonLabel}`, () => renderSeason(competitionSlug, seasonLabel, league));
 }
 
-async function renderSeason(competitionSlug: string, seasonLabel: string) {
+async function renderSeason(competitionSlug: string, seasonLabel: string, league:boolean) {
   const [context, competitionMenu] = await Promise.all([
     readSeasonContext(competitionSlug, seasonLabel),
     readPublicCompetitionMenu()
   ]);
 
   if (context?.matchday?.number) {
-    redirect(`/competicoes/${competitionSlug}/${seasonLabel}/jornadas/${context.matchday.number}`);
+    redirect(`/competicoes/${competitionSlug}/${seasonLabel}/jornadas/${context.matchday.number}${league ? "?edicao=liga" : ""}`);
   }
 
   if (currentPublicReader()?.unavailable || currentPublicReader()?.denied) throw new PublicReadFailure();

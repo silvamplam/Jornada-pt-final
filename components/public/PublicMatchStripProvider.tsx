@@ -6,7 +6,7 @@ import type { Notice } from "@/lib/liga-kickoff";
 import type { GoalClip } from "@/lib/liga-goal-clips";
 import { currentHeadline, type CopyState, type PublishedCopy } from "@/lib/liga-match-copy";
 import type { PublicMatchSummary } from "@/lib/public-match-summary-links";
-import type { PublicMatchStripMatch } from "./PublicMatchStrip";
+import { followFixture, type CalendarMatch } from "@/lib/public-cover";
 import {
   PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS,
   PUBLIC_MATCH_STRIP_LIVE_INTERVAL_MS,
@@ -18,7 +18,7 @@ import {
   type PublicMatchStripLiveUpdate
 } from "@/lib/public-match-strip-live-refresh";
 
-type VisibleMatch = PublicMatchStripMatch & {
+type VisibleMatch = CalendarMatch & {
   headline?: PublishedCopy;
   beforeEvent?: CopyState;
   eventRevision?: number;
@@ -68,6 +68,7 @@ const MatchStripContext = createContext<{
   notices?: Record<string,Notice>;
   goalClips: Record<string,GoalClip[]>;
   currentMatches: VisibleMatch[];
+  calendar: VisibleMatch[];
   nowMs: number;
   interruptedAt?: Readonly<Record<string, number>>;
   watchPhoto: (id:string) => () => void;
@@ -82,7 +83,7 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
   initialNowMs?: number;
   bodyMatchId?: string;
   followReports?: readonly string[];
-  matches: (PublicMatchStripMatch & { chronicleHref?: string | null })[];
+  matches: (CalendarMatch & { chronicleHref?: string | null })[];
   children: ReactNode;
 }) {
   const [currentMatches, setCurrentMatches] = useState<VisibleMatch[]>(matches);
@@ -92,9 +93,11 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
   const [interrupted, setInterrupted] = useState<Record<string, number>>({});
   const lastConfirmed = useRef(new Map<string, LiveConfirmation>());
   // An unavailable fixture must not freeze the other games or the polling window.
-  const matchIdsKey = clockMs === null ? "" : publicLiveMatchIds(currentMatches, clockMs);
+  const matchIdsKey = clockMs === null ? "" : publicLiveMatchIds(currentMatches.filter(m => followFixture(m,clockMs)), clockMs);
   const nowMs = clockMs ?? initialNowMs ?? Date.now();
   const activeIds = new Set(matchIdsKey ? matchIdsKey.split(",") : []);
+  const waitingOnly = !!matchIdsKey && !currentMatches.some(m => activeIds.has(m.id.toLowerCase())
+    && (!m.otherRound || m.status === "live" || m.status === "halftime"));
   const interruptedAt: Record<string, number> = {};
   for (const match of currentMatches) {
     const key = match.id.toLowerCase();
@@ -166,7 +169,7 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
         && requested.every(id => previous[id] === result.interrupted[id]) ? previous : result.interrupted);
       if (result.updates.length) {
         setCurrentMatches(current => mergeVisibleMatches(current, result.updates));
-        delay = PUBLIC_MATCH_STRIP_LIVE_INTERVAL_MS;
+        delay = waitingOnly ? PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS : PUBLIC_MATCH_STRIP_LIVE_INTERVAL_MS;
       } else {
         delay = Math.min(Math.max(delay * 2, 15_000), 30_000);
       }
@@ -225,7 +228,7 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
       window.removeEventListener("pagehide", stop);
       window.removeEventListener("pageshow", restore);
     };
-  }, [matchIdsKey]);
+  }, [matchIdsKey, waitingOnly]);
 
   const opened = useRef(nowMs);
   const photoPhases = useRef(new Map<string,string>());
@@ -245,7 +248,10 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
   const [stamp, setStamp] = useState(0);
   const completedReports = useRef(new Set<string>());
   const checkedFinals = useRef(new Set<string>());
-  const available = stopped.length ? currentMatches.filter(m => interruptedAt[m.id] === undefined) : currentMatches;
+  // Other competitions share this score batch, never this edition's copy,
+  // photos, summaries, chronicle requests or automatic refresh.
+  const localMatches = currentMatches.filter(m=>!m.otherRound);
+  const available = stopped.length ? localMatches.filter(m => interruptedAt[m.id] === undefined) : localMatches;
   const missing = clockMs === null ? "" : pendingPublicationIds(available, nowMs, photoPhases.current, visiblePhotos.current, bodyMatchId,
     followReports, completedReports.current, checkedFinals.current);
   // A goal requests a new shared edition immediately, even when a previous
@@ -307,7 +313,7 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
   }, [missing, summaryMinute, bodyMatchId, edition]);
 
   return (
-    <MatchStripContext.Provider value={{ currentMatches, nowMs, interruptedAt, watchPhoto, goalClips, notices }}>
+    <MatchStripContext.Provider value={{ currentMatches:localMatches, calendar:currentMatches, nowMs, interruptedAt, watchPhoto, goalClips, notices }}>
       {stopped.length > 0 ? <div role="status" style={{ background: "#052243", color: "white", font: "14px/2 system-ui", textAlign: "center" }}>
         {stopped.length === 1
           ? <>Atualização interrompida num jogo. Última confirmação às {new Date(stopped[0]).toLocaleTimeString("pt-PT",

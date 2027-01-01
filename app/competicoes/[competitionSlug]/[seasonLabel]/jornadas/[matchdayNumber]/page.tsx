@@ -1,3 +1,6 @@
+import { competitionEdition, coverLeagues } from "@/lib/public-cover";
+import { coverCalendar } from "@/lib/public-cover-calendar.server";
+import { ligaEdition, ligaLatest } from "@/lib/public-liga-edition";
 import { headlineFormat } from "@/lib/live-headline-fusion";
 import { columnGroupMember } from "@/lib/editorial-column-groups";
 import { readHistoricalColumnGroups } from "@/lib/editorial-column-groups-reader";
@@ -72,7 +75,7 @@ import { readMatchSummariesForDays } from "@/lib/public-match-strip-summaries.se
 import PublicSideAdvertisement from "@/components/public/PublicSideAdvertisement";
 import PublicTeamBadge, { type PublicTeamBadgeVariant } from "@/components/public/PublicTeamBadge";
 import PublicThematicZoneLayout from "@/components/public/PublicThematicZoneLayout";
-import { withPublicContinuity, publicMissing, PublicReadFailure } from "@/components/public/PublicContinuity";
+import { withPublicContinuity, publicMissing, PublicReadFailure, readSupplement } from "@/components/public/PublicContinuity";
 import { makeEdition, saveEdition, forgetEdition } from "@/lib/public-edition.server";
 import { currentPublicReader } from "@/lib/public-read-context";
 import { redirect } from "next/navigation";
@@ -90,6 +93,7 @@ type PublicMatchdayPageProps = {
   }>;
   searchParams?: Promise<{
     debug_logos?: string;
+    edicao?: string;
   }>;
 };
 
@@ -2165,15 +2169,16 @@ function formatMatchdayDateContext(matches: PublicSeasonMatch[]) {
 
   const firstDate = scheduledDates[0];
   const lastDate = scheduledDates[scheduledDates.length - 1];
-  const firstLabel = `${firstDate.day} ${civilMonthNames[firstDate.month - 1]}`;
-  const lastLabel = `${lastDate.day} ${civilMonthNames[lastDate.month - 1]}`;
+  const shortMonth = (month:number) => civilMonthNames[month - 1].slice(0,3) + ".";
+  const firstLabel = `${firstDate.day} ${shortMonth(firstDate.month)}`;
+  const lastLabel = `${lastDate.day} ${shortMonth(lastDate.month)}`;
   if (firstDate.key === lastDate.key) return firstLabel;
 
   if (firstDate.year === lastDate.year && firstDate.month === lastDate.month) {
-    return `${firstDate.day}–${lastDate.day} ${civilMonthNames[lastDate.month - 1]}`;
+    return `${firstDate.day} a ${lastLabel}`;
   }
 
-  return `${firstLabel} – ${lastLabel}`;
+  return `${firstLabel} a ${lastLabel}`;
 }
 
 function validKickoffTime(value: string | null) {
@@ -2566,7 +2571,7 @@ export default async function PublicMatchdayPage({ params, searchParams }: Publi
 
 async function renderMatchday(
   { competitionSlug, seasonLabel, matchdayNumber }: Awaited<PublicMatchdayPageProps["params"]>,
-  query: { debug_logos?: string }, path: string, initialNowMs: number,
+  query: { debug_logos?: string; edicao?: string }, path: string, initialNowMs: number,
 ) {
   const matchdayNumberValue = Number(matchdayNumber);
   const structure = createPublicMatchdayStructuralReaders();
@@ -2583,9 +2588,18 @@ async function renderMatchday(
   const liveContext = context;
   const isManagedByEditorialDesk = context.editorialDeskControl.isManaged;
 
-  const [editorialRead, publicCompetitionMenuBase] = await Promise.all([
+  const isPortugal = competitionSlug === "liga-portugal";
+  const ligaOnly = isPortugal && isManagedByEditorialDesk && query.edicao === "liga";
+  const contemporary = !context.seasons.some(s => s.is_current && s.id !== context.season.id);
+  const general = isPortugal && isManagedByEditorialDesk && !ligaOnly && contemporary;
+  const round = { slug:competitionSlug, number:context.matchday.number, href:competitionEdition(path),
+    dates:formatMatchdayDateContext(context.matchesForMatchday) };
+  const [editorialRead, publicCompetitionMenuBase, calendar] = await Promise.all([
     readPublicMatchdayEditorialSnapshot(context.matchday.id),
     getPublicCompetitionMenu(structure.menu).catch(() => []),
+    contemporary && coverLeagues.has(competitionSlug)
+      ? readSupplement(() => coverCalendar(structure.menu, new Set(context.matchesForMatchday.map(m=>m.id)), initialNowMs))
+      : Promise.resolve([]),
   ]);
 
   const hasAvailablePublishedReferenceComposition =
@@ -2607,7 +2621,8 @@ async function renderMatchday(
   const physicalSnapshot =
     publicEditorialAuthority === "editorial_snapshot"
     && editorialRead.kind === "physical"
-      ? previews?.layout ?? editorialRead
+      ? ligaOnly ? ligaEdition(previews?.layout ?? editorialRead, context.matchesForMatchday)
+        : previews?.layout ?? editorialRead
       : null;
 
   const thematicSnapshot =
@@ -2641,7 +2656,7 @@ async function renderMatchday(
         (editorialRead.kind === "invalid_physical_snapshot" && editorialRead.reason === "workspace-read-failed")) {
       throw new PublicReadFailure();
     }
-    await forgetEdition(path);
+    if (!ligaOnly) await forgetEdition(path);
   }
   const showLogoDiagnostic = query.debug_logos === "1";
 
@@ -3263,7 +3278,7 @@ async function renderMatchday(
   // a companion list in a lower zone keeps its existing source.
   const picks = isManagedByEditorialDesk && physicalLatestDestination?.kind === "headline" &&
     !usePublishedReferenceComposition ? context.editorialDeskControl.openingPicks : null;
-  const latestNewsItems = picks ? orderedOpening(
+  const selectedNews = picks ? orderedOpening(
     picks.items.filter(row => !previews || previews.keepLatest({
       link_url: row.linkUrl, time_label: row.time, title: row.title,
     })).map(row => ({
@@ -3271,6 +3286,8 @@ async function renderMatchday(
       timeLabelColor: null, subtitle: "", imageUrl: null,
     })), chronologicalItems, picks.unavailable,
   ) : chronologicalItems;
+  const latestNewsItems = ligaOnly && physicalSnapshot
+    ? ligaLatest(selectedNews, physicalSnapshot, context.matchesForMatchday) : selectedNews;
   const importantNewsItems = physicalSnapshot
     ? physicalSnapshot.faixa.slots.flatMap((slot) => slot.item
       ? [{
@@ -3767,10 +3784,13 @@ async function renderMatchday(
     >
       <style>{publicMatchdayStyles}</style>
       {showLogoDiagnostic ? <LogoDiagnosticPanel context={context} /> : null}
-      <PublicMatchdayHeader context={context} competitions={publicCompetitionMenuBase} sectionLinks={sectionIndex?.links} />
+      <PublicMatchdayHeader context={context} competitions={publicCompetitionMenuBase} sectionLinks={sectionIndex?.links}
+        edition={{ general, round, highlights:editorialVisibility.showLatestZone && editorialVisibility.showSideBlock
+          && editorialVisibility.showMainColumn && latestNewsItems.length > 0 }} />
       <div className={`public-league-match-strip-scroll ${styles.matchStrip}`}>
         <PublicMatchStrip
           carouselLayout="fluid-peek"
+          coverRound={general ? round : undefined}
           chronicleLinks={chronicleLinks}
           coverageLinks={isManagedByEditorialDesk && !usePublishedReferenceComposition && physicalSnapshot
             ? openingCoverageLinks(physicalSnapshot.opening.slots, context.matchesForMatchday)
@@ -4131,7 +4151,8 @@ async function renderMatchday(
       </section>
     </main>
   );
-  if (!publicEditorialUnavailable && !showLogoDiagnostic) {
+  // Only the original publication can refresh the shared outage snapshot.
+  if (!ligaOnly && !publicEditorialUnavailable && !showLogoDiagnostic) {
     const stories = [
       ...(editorialVisibility.showHeadline ? [{ title: headlineTitle, subtitle: headlineSummary, linkUrl: headlineLinkUrl }] : []),
       ...(editorialVisibility.showHighlights ? visibleHighlights : []),
@@ -4150,12 +4171,12 @@ async function renderMatchday(
     <PublicMatchStripProvider initialNowMs={initialNowMs}
       followReports={previews ? Object.keys(chronicleLinks).filter(id =>
         previews.layout.opening.slots.some(s => s.item?.linkUrl === chronicleLinks[id])) : undefined}
-      matches={context.matchesForMatchday.map((match) => ({
+      matches={[...context.matchesForMatchday.map((match) => ({
         ...match,
         matchdayNumber: context.matchday.number,
         summary: matchSummaries.get(match.id) ?? null,
         chronicleHref: isManagedByEditorialDesk ? (chronicleLinks[match.id] ?? null) : undefined,
-      }))}>
+      })), ...calendar]}>
       {page}
     </PublicMatchStripProvider>
   );

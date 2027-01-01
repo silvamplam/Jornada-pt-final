@@ -1,6 +1,7 @@
 "use client";
 
 import { conferencePhase, type PressLink } from "@/lib/match-press-links";
+import { coverBoard, coverLeagues, type RoundLink } from "@/lib/public-cover";
 import MatchConference from "./MatchConference";
 import PublicMatchMeta from "@/components/public/PublicMatchMeta";
 import PublicMatchStripCarousel from "@/components/public/PublicMatchStripCarousel";
@@ -278,6 +279,7 @@ function MatchSummaryAction({ summary, label }: {
 }
 
 type StripOptions = {
+  coverRound?: RoundLink;
   chronicleLinks?: Readonly<Record<string, string>>;
   coverageLinks?: Readonly<Record<string, string>>;
   competitionSlug?: string | null;
@@ -287,6 +289,7 @@ type StripOptions = {
 };
 
 function CompactMatchCard({
+  league,
   match,
   chronicleHref,
   coverageHref,
@@ -297,6 +300,7 @@ function CompactMatchCard({
 }: {
   match: PublicMatchStripMatch;
   chronicleHref?: string | null;
+  league?:string;
   coverageHref?: string;
   currentMatchday?: boolean;
   interruptedAt?: number;
@@ -445,7 +449,14 @@ function CompactMatchCard({
       </span>
     </span>
   ) : scheduleContent;
-  const cleanHeaderContent = confirmed ? (
+  const cleanHeaderContent = league ? (
+    <span className={styles.mixedStatus}>
+      <strong>{league}</strong>
+      <span>{confirmed ? "ÀS "+confirmed : kind === "scheduled" && scheduleTimeVisual
+        ? <time aria-label={schedule.accessible} dateTime={match.kickoff_at ?? undefined}>{scheduleTimeVisual}</time>
+        : cleanHeaderLead ?? (kind==="finished" ? "FINAL" : kind==="halftime" ? "INT." : kind==="live" ? "DIRETO" : presentation.statusLabel.toUpperCase())}</span>
+    </span>
+  ) : confirmed ? (
     <strong className={styles.interrupted} title={`Atualização interrompida. Resultado confirmado às ${confirmed}`}>
       ÀS {confirmed}
     </strong>
@@ -487,6 +498,7 @@ function CompactMatchCard({
   return (
     <article
       className={`${styles.card} public-matchday-mini-card public-matchday-mini-card-${kind}`}
+      id={"jogo-" + match.id}
       data-live-focus={kind === "live" || kind === "halftime" ? "true" : undefined}
       data-public-match-card
       data-interrupted={confirmed ? "true" : undefined}
@@ -568,6 +580,8 @@ function CompactMatchCard({
       </span>
       {visualVariant === "clean" && kind !== "finished" ? (
         <span className={styles.broadcast} data-public-match-broadcast>
+          {league && kind === "scheduled" && scheduleTimeVisual && scheduleDateVisual &&
+            <span className={styles.mixedDate}>{scheduleDateVisual}</span>}
           {kind === "postponed" ? (
             <span className={styles.cleanScheduledTime}>Nova data por definir</span>
           ) : kind === "scheduled" ? (
@@ -630,6 +644,7 @@ export default function PublicMatchStrip({ matches, initialNowMs, ...options }: 
 }
 
 function MatchStripPanel({
+  coverRound,
   competitionSlug,
   chronicleLinks,
   coverageLinks,
@@ -639,7 +654,9 @@ function MatchStripPanel({
 }: StripOptions) {
   const snapshot = useMatchStripSnapshot();
   if (!snapshot) return null;
-  const { currentMatches, nowMs } = snapshot;
+  const { nowMs } = snapshot;
+  const board = coverRound && coverBoard(snapshot.calendar,coverRound,nowMs);
+  const currentMatches = board?.cards ?? snapshot.currentMatches;
   const competitionTheme = getPublicMatchStripTheme(competitionSlug);
   const now = new Date(nowMs);
 
@@ -650,6 +667,9 @@ function MatchStripPanel({
   return (
     <section
       className={`${styles.panel} public-matchday-panel public-matchday-scoreboard-panel`}
+      style={board && (board.mixed || board.round !== coverRound)
+        ? { "--cover-cards": Math.max(board.mixed ? 1 : 4, currentMatches.length) } as CSSProperties
+        : undefined}
       data-competition-theme={competitionTheme ?? undefined}
       data-carousel-layout={variant === "clean" ? carouselLayout : undefined}
       data-visual-variant={variant}
@@ -666,7 +686,8 @@ function MatchStripPanel({
                 match={match}
                 now={now}
                 currentMatchday={currentMatchday}
-                coverageHref={coverageLinks?.[match.id]}
+                league={board?.mixed && coverRound ? coverLeagues.get((match.otherRound ?? coverRound).slug) : undefined}
+                coverageHref={coverageLinks?.[match.id] ?? (match.otherRound && match.otherRound.href+"#jogo-"+match.id)}
                 visualVariant={variant}
               />
             ))}

@@ -492,7 +492,7 @@ export default function PublicLatestNewsBlock({
 
   return (
     <>
-    {sharedHeading && <h3 className="public-opening-highlights-title">{visibleTitle}</h3>}
+    {sharedHeading && <h3 id="destaques-na-hora" className="public-opening-highlights-title">{visibleTitle}</h3>}
     <aside
       className="public-matchday-news"
       data-public-latest-news

@@ -179,7 +179,8 @@ export default function PublicMatchStripCarousel({
     const viewport = viewportRef.current;
     if (!viewport || !viewport.clientWidth) return;
 
-    const cards = Array.from(viewport.querySelectorAll<HTMLElement>("[data-live-focus='true']"));
+    const chosen = viewport.querySelector<HTMLElement>("[data-public-match-card]:target");
+    const cards = chosen ? [chosen] : Array.from(viewport.querySelectorAll<HTMLElement>("[data-live-focus='true']"));
     if (!cards.length) {
       // Fim do jogo: o cartão mantém-se no lugar, com a crónica e o resumo.
       lastFocus.current = null;
@@ -232,6 +233,7 @@ export default function PublicMatchStripCarousel({
     };
     viewport.addEventListener("scroll", updateNavigation, { passive: true });
     window.addEventListener("resize", onResize);
+    window.addEventListener("hashchange", onResize);
 
     const observer = typeof ResizeObserver === "undefined"
       ? null
@@ -241,6 +243,7 @@ export default function PublicMatchStripCarousel({
     return () => {
       viewport.removeEventListener("scroll", updateNavigation);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("hashchange", onResize);
       observer?.disconnect();
     };
   }, [revealMatch, updateNavigation]);
