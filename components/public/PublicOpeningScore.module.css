@@ -134,6 +134,13 @@ div:has(> .board) > img {
   --height: 14cqw;
 }
 
+.competition {
+  font: 700 clamp(9px, 3.15cqw, 15px)/1.15 "Jornada Papel Texto", Arial, sans-serif;
+  letter-spacing: -.015em;
+  color: #fff;
+  padding-bottom: 1.25cqw;
+  overflow-wrap: anywhere;
+}
 .clock {
   position: relative;
   display: flex;
@@ -222,6 +229,8 @@ div:has(> .board) > img {
   overflow-wrap: anywhere;
 }
 .name[data-long] { font-size: .86em; }
+.panel:has(.competition) .name { font-size: .88em }
+.panel:has(.competition) .name[data-long] { font-size: .78em }
 .name span:last-child { display: none; }
 .goals {
   font: 700 12.25cqw/.94 "Barlow Condensed Score", Impact, sans-serif;

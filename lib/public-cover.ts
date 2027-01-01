@@ -10,8 +10,13 @@ export const coverLeagues = new Map([
 ]);
 export const coverSections = ["Internacional", "Modalidades", "Na margem", "Do que se fala"];
 export type RoundLink = { slug:string; href:string; number:number; dates:string };
-export type CalendarMatch = PublicMatchStripMatch & { otherRound?: RoundLink };
+// A cup fixture has one match identity, independent of the tabs advertising it.
+export type CalendarMatch = PublicMatchStripMatch & {
+  otherRound?: RoundLink;
+  announcement?: { competition:string; leagues:string[]; dayId:string|null };
+};
 export type CoverFixture = {
+  leagues?: string[]; countries?: string[];
   id:string; slug:string; country:string; league:string; href:string; home:string; away:string;
   kickoff_at:string|null; status:string|null; home_score:number|null; away_score:number|null; scheduled_date:string|null;
 };
@@ -29,6 +34,14 @@ const teamName = (t: CalendarMatch["homeTeam"]) => getPublicTeamName({
 }, "compact");
 
 export function fixtureInfo(match:CalendarMatch, local:RoundLink):CoverFixture {
+  if (match.announcement) {
+    const {competition, leagues} = match.announcement;
+    const countries = [...new Set(leagues.flatMap(slug => publicCompetitionCountry(slug) ?? []))];
+    return { id:match.id, slug:leagues[0], country:countries[0], countries, leagues, league:competition,
+      href:"#jogo-"+match.id, home:teamName(match.homeTeam), away:teamName(match.awayTeam),
+      kickoff_at:match.kickoff_at ?? null, scheduled_date:match.scheduled_date, status:match.status ?? null,
+      home_score:match.home_score ?? null, away_score:match.away_score ?? null };
+  }
   const {slug,href} = match.otherRound ?? local;
   return { id:match.id,slug,league:coverLeagues.get(slug) ?? slug,country:publicCompetitionCountry(slug) ?? "",
     href:href + "#jogo-" + match.id, home:teamName(match.homeTeam), away:teamName(match.awayTeam),
@@ -38,7 +51,33 @@ export function fixtureInfo(match:CalendarMatch, local:RoundLink):CoverFixture {
 
 // Share the confirmed state of play between the masthead and the strip. Never
 // replace a competition's own matches when a different league goes live.
+export function isRoundGame(match: CalendarMatch) {
+  return !match.otherRound && !match.announcement;
+}
+
+// Keep the entire domestic round scrollable. Fit a separate competition into
+// the same timeline; do not number it as a round of the host league.
+export function withAnnouncements<T extends CalendarMatch>(games:readonly T[], extra:readonly T[]) {
+  if (!extra.length) return games;
+  const byId = new Map<string,T>();
+  for (const game of [...games,...extra]) if (!byId.has(game.id)) byId.set(game.id,game);
+  const phase = (m:T) => m.status === "finished" ? 0 : m.status === "live" || m.status === "halftime" ? 1 : 2;
+  const at = (m:T) => Date.parse(m.kickoff_at ?? m.scheduled_date ?? "") || Infinity;
+  return [...byId.values()].sort((a,b) => phase(a)-phase(b) || at(a)-at(b));
+}
+
 export function coverBoard<T extends CalendarMatch>(matches:readonly T[], local:RoundLink, nowMs:number) {
+  const extra = matches.filter(m => m.announcement);
+  const board = leagueBoard(extra.length ? matches.filter(m => !m.announcement) : matches,local,nowMs);
+  if (!extra.length) return board;
+  const cards = withAnnouncements(board.cards,extra);
+  const fixtures = [...board.fixtures,...extra.map(m => fixtureInfo(m,local))];
+  const {live} = coverSignal(fixtures,nowMs);
+  const before = cards.filter(m=>m.status === "finished").length;
+  return {fixtures, live, mixed:true, round:board.round, cards, before, after:cards.length-before-live.length};
+}
+
+function leagueBoard<T extends CalendarMatch>(matches:readonly T[], local:RoundLink, nowMs:number) {
   const fixtures = matches.map(m => fixtureInfo(m,local)).filter(m => m.country);
   const {live} = coverSignal(fixtures,nowMs);
   const ids = new Set(live.map(g => g.id));
@@ -68,6 +107,6 @@ export function coverBoard<T extends CalendarMatch>(matches:readonly T[], local:
 // A scheduled foreign fixture is not a promise of minute-by-minute coverage.
 // Keep the usual refresh for the reader's own games and all confirmed live games.
 export function followFixture(match:CalendarMatch, nowMs:number) {
-  return !match.otherRound || match.status === "live" || match.status === "halftime" ||
+  return isRoundGame(match) || match.status === "live" || match.status === "halftime" ||
     Date.parse(match.kickoff_at ?? "") >= nowMs - 10 * 60000;
 }

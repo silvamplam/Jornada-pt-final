@@ -64,7 +64,7 @@ export default function PublicCoverNavigation({links,leagues,round,general,highl
   },[links,general]);
   if(!snapshot)return null;
   const {fixtures, live, mixed, round:focus, before, after}=coverBoard(snapshot.calendar,round,snapshot.nowMs);
-  const playing=new Set(live.map(game=>game.slug));
+  const playing=new Set(live.flatMap(game=>game.leagues ?? [game.slug]));
   const sections=general ? coverSections.flatMap(label=>links.filter(link=>link.label===label)) : [];
   const count=live.length;
   const nav=<nav ref={bar} className={styles.nav} aria-label="Jornal e competições">
@@ -88,9 +88,9 @@ export default function PublicCoverNavigation({links,leagues,round,general,highl
   return <div className={styles.frame}>
     <PublicCoverSignal matches={fixtures} nowMs={snapshot.nowMs} highlights={highlights}>{children}</PublicCoverSignal>
     {nav}
-    {mixed ? <div className={styles.groups} aria-label="Jogos de várias competições">
+    {mixed ? <div className={styles.groups} data-scroll={before+count+after>9 || undefined} aria-label="Jogos de várias competições">
       {before>0 && <span style={{flex:before}}>Terminados <b>{before}</b></span>}
-      <span className={styles.now} style={{flex:count}}>Em direto <b>{count}</b></span>
+      {count>0 && <span className={styles.now} style={{flex:count}}>Em direto <b>{count}</b></span>}
       {after>0 && <span style={{flex:after}}>A seguir <b>{after}</b></span>}
     </div> : <a className={styles.round} href={focus.href}>
       <strong>{coverLeagues.get(focus.slug) || focus.slug}</strong>

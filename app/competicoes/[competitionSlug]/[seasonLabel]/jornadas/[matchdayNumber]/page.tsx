@@ -1,5 +1,8 @@
 import { currentClubSeason } from "@/lib/public-club-scope";
 import { competitionEdition, coverLeagues } from "@/lib/public-cover";
+import { otherGames } from "@/lib/public-other-games.server";
+import { announcementCalls, fixtureForStory } from "@/lib/public-announcement-opening";
+import PublicOtherOpening from "@/components/public/PublicOtherOpening";
 import { coverCalendar } from "@/lib/public-cover-calendar.server";
 import PublicLeagueArchive from "@/components/public/PublicLeagueArchive";
 import { readLeagueArchive, readLeagueSource } from "@/lib/public-league-source.server";
@@ -2600,13 +2603,25 @@ async function renderMatchday(
   const general = isPortugal && isManagedByEditorialDesk && !ligaOnly && contemporary;
   const round = { slug:competitionSlug, number:context.matchday.number, href:competitionEdition(path),
     dates:formatMatchdayDateContext(context.matchesForMatchday) };
-  const [editorialRead, publicCompetitionMenuBase, calendar] = await Promise.all([
+  // An announcement lives only in the open edition. Never merge its result
+  // into the matchday used for the table, archives or the outage snapshot.
+  const currentTab = contemporary && coverLeagues.has(competitionSlug)
+    && currentClubSeason(context.season,new Date(initialNowMs))
+    && !context.historicalRepublishedReferenceComposition
+    && (isManagedByEditorialDesk || !context.hasPublishedReferenceComposition)
+    && (general || ligaOnly || (!isPortugal && query.edicao === "liga"));
+  const [editorialRead, publicCompetitionMenuBase, calendar, other] = await Promise.all([
     readPublicMatchdayEditorialSnapshot(context.matchday.id),
     getPublicCompetitionMenu(structure.menu).catch(() => []),
     contemporary && coverLeagues.has(competitionSlug)
       ? readSupplement(() => coverCalendar(structure.menu, new Set(context.matchesForMatchday.map(m=>m.id)), initialNowMs))
       : Promise.resolve([]),
+    currentTab ? readSupplement(() => otherGames(structure.menu, initialNowMs)) : [],
   ]);
+  const advertised = other.filter(m => general || m.announcement?.leagues.includes(competitionSlug));
+  const openingGames = [...context.matchesForMatchday, ...advertised];
+  const linksRead = readPublicMatchChronicleLinks(openingGames);
+  const knownLinks = advertised.length ? await linksRead : {};
 
   const hasAvailablePublishedReferenceComposition =
     context.hasPublishedReferenceComposition && !isManagedByEditorialDesk;
@@ -2627,7 +2642,7 @@ async function renderMatchday(
   const physicalSnapshot =
     publicEditorialAuthority === "editorial_snapshot"
     && editorialRead.kind === "physical"
-      ? ligaOnly ? ligaEdition(previews?.layout ?? editorialRead, context.matchesForMatchday, clubTeams)
+      ? ligaOnly ? ligaEdition(previews?.layout ?? editorialRead, context.matchesForMatchday, clubTeams, openingGames)
         : previews?.layout ?? editorialRead
       : null;
 
@@ -2710,14 +2725,15 @@ async function renderMatchday(
     physicalSnapshot?.opening.slots.find(
       (slot) => slot.position === position,
     )?.item ?? null;
-  const openingScore = (label?: string | null) => {
+  const openingScore = (item: ReturnType<typeof physicalOpeningItem>) => {
     if (!isManagedByEditorialDesk || usePublishedReferenceComposition) return null;
-    const fixture = openingMatchForLabel(label, context.matchesForMatchday);
+    const fixture = advertised.length ? fixtureForStory(item, openingGames, knownLinks)
+      : openingMatchForLabel(item?.label, context.matchesForMatchday);
     return fixture ? <PublicOpeningScore fixture={fixture} /> : null;
   };
   const physicalHeadline = physicalOpeningItem(1);
   const physicalContext = physicalOpeningItem(5);
-  const sideScore = openingScore(physicalContext?.label);
+  const sideScore = openingScore(physicalContext);
   const sidePublication = resolveSidePublication(
     context.editorialDeskControl.sideComposition, physicalContext,
     isManagedByEditorialDesk && !usePublishedReferenceComposition, Boolean(sideScore),
@@ -3025,7 +3041,7 @@ async function renderMatchday(
           title: slot.item.title,
           subtitle: slot.item.subtitle,
           imageUrl: slot.item.imageUrl,
-          score: openingScore(slot.item.label),
+          score: openingScore(slot.item),
           linkUrl: slot.item.linkUrl,
         }];
       })
@@ -3785,18 +3801,32 @@ async function renderMatchday(
   const [sideAdvertisement, horizontalAdvertisement, chronicleLinks, matchSummaries, source, domesticArchive] = await Promise.all([
     useHierarchicalReferenceComposition ? PublicSideAdvertisement({}) : Promise.resolve(null),
     publicEditorialUnavailable ? Promise.resolve(null) : PublicHorizontalAdvertisement(),
-    readPublicMatchChronicleLinks(context.matchesForMatchday),
-    readMatchSummariesForDays([context.matchday.id]),
+    linksRead,
+    readMatchSummariesForDays([context.matchday.id, ...advertised.flatMap(m =>
+      m.status === "finished" && m.announcement?.dayId ? [m.announcement.dayId] : [])]),
     showLeagueStories ? readSupplement(() => readLeagueSource()) : null,
     showDomesticArchive ? readSupplement(() => readLeagueArchive(context.matchday.id)) : null,
   ]);
+  const placed = isManagedByEditorialDesk && !usePublishedReferenceComposition && physicalSnapshot
+    ? physicalSnapshot.opening.slots : [];
+  const calls = announcementCalls(advertised, openingGames, chronicleLinks, placed,
+    source?.opening.slots ?? previews?.layout.opening.slots ?? [],
+    general || !advertised.length ? undefined : new Set(clubTeams.flatMap(team=>team.id ? [team.id] : [])));
+  const promoted = new Set(calls.flatMap(call => call.title && call.href ? [call.href] : []));
+  const coverage = openingCoverageLinks(placed, openingGames);
+  for (const call of calls) {
+    if (call.href && !call.lineups) coverage[call.id] = call.href;
+    else if (!call.onPhoto) coverage[call.id] = "#abertura-jogo-" + call.id;
+  }
   const leagueZones = source ? leagueGroups(
-    storiesForLeague(source, clubTeams, coverLeagues.get(competitionSlug)!), "Atualidade",
+    storiesForLeague(source, clubTeams, coverLeagues.get(competitionSlug)!)
+      .filter(item => !promoted.has(item.linkUrl)), "Atualidade",
   ) : [];
   const archiveRows = domesticArchive ?? source?.archive;
   const archive = archiveRows ? remainingLeagueStories(
     archiveRows, clubTeams, coverLeagues.get(competitionSlug)!,
     showDomesticArchive && physicalSnapshot ? [
+      ...promoted,
       ...(editorialVisibility.showHeadline ? [headlineLinkUrl] : []),
       ...(editorialVisibility.showHighlights ? visibleHighlights.map(item => item.linkUrl) : []),
       ...(editorialVisibility.showSideBlock ? [sideBlockLinkUrl] : []),
@@ -3805,12 +3835,12 @@ async function renderMatchday(
         ? latestNewsItems.slice(0, 5).map(item => item.linkUrl) : []),
       ...(showPhysicalVideo ? [physicalVideoHighlight?.linkUrl] : []),
       ...physicalSnapshot.zones.flatMap(zone => zone.slots.map(slot => slot.item?.linkUrl)),
-    ] : leagueZones.flatMap(zone => zone.slots.map(slot => slot.item?.linkUrl)),
+    ] : [...promoted, ...leagueZones.flatMap(zone => zone.slots.map(slot => slot.item?.linkUrl))],
   ) : [];
   const reportTitleColor = previews
     ? chronicleHeadlineColor(headlineLinkUrl, context.matchesForMatchday, chronicleLinks)
     : null;
-  const hasPublicEdition = isManagedByEditorialDesk || hasAvailablePublishedReferenceComposition || openingHasNews || leagueZones.length > 0 || archive.length > 0;
+  const hasPublicEdition = isManagedByEditorialDesk || hasAvailablePublishedReferenceComposition || openingHasNews || calls.length > 0 || leagueZones.length > 0 || archive.length > 0;
   const editionClass = hasAvailablePublishedReferenceComposition ? editionStyles.historical : editionStyles.edition;
   const historicalLegacyBlockOrder = context.referenceComposition?.hierarchical_block_order == null
     ? null
@@ -3834,12 +3864,12 @@ async function renderMatchday(
           carouselLayout="fluid-peek"
           coverRound={general ? round : undefined}
           chronicleLinks={chronicleLinks}
-          coverageLinks={isManagedByEditorialDesk && !usePublishedReferenceComposition && physicalSnapshot
-            ? openingCoverageLinks(physicalSnapshot.opening.slots, context.matchesForMatchday)
-            : undefined}
+          leagueTab={currentTab && !general ? competitionSlug : undefined}
+          coverageLinks={coverage}
           currentMatchday={isManagedByEditorialDesk}
           variant="clean"
         />
+        {calls.length > 0 && <PublicOtherOpening calls={calls} />}
       </div>
       {publicEditorialUnavailable ? (
         <section
@@ -3986,7 +4016,7 @@ async function renderMatchday(
             subtitle: headlineSummary,
             author: headlineAuthor,
             imageUrl: headlineImageUrl,
-            score: openingScore(physicalHeadline?.label),
+            score: openingScore(physicalHeadline),
             liveLabel: physicalHeadline?.label,
             linkUrl: headlineLinkUrl,
             inlineMedia: headlineMedia
@@ -4223,7 +4253,9 @@ async function renderMatchday(
         matchdayNumber: context.matchday.number,
         summary: matchSummaries.get(match.id) ?? null,
         chronicleHref: isManagedByEditorialDesk ? (chronicleLinks[match.id] ?? null) : undefined,
-      })), ...calendar]}>
+      })), ...calendar, ...other.map(match => ({
+        ...match, summary:matchSummaries.get(match.id) ?? null,
+      }))]}>
       {page}
     </PublicMatchStripProvider>
   );

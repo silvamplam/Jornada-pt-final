@@ -9,7 +9,8 @@ import PublicOpeningTitle from "./PublicOpeningTitle";
 function useLiveCopy(label: string) {
   const snapshot = useMatchStripSnapshot();
   if (!snapshot) return null;
-  const fixture = openingMatchForLabel(label, snapshot.currentMatches);
+  // An identical cup pairing must never inherit the league's automatic copy.
+  const fixture = openingMatchForLabel(label, snapshot.calendar.filter(m => !m.otherRound));
   if (!fixture) return null;
   const current = snapshot.currentMatches.find(m => m.id === fixture.id);
   if (!current) return null;

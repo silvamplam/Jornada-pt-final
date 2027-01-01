@@ -81,7 +81,8 @@ function fill<T extends Slot>(slots: readonly T[], items: Item[]): T[] {
 
 // Only the separate 1ª Liga tab receives this view. The desk and the cover
 // keep all their placements. Never promote stories from disabled column runs.
-export function ligaEdition(layout: Layout, matches: readonly Match[], teams: readonly ClubIdentity[] = []): Layout {
+export function ligaEdition(layout: Layout, matches: readonly Match[], teams: readonly ClubIdentity[] = [],
+  fixtures: Parameters<typeof openingMatchForLabel>[1] = matches): Layout {
   const { accept, domestic, members } = leagueScope(matches, teams);
   const unique = uniqueLinks();
   const clubCalls = new Map(layout.clubCalls);
@@ -111,7 +112,7 @@ export function ligaEdition(layout: Layout, matches: readonly Match[], teams: re
   function promote(items: Item[], reserve: number) {
     const available = Math.max(0, items.length - reserve);
     central.push(...items.splice(0, Math.min(available, 4 - central.length)));
-    if (!side && items.length > reserve && !openingMatchForLabel(items[0].label, matches)) side = items.shift();
+    if (!side && items.length > reserve && !openingMatchForLabel(items[0].label, fixtures)) side = items.shift();
   }
   promote(faixa, 0);
   for (const reserve of [2, 1]) {

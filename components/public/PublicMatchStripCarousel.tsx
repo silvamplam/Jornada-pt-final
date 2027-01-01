@@ -181,6 +181,11 @@ export default function PublicMatchStripCarousel({
 
     const chosen = viewport.querySelector<HTMLElement>("[data-public-match-card]:target");
     const cards = chosen ? [chosen] : Array.from(viewport.querySelectorAll<HTMLElement>("[data-live-focus='true']"));
+    // With no live fixture, keep the first cross-competition announcement in view.
+    if (!cards.length) {
+      const first = viewport.querySelector<HTMLElement>("[data-other-competition]");
+      if (first) cards.push(first);
+    }
     if (!cards.length) {
       // Fim do jogo: o cartão mantém-se no lugar, com a crónica e o resumo.
       lastFocus.current = null;

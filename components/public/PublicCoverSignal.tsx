@@ -52,7 +52,7 @@ function CountryLink({ games, more = false }: { games: CoverFixture[]; more?: bo
         <button type="button" className={styles.close} onClick={() => dialog.current?.close()}>Fechar</button>
         <strong id={titleId}>{title}</strong>
         {opened && games.map(match => (
-          <a key={match.id} href={match.href} onClick={() => dialog.current?.close()}>
+          <a key={match.country+match.id} href={match.href} onClick={() => dialog.current?.close()}>
             <small>{more && match.country + " · "}{match.league}</small>
             {fixtureLabel(match)}
           </a>
@@ -66,9 +66,11 @@ export default function PublicCoverSignal({ matches, nowMs, children, highlights
   matches: readonly CoverFixture[]; nowMs: number; children: ReactNode; highlights?: boolean;
 }) {
   const { period, games, caption, weekday, firstHour, severalHours, date } = coverSignal(matches, nowMs);
-  const countries = [...new Set(games.map(match => match.country))];
+  // Both countries can lead to the same card. The live counter counts the game just once.
+  const entries = games.flatMap(game => game.countries?.map(country => ({...game, country})) ?? [game]);
+  const countries = [...new Set(entries.map(match => match.country))];
   const shown = countries.slice(0, period === "live" && countries.length === 3 ? 3 : 2);
-  const rest = games.filter(game => !shown.includes(game.country));
+  const rest = entries.filter(game => !shown.includes(game.country));
 
   return (
     <header className={styles.header} aria-label="Topo do Jornada.pt">
@@ -84,7 +86,7 @@ export default function PublicCoverSignal({ matches, nowMs, children, highlights
           )}
         </div>
         <div className={styles.countries}>
-          {shown.map(country => <CountryLink key={country} games={games.filter(game => game.country === country)} />)}
+          {shown.map(country => <CountryLink key={country} games={entries.filter(game => game.country === country)} />)}
           {rest.length > 0 && <CountryLink more games={rest} />}
           {period === "editorial" && (
             <a className={styles.link} href={highlights ? "#destaques-na-hora" : "#classificacao"}>

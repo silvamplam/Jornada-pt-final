@@ -37,8 +37,9 @@ function TeamRow({ team, goals }: { team: ReturnType<typeof club>; goals: number
 export default function PublicOpeningScore({ fixture }: { fixture: OpeningFixture }) {
   const snapshot = useMatchStripSnapshot();
   const watchPhoto = snapshot?.watchPhoto;
-  useEffect(() => watchPhoto?.(fixture.id), [watchPhoto,fixture.id]);
-  const match = snapshot?.currentMatches.find(item => item.id === fixture.id);
+  const match = snapshot?.calendar.find(item => item.id === fixture.id);
+  const competition = match?.announcement?.competition;
+  useEffect(() => competition ? undefined : watchPhoto?.(fixture.id), [watchPhoto,fixture.id,competition]);
   if (!snapshot || !match?.homeTeam || !match.awayTeam) return null;
   const interruptedAt = snapshot.interruptedAt?.[match.id];
   const score = openingScore(fixture, match, new Date(interruptedAt ?? snapshot.nowMs));
@@ -56,8 +57,9 @@ export default function PublicOpeningScore({ fixture }: { fixture: OpeningFixtur
     : [home.name, "e", away.name, "com início às", score.time].join(" ");
   return (
     <div className={styles.board} data-match-score={fixture.id}
-      data-live={live && !confirmed} data-interrupted={confirmed ? "true" : undefined} role="img" aria-label={description}>
+      data-live={live && !confirmed} data-interrupted={confirmed ? "true" : undefined} role="img" aria-label={competition ? competition + " · " + description : description}>
       <div className={styles.panel} aria-hidden="true">
+        {competition && <div className={styles.competition}>{competition}</div>}
         <div className={styles.clock}>
           {confirmed ? <><span>Às</span><span>{confirmed}</span></> : halftime ? "Intervalo" : (
             <>

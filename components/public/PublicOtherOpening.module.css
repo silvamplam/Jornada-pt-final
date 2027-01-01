@@ -1,0 +1,73 @@
+/* Extend the paper behind the TV row. The main opening's gradient begins
+   above its own box, so keep the calls above it and below the sticky menu. */
+:global(.public-league-match-strip-scroll):has(> .calls) :global(.public-matchday-scoreboard-panel[data-visual-variant="clean"]) {
+  --edition-strip-trailing-gap: 0px !important;
+  --edition-strip-fill: var(--edition-strip-height) !important;
+}
+.calls {
+  position:relative;
+  z-index:1;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:stretch;
+  max-width:1200px;
+  margin:0 auto;
+  padding:0;
+  gap:0 24px;
+  color:#112f4b;
+  text-align:left;
+  font:500 13px/1.3 "Jornada Papel Texto",Arial,sans-serif;
+}
+.calls::before {
+  content:"";
+  position:absolute;
+  inset:0 calc(-1 * var(--edition-bleed,16px));
+  max-width:1232px;
+  margin-inline:auto;
+  z-index:-1;
+  background:var(--edition-strip-paper,#f4f1ea);
+}
+.call {
+  min-width:0;
+  flex:1 1 415px;
+  border-block-start:1px solid #1c354a25;
+  scroll-margin-top:var(--edition-link-offset,124px);
+}
+.call > :is(a,div) {
+  display:flex;
+  gap:18px;
+  padding:13px 0;
+  align-items:center;
+  color:inherit;
+  text-decoration:none;
+  overflow-wrap:anywhere;
+}
+.copy {display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;min-width:0}
+.meta {font-weight:700}
+.meta b {margin-left:7px; color:#8d283a; font-variant-numeric:tabular-nums}
+.call[data-live] .meta b {color:#016547}
+.copy strong, .title {
+  color:#111d28;
+  font:700 18px/1.22 "Jornada Papel Titulo",Georgia,serif;
+  letter-spacing:-.02em;
+}
+.title {font-weight:400;font-size:17px}
+.call a:hover :is(.title,strong) {text-decoration:underline;text-underline-offset:3px}
+.call[data-photo] {flex-basis:530px;container-type:inline-size}
+.call[data-photo] .copy {max-width:620px;gap:10px 16px}
+.call[data-photo] strong {font:700 14px/1.3 "Jornada Papel Texto",Arial,sans-serif}
+.call[data-photo] .title {width:100%;font-size:clamp(20px,3cqw,30px);font-weight:700}
+.lead {font-size:clamp(14px,1.7cqw,17px);line-height:1.45}
+.media {flex:none;width:min(42%,425px);aspect-ratio:16/9;overflow:hidden;border-radius:4px;background:#1e2732}
+.media > img {display:block;width:100%;height:100%;object-fit:cover}
+@container (max-width:510px) {
+  .call[data-photo] > a {flex-direction:column;align-items:start;gap:12px}
+  .call[data-photo] .copy {gap:6px 12px}
+  .media {width:100%}
+}
+@media (max-width:680px) {
+  .call > :is(a,div) {padding:10px 0}
+  .copy {gap:4px 10px}
+  .meta {width:100%}
+  .copy strong,.title {font-size:16px}
+}

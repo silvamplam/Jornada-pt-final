@@ -6,7 +6,7 @@ import type { Notice } from "@/lib/liga-kickoff";
 import type { GoalClip } from "@/lib/liga-goal-clips";
 import { currentHeadline, type CopyState, type PublishedCopy } from "@/lib/liga-match-copy";
 import type { PublicMatchSummary } from "@/lib/public-match-summary-links";
-import { followFixture, type CalendarMatch } from "@/lib/public-cover";
+import { followFixture, isRoundGame, type CalendarMatch } from "@/lib/public-cover";
 import {
   PUBLIC_MATCH_STRIP_REFRESH_INTERVAL_MS,
   PUBLIC_MATCH_STRIP_LIVE_INTERVAL_MS,
@@ -97,7 +97,7 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
   const nowMs = clockMs ?? initialNowMs ?? Date.now();
   const activeIds = new Set(matchIdsKey ? matchIdsKey.split(",") : []);
   const waitingOnly = !!matchIdsKey && !currentMatches.some(m => activeIds.has(m.id.toLowerCase())
-    && (!m.otherRound || m.status === "live" || m.status === "halftime"));
+    && (isRoundGame(m) || m.status === "live" || m.status === "halftime"));
   const interruptedAt: Record<string, number> = {};
   for (const match of currentMatches) {
     const key = match.id.toLowerCase();
@@ -250,7 +250,7 @@ export default function PublicMatchStripProvider({ matches, children, bodyMatchI
   const checkedFinals = useRef(new Set<string>());
   // Other competitions share this score batch, never this edition's copy,
   // photos, summaries, chronicle requests or automatic refresh.
-  const localMatches = currentMatches.filter(m=>!m.otherRound);
+  const localMatches = currentMatches.filter(isRoundGame);
   const available = stopped.length ? localMatches.filter(m => interruptedAt[m.id] === undefined) : localMatches;
   const missing = clockMs === null ? "" : pendingPublicationIds(available, nowMs, photoPhases.current, visiblePhotos.current, bodyMatchId,
     followReports, completedReports.current, checkedFinals.current);
