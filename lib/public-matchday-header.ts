@@ -17,6 +17,10 @@ function publicCompetitionBarColor(competitionSlug: string) {
   if (competitionSlug === "liga-portugal") return "#00235a";
   if (competitionSlug === "premier-league") return "#3d195b";
   if (competitionSlug === "la-liga") return "#1d2230";
+  if (competitionSlug === "liga-portugal-2") return "#04523f";
+  if (competitionSlug === "serie-a") return "#062575";
+  if (competitionSlug === "bundesliga") return "#770012";
+  if (competitionSlug === "ligue-1") return "#121211";
   return "#262626";
 }
 

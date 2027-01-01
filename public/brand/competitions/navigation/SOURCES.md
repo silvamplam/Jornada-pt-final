@@ -21,3 +21,14 @@ No generic Pantone-to-HEX conversion was used. Hover, borders and control backgr
 The black PDF preview backgrounds and exterior margins are omitted. The two marks are arranged in one transparent SVG for the existing masthead image box; this combined presentation is local, while both marks retain their official outlines. The original negative PNG and positive navigation artwork remain unchanged.
 
 La Liga masthead text uses charcoal. Its control, active and hover backgrounds keep a darkened coral mix, reduced to 8% black so that the charcoal labels retain readable contrast.
+
+## Additional league marks (2027-01-01)
+
+- Liga Portugal 2 Meu Super, horizontal white mark, transparent margins trimmed. https://www.ligaportugal.pt/backoffice/assets/ic_ligaportugalmeusuper_minimal_4270f3c873.png
+- Serie A Enilive, vector artwork. https://upload.wikimedia.org/wikipedia/it/e/ef/Serie_A_Enilive_25-26.svg
+  Checked against the 2026/27 league match sheet at https://images.legaseriea.it/image/private/fl_attachment/prd/vnqlbrtes9ipfiaovmkz.pdf
+- Bundesliga, full mark on white. https://upload.wikimedia.org/wikipedia/en/d/df/Bundesliga_logo_%282017%29.svg
+- Ligue 1, dark mark for light surfaces. https://upload.wikimedia.org/wikipedia/fr/d/d9/Logo_Ligue_1_2024.svg
+- Ligue 1 McDonald's, white mark for dark headers, provided by the LFP. https://www.lfp.fr/assets/LFP_LOGOTYPE_L1_MCDONALDS_MASTER_WHITE_RVB_2abe51b6ce.png
+
+The SVG files and French PNG are unchanged. Header, active tab and season row colours are interface choices. Liga Portugal supplies #067A5E for Liga Portugal Meu Super on its competition page.

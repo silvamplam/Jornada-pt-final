@@ -134,6 +134,7 @@ test("o componente cliente mantem alt text e troca uma imagem falhada pelo fallb
   assert.match(source, /presentation\.logoUrl !== failedUrl/);
   assert.match(source, /data-logo-shape=\{logoShape\}/);
   assert.match(source, /classifyPublicTeamBadgeShape\(event\.currentTarget\.naturalWidth, event\.currentTarget\.naturalHeight\)/);
+  assert.match(source, /element\?\.complete\s*\? classifyPublicTeamBadgeShape\(element\.naturalWidth, element\.naturalHeight\)/);
   assert.match(source, /<span className=\{styles\.fallback\} title=\{exactAlt\}>\{fallbackLabel\}<\/span>/);
   assert.match(source, /--public-team-badge-optical-scale/);
   assert.doesNotMatch(source, /aria-hidden="true"|alt=""/);
@@ -241,14 +242,14 @@ test("a jornada navega por células de largura fixa sem scrollbar visível", asy
   assert.match(matchStrip, /import PublicMatchStripCarousel/);
   assert.match(
     matchStrip,
-    /variant === "clean" \? \([\s\S]*?<PublicMatchStripCarousel layout=\{carouselLayout\}>/,
+    /variant === "clean" \? \([\s\S]*?<PublicMatchStripCarousel key=\{currentMatches\[0\]\?\.matchdayNumber\} layout=\{carouselLayout\}>/,
   );
   assert.match(matchStrip, /data-public-match-card/);
-  assert.match(carousel, /aria-label="Ver jogo anterior"/);
-  assert.match(carousel, /aria-label="Ver jogo seguinte"/);
+  assert.match(carousel, /aria-label=\{edgeGeometry\.liveBefore \? "Ver jogo anterior\. Há um jogo em direto à esquerda\." : "Ver jogo anterior"\}/);
+  assert.match(carousel, /aria-label=\{edgeGeometry\.liveAfter \? "Ver jogo seguinte\. Há um jogo em direto à direita\." : "Ver jogo seguinte"\}/);
   assert.match(carousel, /new ResizeObserver\(updateVisibleCardCount\)/);
   assert.match(carousel, /viewport\.scrollTo/);
-  assert.match(carousel, /CARD_STEP/);
+  assert.match(carousel, /getMatchCarouselScrollLeft\(viewport, starts, rects\[0\]\.width \|\| CARD_WIDTH\)/);
   assert.match(stripStyles, /\.carouselViewport > \.row\s*\{[\s\S]*?display:\s*flex[\s\S]*?flex-wrap:\s*nowrap[\s\S]*?justify-content:\s*flex-start[\s\S]*?gap:\s*var\(--match-card-gap\)/);
   assert.doesNotMatch(stripStyles, /grid-auto-columns/);
   assert.match(stripStyles, /\.carousel\s*\{[\s\S]*?width:\s*var\(--match-carousel-shell-width\)/);

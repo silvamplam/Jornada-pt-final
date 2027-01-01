@@ -236,6 +236,13 @@
   object-fit: contain;
 }
 
+.competitionEmblem[data-variant="liga-portugal-2-horizontal"] {
+  box-sizing: border-box;
+  width: 88px;
+  padding: 4px;
+  background: #067a5e;
+}
+
 .competitionEmblem[data-variant="liga-portugal-horizontal"] {
   box-sizing: border-box;
   width: 88px;

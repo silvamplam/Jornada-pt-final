@@ -44,7 +44,10 @@ export default function PublicTeamBadge({
     setFailedUrl(element?.complete && element.currentSrc && !element.naturalWidth
       ? element.getAttribute("src")
       : null);
-    setLogoShape("balanced");
+    // A cached image may have finished loading before React attached onLoad.
+    setLogoShape(element?.complete
+      ? classifyPublicTeamBadgeShape(element.naturalWidth, element.naturalHeight)
+      : "balanced");
   }, [logoUrl, variant]);
 
   return (

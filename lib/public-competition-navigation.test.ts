@@ -312,8 +312,34 @@ test("mantém o emblema disponível e a classificação na mesma ligação acess
   }
 });
 
+test("os cabeçalhos usam marcas locais com contraste e cores próprias", async () => {
+  const css = await readFile(new URL("../components/public/PublicLeagueNewsHeader.module.css", import.meta.url), "utf8");
+  const backgrounds = new Set<string>();
+  for (const slug of ["liga-portugal-2", "serie-a", "bundesliga", "ligue-1"]) {
+    const competition = { slug, label: slug, href: "/", logoUrl: "/fallback.png" };
+    const masthead = resolvePublicCompetitionMastheadLogoPresentation(competition)!;
+    const positive = resolvePublicCompetitionLogoPresentation(competition)!;
+    for (const mark of [positive, masthead]) {
+      assert.match(mark.logoUrl, /^\/brand\/competitions\/navigation\//);
+      assert.ok((await readFile(new URL("../public" + mark.logoUrl, import.meta.url))).length);
+      assert.notEqual(mark.variant, "fallback");
+    }
+    if (slug === "ligue-1") assert.notEqual(positive.logoUrl, masthead.logoUrl);
+    const theme = cssRule(css, `.topStack[data-competition="${slug}"]:global(.public-top-stack)`);
+    const color = theme.match(/--league-header-background:\s*(#[\da-f]{6});/i)?.[1];
+    assert.ok(color && color !== "#052243");
+    backgrounds.add(color);
+    assert.match(theme, /--league-header-season:/);
+    assert.match(theme, /--league-header-active:/);
+  }
+  assert.equal(backgrounds.size, 4);
+});
+
 test("cada liga mostra um só emblema, a data e a classificação da jornada selecionada", () => {
-  for (const [slug, country] of [["liga-portugal", "Portugal"], ["la-liga", "Espanha"], ["premier-league", "Inglaterra"]]) {
+  for (const [slug, country] of [
+    ["liga-portugal", "Portugal"], ["la-liga", "Espanha"], ["premier-league", "Inglaterra"],
+    ["liga-portugal-2", "Portugal"], ["serie-a", "Itália"], ["bundesliga", "Alemanha"], ["ligue-1", "França"]
+  ]) {
     const href = `/competicoes/${slug}/2026-27/jornadas/14`;
     const current = { label: "Liga de teste", slug, href, logoUrl: null };
     const context = {
@@ -635,8 +661,9 @@ test("integracoes preservam a competicao ativa no link de Classificacao", async 
   assert.match(matchday, /import styles from "\.\/page\.module\.css"/);
   assert.match(matchday, /<PublicMatchdayHeader context=\{context\} competitions=\{publicCompetitionMenuBase\}/);
   assert.match(header, /classificationHref = "#classificacao"/);
+  assert.match(games, /<PublicMasthead\s+competitions=\{publicCompetitionMenu\}/);
+  assert.match(header, /<PublicMasthead\s+competitions=\{edition \? publicCompetitionMenu\.map\(.*toRound\(item\.href\).* : publicCompetitionMenu\}/);
   for (const source of [header, games]) {
-    assert.match(source, /<PublicMasthead\s+competitions=\{publicCompetitionMenu\}/);
     assert.match(source, /activeCompetitionSlug=\{context\.competition\.slug\}/);
     assert.match(source, /classificationHref=\{classificationHref\}/);
     assert.match(source, /matchdayNumber=\{context\.matchday\.number\}/);

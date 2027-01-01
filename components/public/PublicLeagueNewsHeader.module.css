@@ -68,6 +68,38 @@
   --league-header-muted: #fff;
 }
 
+.topStack[data-competition="liga-portugal-2"]:global(.public-top-stack) {
+  --league-header-background: #067a5e;
+  --wordmark-suffix: #a9f5d7;
+  --league-header-season: #04523f;
+  --league-header-active: #067a5e;
+  --league-header-muted: #fff;
+}
+
+.topStack[data-competition="serie-a"]:global(.public-top-stack) {
+  --league-header-background: #063cb6;
+  --wordmark-suffix: #82eaff;
+  --league-header-season: #062575;
+  --league-header-active: #0c55d2;
+  --league-header-muted: #fff;
+}
+
+.topStack[data-competition="bundesliga"]:global(.public-top-stack) {
+  --league-header-background: #ae0018;
+  --wordmark-suffix: #ffb7bb;
+  --league-header-season: #770012;
+  --league-header-active: #cc0019;
+  --league-header-muted: #fff;
+}
+
+.topStack[data-competition="ligue-1"]:global(.public-top-stack) {
+  --league-header-background: #262624;
+  --wordmark-suffix: #8dbaff;
+  --league-header-season: #121211;
+  --league-header-active: #074fd9;
+  --league-header-muted: #fff;
+}
+
 .simpleTopStack:global(.public-top-stack),
 .topStack:global(.public-top-stack):focus-within {
   top: 0;
@@ -213,6 +245,19 @@
 
 .competitionIdentity img[data-variant="premier-league-lockup"] {
   width: 60.8px;
+}
+
+/* Bound the vertical marks by the second row, independently of their aspect ratio. */
+.competitionIdentity img:is([data-variant="serie-a-enilive"], [data-variant="bundesliga"], [data-variant="ligue-1"]) {
+  display: block;
+  width: auto;
+  height: 40px;
+}
+
+.competitionIdentity img[data-variant="bundesliga"] {
+  background: #fff;
+  box-sizing: border-box;
+  padding: 2px;
 }
 
 .topStack :global(.public-site-actions) {
@@ -554,6 +599,9 @@
   .fullDate { max-width: 30vw; }
   .competitionIdentity img { width: 68px; }
   .competitionIdentity img[data-variant="premier-league-lockup"] { width: 54px; }
+  .competitionIdentity img:is([data-variant="serie-a-enilive"], [data-variant="bundesliga"], [data-variant="ligue-1"]) {
+    height: 32px;
+  }
 }
 
 @media (max-width: 620px) {

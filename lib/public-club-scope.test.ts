@@ -45,6 +45,33 @@ test("menções históricas, locais e nomes de outros clubes não são pertença
   assert.equal(createClubScope([{name:"Inter de Milão"}])({title:"Inter Miami contrata central"}), false);
 });
 
+test("a comparação sobre Pavlidis e as perguntas com Como não são notícias do clube italiano", () => {
+  const italy = createClubScope([{ name: "Como 1907", public_name: "Como", code: "COM" }]);
+  const pavlidis = { label: "BENFICA | PAVLIDIS",
+    title: "Pavlidis marcou em 28 jogos tantos golos como em cada uma das duas épocas anteriores" };
+  assert.equal(italy(pavlidis), false);
+  assert.equal(portugal(pavlidis), true);
+  for (const title of ["Como joga o Benfica?", "Como vence o Sporting fora de casa?",
+    "COMO PODE O PORTO SER CAMPEÃO?", "Como o Braga conseguiu chegar à final",
+    "O Benfica anuncia o jogador como reforço", "Passeio no lago de Como", "Ex-técnico do Como vai para França"]) {
+    assert.equal(italy({ title }), false, title);
+  }
+});
+
+test("Como entra por identificação do clube, antetítulo, adversário ou marcador", () => {
+  for (const team of [{name:"Como 1907"}, {public_name:"Como", code:"COMO"}]) {
+    const italy = createClubScope([team]);
+    for (const title of ["Como 1907", "O Como visita Portugal", "Benfica defronta o Como",
+      "Como-Lecce", "Lecce–Como", "Como 2-1 Lecce", "Como anuncia reforço", "Como joga o Como?"]) {
+      assert.equal(italy({ title }), true, title);
+    }
+    assert.ok(italy({ label:"COMO | Mercado" }));
+    assert.ok(italy({ timeLabel:"13:25 · Como | Taça de Itália" }));
+  }
+  assert.equal(portugal({title:"Como 1907"}), false);
+  assert.ok(createClubScope([{name:"Como"},{name:"Juventus"}])({title:"Como joga a Juventus?"}));
+});
+
 test("a época atual aceita o intervalo do calendário sem tomar uma época passada ou futura", () => {
   const now = new Date("2027-01-01T10:00:00Z");
   assert.equal(currentClubSeason({ is_current: true }, now), true);

@@ -21,6 +21,10 @@ export function publicCompetitionCountry(slug: string): string | undefined {
 export type PublicCompetitionNavigationLogoVariant =
   | "fallback"
   | "liga-portugal-horizontal"
+  | "liga-portugal-2-horizontal"
+  | "serie-a-enilive"
+  | "bundesliga"
+  | "ligue-1"
   | "laliga-horizontal"
   | "premier-league-lockup";
 
@@ -42,6 +46,30 @@ const OFFICIAL_COMPETITION_NAVIGATION_LOGOS: Readonly<
     variant: "liga-portugal-horizontal",
     intrinsicWidth: 200,
     intrinsicHeight: 38
+  },
+  "liga-portugal-2": {
+    logoUrl: "/brand/competitions/navigation/liga-portugal-2-meu-super.png",
+    variant: "liga-portugal-2-horizontal",
+    intrinsicWidth: 175,
+    intrinsicHeight: 46
+  },
+  "serie-a": {
+    logoUrl: "/brand/competitions/navigation/serie-a-enilive.svg",
+    variant: "serie-a-enilive",
+    intrinsicWidth: 216,
+    intrinsicHeight: 368
+  },
+  bundesliga: {
+    logoUrl: "/brand/competitions/navigation/bundesliga.svg",
+    variant: "bundesliga",
+    intrinsicWidth: 316,
+    intrinsicHeight: 316
+  },
+  "ligue-1": {
+    logoUrl: "/brand/competitions/navigation/ligue-1.svg",
+    variant: "ligue-1",
+    intrinsicWidth: 935,
+    intrinsicHeight: 1182
   },
   // Official LALIGA pressroom wordmark; transparent exterior margin trimmed only.
   // https://assets.laliga.com/assets/logos/LALIGA_RGB_h_color/LALIGA_RGB_h_color.png
@@ -114,6 +142,14 @@ export function resolvePublicCompetitionMastheadLogoPresentation(
 ): PublicCompetitionNavigationLogoPresentation | null {
   const presentation = resolvePublicCompetitionLogoPresentation(competition);
   if (!presentation) return null;
+  if (competition?.slug === "ligue-1") {
+    return {
+      ...presentation,
+      logoUrl: "/brand/competitions/navigation/ligue-1-negative.png",
+      intrinsicWidth: 60,
+      intrinsicHeight: 99
+    };
+  }
   if (competition?.slug === "premier-league") {
     return {
       ...presentation,
