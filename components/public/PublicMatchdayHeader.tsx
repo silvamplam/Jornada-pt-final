@@ -32,9 +32,10 @@ export default function PublicMatchdayHeader({
   const leagues = [...coverLeagues].flatMap(([slug,label]) => {
     const item = publicCompetitionMenu.find(entry=>entry.slug===slug);
     if(!item) return [];
-    // The season route resolves its preferred round. Link directly to the
-    // selected round for the current league, without a second lookup.
-    const href=competitionEdition(item.href);
+    // The active menu entry points at the selected round. Other leagues
+    // need their season entry to resolve the current round on a second click.
+    const href = slug === "liga-portugal" ? competitionEdition(item.href)
+      : competitions.find(entry => entry.slug === slug)?.href ?? item.href;
     return [{slug,label,href}];
   });
   const navigation=edition && <PublicCoverNavigation {...edition} leagues={leagues} links={links}>

@@ -1,6 +1,8 @@
+import { currentClubSeason } from "@/lib/public-club-scope";
 import { competitionEdition, coverLeagues } from "@/lib/public-cover";
 import { coverCalendar } from "@/lib/public-cover-calendar.server";
-import { ligaEdition, ligaLatest } from "@/lib/public-liga-edition";
+import { readLeagueSource } from "@/lib/public-league-source.server";
+import { leagueGroups, leagueReserve, ligaEdition, ligaLatest, storiesForLeague } from "@/lib/public-liga-edition";
 import { headlineFormat } from "@/lib/live-headline-fusion";
 import { columnGroupMember } from "@/lib/editorial-column-groups";
 import { readHistoricalColumnGroups } from "@/lib/editorial-column-groups-reader";
@@ -2578,7 +2580,8 @@ async function renderMatchday(
   const { context, diagnostic } = await getPublicMatchdayDiagnostic({
     competitionSlug,
     seasonLabel,
-    matchdayNumber: matchdayNumberValue
+    matchdayNumber: matchdayNumberValue,
+    includeLeagueClubs: query.edicao === "liga" && coverLeagues.has(competitionSlug),
   }, structure.diagnostic);
 
   if (!context) {
@@ -2591,6 +2594,8 @@ async function renderMatchday(
   const isPortugal = competitionSlug === "liga-portugal";
   const ligaOnly = isPortugal && isManagedByEditorialDesk && query.edicao === "liga";
   const contemporary = !context.seasons.some(s => s.is_current && s.id !== context.season.id);
+  const clubTeams = context.leagueClubs?.length ? context.leagueClubs
+    : context.matchesForMatchday.flatMap(m => [m.homeTeam, m.awayTeam].flatMap(t => t ? [t] : []));
   const general = isPortugal && isManagedByEditorialDesk && !ligaOnly && contemporary;
   const round = { slug:competitionSlug, number:context.matchday.number, href:competitionEdition(path),
     dates:formatMatchdayDateContext(context.matchesForMatchday) };
@@ -2621,7 +2626,7 @@ async function renderMatchday(
   const physicalSnapshot =
     publicEditorialAuthority === "editorial_snapshot"
     && editorialRead.kind === "physical"
-      ? ligaOnly ? ligaEdition(previews?.layout ?? editorialRead, context.matchesForMatchday)
+      ? ligaOnly ? ligaEdition(previews?.layout ?? editorialRead, context.matchesForMatchday, clubTeams)
         : previews?.layout ?? editorialRead
       : null;
 
@@ -3288,8 +3293,14 @@ async function renderMatchday(
       timeLabelColor: null, subtitle: "", imageUrl: null,
     })), chronologicalItems, picks.unavailable,
   ) : chronologicalItems;
-  const latestNewsItems = ligaOnly && physicalSnapshot
-    ? ligaLatest(selectedNews, physicalSnapshot, context.matchesForMatchday) : selectedNews;
+  const leagueCalls = ligaOnly && physicalSnapshot
+    ? ligaLatest(selectedNews, physicalSnapshot, context.matchesForMatchday, clubTeams) : null;
+  const latestNewsItems = leagueCalls && leagueCalls.length < 5 && physicalSnapshot
+    && physicalLatestDestination?.kind === "headline" && physicalSnapshot.opening.slots.some(slot => slot.item)
+    ? orderedOpening(leagueCalls, leagueReserve(physicalSnapshot).filter(item => !previews || previews.keepLatest({
+        title: item.title, time_label: item.timeLabel, link_url: item.linkUrl,
+      })), picks?.unavailable).slice(0, 5)
+    : leagueCalls ?? selectedNews;
   const importantNewsItems = physicalSnapshot
     ? physicalSnapshot.faixa.slots.flatMap((slot) => slot.item
       ? [{
@@ -3758,20 +3769,30 @@ async function renderMatchday(
     );
   }
 
-  const [sideAdvertisement, horizontalAdvertisement, chronicleLinks, matchSummaries] = await Promise.all([
-    useHierarchicalReferenceComposition ? PublicSideAdvertisement({}) : Promise.resolve(null),
-    publicEditorialUnavailable ? Promise.resolve(null) : PublicHorizontalAdvertisement(),
-    readPublicMatchChronicleLinks(context.matchesForMatchday),
-    readMatchSummariesForDays([context.matchday.id]),
-  ]);
-  const reportTitleColor = previews
-    ? chronicleHeadlineColor(headlineLinkUrl, context.matchesForMatchday, chronicleLinks)
-    : null;
   const openingHasNews = visibleHighlights.length > 0
     || editorialVisibility.showHeadline
     || editorialVisibility.showSideBlock
     || (editorialVisibility.showLatestZone && latestNewsItems.length > 0);
-  const hasPublicEdition = isManagedByEditorialDesk || hasAvailablePublishedReferenceComposition || openingHasNews;
+  // Other league tabs retain their own season, fixtures and standings. Do
+  // not replace an independent edition, an archived round or a future issue.
+  const showLeagueStories = !isPortugal && coverLeagues.has(competitionSlug)
+    && query.edicao === "liga" && contemporary && currentClubSeason(context.season, new Date(initialNowMs)) && clubTeams.length > 0
+    && !isManagedByEditorialDesk && !context.hasPublishedReferenceComposition
+    && isGenuineLegacy && !openingHasNews && !editorialVisibility.showImportantNews && !showLogoDiagnostic;
+  const [sideAdvertisement, horizontalAdvertisement, chronicleLinks, matchSummaries, source] = await Promise.all([
+    useHierarchicalReferenceComposition ? PublicSideAdvertisement({}) : Promise.resolve(null),
+    publicEditorialUnavailable ? Promise.resolve(null) : PublicHorizontalAdvertisement(),
+    readPublicMatchChronicleLinks(context.matchesForMatchday),
+    readMatchSummariesForDays([context.matchday.id]),
+    showLeagueStories ? readSupplement(() => readLeagueSource()) : null,
+  ]);
+  const leagueZones = source ? leagueGroups(
+    storiesForLeague(source, clubTeams, coverLeagues.get(competitionSlug)!), "Atualidade",
+  ) : [];
+  const reportTitleColor = previews
+    ? chronicleHeadlineColor(headlineLinkUrl, context.matchesForMatchday, chronicleLinks)
+    : null;
+  const hasPublicEdition = isManagedByEditorialDesk || hasAvailablePublishedReferenceComposition || openingHasNews || leagueZones.length > 0;
   const editionClass = hasAvailablePublishedReferenceComposition ? editionStyles.historical : editionStyles.edition;
   const historicalLegacyBlockOrder = context.referenceComposition?.hierarchical_block_order == null
     ? null
@@ -3782,7 +3803,7 @@ async function renderMatchday(
     <main
       className={hasPublicEdition ? `public-matchday-shell ${editionClass}` : "public-matchday-shell"}
       data-live-edition={isManagedByEditorialDesk || undefined}
-      data-liga-edition={ligaOnly || undefined}
+      data-liga-edition={ligaOnly || leagueZones.length > 0 || undefined}
       data-public-editorial-authority={publicEditorialAuthority}
     >
       <style>{publicMatchdayStyles}</style>
@@ -4149,6 +4170,10 @@ async function renderMatchday(
         </PublicMatchdayEditorialSectionFrame>
       ) : null}
 
+      {leagueZones.map(zone => (
+        <PublicFlexibleZoneLayout key={zone.zoneId} matchdayNumber={context.matchday.number}
+          zone={{ key: zone.zoneId, visualFamily: zone.layoutId, publicTitle: zone.publicTitle, slots: zone.slots }} />
+      ))}
       <section id="classificacao" aria-labelledby="classification-title classification-round">
         <PublicMatchdayClassification matchday={context.matchday.number} rows={publicClassificationRows} />
       </section>

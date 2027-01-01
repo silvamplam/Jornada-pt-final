@@ -1,3 +1,5 @@
+import { currentClubSeason } from "@/lib/public-club-scope";
+import { coverLeagues } from "@/lib/public-cover";
 import { PublicReadFailure, withPublicContinuity } from "@/components/public/PublicContinuity";
 import { currentPublicReader } from "@/lib/public-read-context";
 
@@ -28,6 +30,9 @@ type CompetitionRow = {
 };
 
 type SeasonRow = {
+  is_current: boolean;
+  starts_on: string | null;
+  ends_on: string | null;
   id: string;
   label: string | null;
   competition_id: string | null;
@@ -73,7 +78,7 @@ async function readSeasonContext(competitionSlug: string, seasonLabel: string) {
   }
 
   const seasons = await fetchSupabaseAdminTable<SeasonRow>(
-    `seasons?select=id,label,competition_id&competition_id=eq.${encodeURIComponent(competition.id)}&order=label.desc&limit=100`
+    `seasons?select=id,label,competition_id,is_current,starts_on,ends_on&competition_id=eq.${encodeURIComponent(competition.id)}&order=label.desc&limit=100`
   ).catch(() => []);
   const season = seasons.find((item) => seasonLabelToUrlSegment(item.label) === seasonLabel) ?? null;
 
@@ -134,6 +139,7 @@ async function readSeasonContext(competitionSlug: string, seasonLabel: string) {
   return {
     competition,
     season,
+    currentSeason: currentClubSeason(season) && !seasons.some(s => s.id !== season.id && s.is_current),
     matchday
   };
 }
@@ -151,7 +157,12 @@ async function renderSeason(competitionSlug: string, seasonLabel: string, league
   ]);
 
   if (context?.matchday?.number) {
-    redirect(`/competicoes/${competitionSlug}/${seasonLabel}/jornadas/${context.matchday.number}${league ? "?edicao=liga" : ""}`);
+    // Only the entry round chosen above gets the current club selection.
+    // Visiting a different round remains an ordinary matchday request.
+    const leagueTab = league || (competitionSlug !== "liga-portugal" &&
+      coverLeagues.has(competitionSlug) && context.currentSeason);
+    if (leagueTab) redirect(`/competicoes/${competitionSlug}/${seasonLabel}/jornadas/${context.matchday.number}?edicao=liga`);
+    redirect(`/competicoes/${competitionSlug}/${seasonLabel}/jornadas/${context.matchday.number}`);
   }
 
   if (currentPublicReader()?.unavailable || currentPublicReader()?.denied) throw new PublicReadFailure();

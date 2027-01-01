@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { materializeEditorialVisualFamilySlots } from "./editorial-visual-families";
-import { ligaEdition, ligaLatest } from "./public-liga-edition";
+import { leagueGroups, leagueReserve, ligaEdition, ligaLatest, storiesForLeague } from "./public-liga-edition";
 import type { PublicSeasonMatch } from "./public-matchday";
 import type {
   PublicMatchdayPhysicalItem as Item, PublicMatchdayPhysicalSnapshot as Layout,
@@ -10,7 +10,7 @@ import type {
 
 const matches = [{
   id: "derbi", homeTeam: { name: "Benfica" }, awayTeam: { name: "Sporting" },
-}] as PublicSeasonMatch[];
+}, { id: "dragao", homeTeam: { name: "FC Porto" }, awayTeam: { name: "Nacional" } }] as PublicSeasonMatch[];
 
 function article(id: string, label: string, ligaEligible?: boolean): Item {
   return { id, label, title: id, sourceId: id, sortOrder: 1, imageUrl: "/foto", linkUrl: "/noticias/" + id,
@@ -42,16 +42,16 @@ test("a 1ª Liga aproveita a ordem da Mesa e as cores por peça sem alterar a ca
     zone("Atualidade", article("outra", "Andebol | Benfica-Sporting"), article("a", "1.ª Liga")),
     zone("Internacional", article("fora2", "Benfica")),
     zone("Sporting", ...["b", "c", "d", "e", "f", "g"].map(id => article(id, "Mercado"))),
-    zone("Do que se fala", article("fora3", "1ª Liga")),
+    zone("Do que se fala", article("fora3", "Cultura")),
   ]);
   const saved = structuredClone(base);
   const result = ligaEdition(base, matches);
-  assert.deepEqual(result.opening.slots.map(s => s.item?.id), ["jogo", "condicao", "b", "c", "lateral"]);
+  assert.deepEqual(result.opening.slots.map(s => s.item?.id), ["jogo", "condicao", "taça", "b", "lateral"]);
   assert.equal(result.settings.headlineTitleColor, "#B4232C");
   assert.deepEqual(result.blocks.map(b => b.blockId), ["Atualidade", "Sporting"]);
-  assert.equal(result.zones[0].slots[0].item?.id, "a");
-  assert.deepEqual(result.zones[1].slots.map(s => s.item?.id), ["d", "e", "f", "g"]);
-  assert.equal(result.zones[1].layoutId, "four_news");
+  assert.deepEqual(result.zones[0].slots.flatMap(s=>s.item?.id ?? []), ["outra", "a", "fora2"]);
+  assert.deepEqual(result.zones[1].slots.map(s => s.item?.id), ["c", "d", "e", "f", "g"]);
+  assert.equal(result.zones[1].layoutId, "five_news_balanced");
   assert.deepEqual(base, saved);
 });
 
@@ -71,7 +71,7 @@ test("J16 mantém a Atualidade, ajusta as zonas curtas e conserva o Destaque da 
   assert.deepEqual(result.blocks.map(b => b.blockId), ["Atualidade", "Benfica", "Sporting", "resumos"]);
   assert.deepEqual(result.zones.map(z => z.layoutId), ["four_news", "four_news", "four_news"]);
   assert.deepEqual(result.zones.map(z => z.slots.map(s => s.item && s.item.id)), [
-    ["farioli", null, null, null], ["varela", "derbi", null, null], ["maxi", "simoes", "suarez", null],
+    ["farioli", null, null, null], ["taca", "varela", "feminino", "derbi"], ["maxi", "simoes", "suarez", null],
   ]);
   assert.equal(result.video.active, true);
   assert.deepEqual(result.video.highlight, highlight);
@@ -101,11 +101,11 @@ test("os resumos continuam ativos sem notícia ao lado, com notícia repetida ou
     assert.equal(result.opening.slots[0].item?.id, cover.id);
     assert.equal(result.blocks[0].kind, "video");
     assert.equal(result.video.active, true);
-    assert.equal(result.video.highlight, null);
+    assert.equal(result.video.highlight, highlight === cover ? null : highlight);
   }
 });
 
-test("os destaques usam o antetítulo da Liga, sem repetir peças ou aceitar outras modalidades", () => {
+test("os destaques incluem todas as provas do clube e excluem a abertura", () => {
   const base = layout([article("jogo", "Crónica | Benfica 3-1 Sporting")], []);
   const rows = [
     ["12:37 | Benfica", "jogo"], ["12:36 · VÍDEO | Benfica 3-1 Sporting", "golo"],
@@ -113,12 +113,12 @@ test("os destaques usam o antetítulo da Liga, sem repetir peças ou aceitar out
     ["12:21 | 1ª Liga", "primeira"], ["12:18 | Benfica", "primeira"], ["12:14 | Benfica B", "equipaB"],
     ["11:47 | Basquetebol · Benfica-Sporting", "derbi"], ["10:11 | FC Porto", "porto"],
   ].map(([timeLabel, title]) => ({timeLabel, title, linkUrl: "/noticias/" + title + "?ref=x"}));
-  assert.deepEqual(ligaLatest(rows, ligaEdition(base, matches), matches).map(r => r.title), ["golo", "primeira", "porto"]);
+  assert.deepEqual(ligaLatest(rows, ligaEdition(base, matches), matches).map(r => r.title), ["golo", "pavilhao", "primeira", "equipaB", "derbi", "porto"]);
 });
 
 test("sem pauta da Liga ficam vazias as chamadas e são removidos os blocos sem destino", () => {
-  const base = layout([article("a", "Inglaterra"), article("b", "Benfica", false)], [
-    zone("Modalidades", article("c", "Sporting")),
+  const base = layout([article("a", "Inglaterra"), article("b", "Chelsea", false)], [
+    zone("Modalidades", article("c", "Ténis")),
   ]);
   const result = ligaEdition({ ...base,
     latest: { ...base.latest, destination: { kind: "zone", zoneId: "Modalidades" } },
@@ -128,4 +128,50 @@ test("sem pauta da Liga ficam vazias as chamadas e são removidos os blocos sem 
   assert.deepEqual(result.blocks, []);
   assert.equal(result.latest.destination.kind, "headline");
   assert.equal(result.video.active, false);
+});
+
+test("Ivanovic e Farioli entram com qualquer antetítulo da Taça da Liga, mantendo a edição original", () => {
+  for (const [a,b] of [["BENFICA | Taça da Liga","PORTO | Preparação do clássico"],
+    ["BENFICA | Mercado","PORTO | Taça da Liga"]]) {
+    const base=layout([article("ivanovic",a,false),article("farioli",b),article("milan","Itália")],[]);
+    const original=structuredClone(base);
+    const result=ligaEdition(base,matches);
+    assert.deepEqual(result.opening.slots.flatMap(s=>s.item?.id ?? []),["ivanovic","farioli"]);
+    assert.equal(result.opening.slots[0].item?.label,a);
+    assert.equal(result.opening.slots[1].item?.linkUrl,"/noticias/farioli");
+    assert.deepEqual(base,original);
+  }
+});
+
+test("Destaques na hora conservam a ordem e as chamadas das zonas inferiores, com a hora original de Lisboa", () => {
+  const opening=["a","b","c","d","direita"].map(id=>article(id,"1ª Liga"));
+  const base=layout(opening,[zone("Porto", {...article("farioli","Preparação"),publishedAt:"2026-09-10T12:05:00Z"},
+    article("samu","Porto"))]);
+  const rows=["a","direita","farioli","farioli","estrangeiro"].map(title=>({title,linkUrl:"/noticias/"+title,
+    timeLabel:title==="farioli"?"13:05 · Entrevista":"12:30 · Londres"}));
+  const result=ligaEdition(base,matches);
+  assert.deepEqual(ligaLatest(rows,result,matches).map(r=>r.title),["farioli"]);
+  assert.deepEqual(leagueReserve(result).map(x=>x.timeLabel),["13:05 · Preparação"]);
+});
+
+test("a época decide os clubes, mesmo sem partida na ronda, e a mesma notícia mantém um único endereço nas duas ligas", () => {
+  const source=article("duelo","LIGA DOS CAMPEÕES | Chelsea-Braga",false);
+  const hidden={...zone("Bloqueada",article("oculta","Braga-Chelsea")),columnGroup:{
+    id:"coluna",enabled:false,position:1,publicTitle:"Do que se fala"}};
+  const base=layout([article("estrangeiro","Premier League")],[zone("Internacional",source,
+    {...source,id:"outro",linkUrl:source.linkUrl+"?ref=2"}),hidden]);
+  const pt=ligaEdition(base,matches,[{name:"SC Braga"}]);
+  assert.deepEqual(pt.opening.slots.flatMap(s=>s.item?.linkUrl??[]),[source.linkUrl]);
+  assert.deepEqual(storiesForLeague(base,[{name:"Chelsea FC"}],"Premier League").map(x=>x.id), ["estrangeiro","duelo"]);
+  assert.deepEqual(storiesForLeague(base,[{name:"Portimonense"}],"2ª Liga"),[]);
+  assert.deepEqual(storiesForLeague(base,[{name:"FC Barcelona"}],"La Liga"),[]);
+});
+
+test("os separadores mostram todos os destinos sem exceder as grelhas", () => {
+  for(let n=0;n<65;n++) {
+    const stories=Array.from({length:n},(_,i)=>article("a"+i,"Champions | Benfica"));
+    const output=leagueGroups(stories,"Atualidade");
+    assert.deepEqual(output.flatMap(g=>g.slots.flatMap(s=>s.item?.id??[])),stories.map(s=>s.id));
+    assert.ok(output.every(g=>g.slots.length>=4 && g.slots.length<=6));
+  }
 });

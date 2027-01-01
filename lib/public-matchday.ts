@@ -147,6 +147,8 @@ export type PublicMatchdayContext = {
   matchday: SupabaseMatchday;
   matchdays: SupabaseMatchday[];
   activeParticipantCount: number;
+  // Only for the league news filter. Classification has its own participant rules.
+  leagueClubs?: SupabaseTeam[];
   participants: PublicSeasonParticipant[];
   matchesForSeason: ClassificationMatch[];
   matchesForMatchday: PublicSeasonMatch[];
@@ -824,12 +826,14 @@ export async function getPublicMatchdayDiagnostic({
   matchdayNumber,
   includeLatestNews = true,
   includeClassification = true,
+  includeLeagueClubs = false,
 }: {
   competitionSlug: string;
   seasonLabel: string;
   matchdayNumber: number;
   includeLatestNews?: boolean;
   includeClassification?: boolean;
+  includeLeagueClubs?: boolean;
 }, structure?: PublicMatchdayStructuralReaders): Promise<PublicMatchdayDiagnosticResult> {
   const normalizedSeasonLabel = normalizeSeasonSegment(seasonLabel);
   const baseDiagnostic: PublicMatchdayDiagnostic = {
@@ -932,7 +936,9 @@ export async function getPublicMatchdayDiagnostic({
       };
     }
 
-    const activeParticipantCount = participants.filter((participant) => participant.status !== "inactive").length;
+    const activeParticipants = participants.filter((participant) => participant.status !== "inactive");
+    const activeParticipantCount = activeParticipants.length;
+    const clubIds = includeLeagueClubs ? activeParticipants.map(p => p.team_id) : [];
     const manualParticipants = participants.filter(
       (participant) =>
         participant.data_source === "manual" &&
@@ -996,6 +1002,7 @@ export async function getPublicMatchdayDiagnostic({
     const [teams, broadcastChannels, headlineMedia, complementMedia] = await Promise.all([
       (structure?.teams ?? readTeams)([
         ...manualParticipants.map((participant) => participant.team_id),
+        ...clubIds,
         ...matchdayMatches.flatMap((match) => [match.home_team_id, match.away_team_id]),
       ]),
       (structure?.channels ?? readBroadcastChannels)(matchdayMatches.map((match) => match.broadcast_channel_id ?? "")),
@@ -1020,6 +1027,7 @@ export async function getPublicMatchdayDiagnostic({
         matchday,
         matchdays,
         activeParticipantCount,
+        ...(includeLeagueClubs ? { leagueClubs: clubIds.flatMap(id => teamsById.get(id) ?? []) } : {}),
         participants: manualParticipants.map((participant) => ({
           ...participant,
           team: teamsById.get(participant.team_id) ?? null
