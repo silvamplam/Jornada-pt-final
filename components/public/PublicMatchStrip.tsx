@@ -158,6 +158,7 @@ function toCardDisplayCase(value: string) {
         .split("-")
         .map((part, partIndex) => {
           if (!part) return part;
+          if (/^(?:AC|AS|AVS|FC|PSG|RB)$/.test(part)) return part;
 
           if (/^[A-Za-zÀ-ÿ]\.$/.test(part)) {
             const letter = part.slice(0, 1).toLocaleUpperCase("pt-PT");
