@@ -41,17 +41,68 @@ test("a 1ª Liga aproveita a ordem da Mesa e as cores por peça sem alterar a ca
   ], [
     zone("Atualidade", article("outra", "Andebol | Benfica-Sporting"), article("a", "1.ª Liga")),
     zone("Internacional", article("fora2", "Benfica")),
-    zone("Sporting", ...["b", "c", "d", "e", "f"].map(id => article(id, "Mercado"))),
+    zone("Sporting", ...["b", "c", "d", "e", "f", "g"].map(id => article(id, "Mercado"))),
     zone("Do que se fala", article("fora3", "1ª Liga")),
   ]);
   const saved = structuredClone(base);
   const result = ligaEdition(base, matches);
-  assert.deepEqual(result.opening.slots.map(s => s.item?.id), ["jogo", "condicao", "a", "b", "lateral"]);
+  assert.deepEqual(result.opening.slots.map(s => s.item?.id), ["jogo", "condicao", "b", "c", "lateral"]);
   assert.equal(result.settings.headlineTitleColor, "#B4232C");
-  assert.deepEqual(result.blocks.map(b => b.blockId), ["Sporting"]);
-  assert.deepEqual(result.zones[0].slots.map(s => s.item?.id), ["c", "d", "e", "f"]);
-  assert.equal(result.zones[0].layoutId, "four_news");
+  assert.deepEqual(result.blocks.map(b => b.blockId), ["Atualidade", "Sporting"]);
+  assert.equal(result.zones[0].slots[0].item?.id, "a");
+  assert.deepEqual(result.zones[1].slots.map(s => s.item?.id), ["d", "e", "f", "g"]);
+  assert.equal(result.zones[1].layoutId, "four_news");
   assert.deepEqual(base, saved);
+});
+
+test("J16 mantém a Atualidade, ajusta as zonas curtas e conserva o Destaque da Jornada", () => {
+  const base = layout(["fonseca", "sousa", "debast", "petit", "pavlidis"].map(id => article(id, "1ª Liga")), [
+    zone("Atualidade", article("farioli", "PORTO | Treino"), article("mundial", "Mundial 2030")),
+    zone("Benfica", article("pavlidis", "Benfica"), article("taca", "Benfica | Taça da Liga"),
+      article("varela", "Mercado"), article("feminino", "Futebol Feminino"), article("derbi", "Benfica 3-1 Sporting")),
+    zone("Sporting", ...["maxi", "simoes", "suarez"].map(id => article(id, "Sporting"))),
+  ]);
+  const highlight = article("braga", "DESTAQUE DA JORNADA");
+  const result = ligaEdition({
+    ...base,
+    blocks: [...base.blocks, { kind: "video", blockId: "resumos", sortOrder: 3 }],
+    video: { ...base.video, active: true, highlight },
+  }, matches);
+  assert.deepEqual(result.blocks.map(b => b.blockId), ["Atualidade", "Benfica", "Sporting", "resumos"]);
+  assert.deepEqual(result.zones.map(z => z.layoutId), ["four_news", "four_news", "four_news"]);
+  assert.deepEqual(result.zones.map(z => z.slots.map(s => s.item && s.item.id)), [
+    ["farioli", null, null, null], ["varela", "derbi", null, null], ["maxi", "simoes", "suarez", null],
+  ]);
+  assert.equal(result.video.active, true);
+  assert.deepEqual(result.video.highlight, highlight);
+});
+
+test("quatro vagas na abertura não esvaziam as zonas com uma só peça", () => {
+  const base = layout([article("fonseca", "Sporting")], [
+    zone("Atualidade", article("farioli", "FC Porto")),
+    zone("Benfica", article("varela", "Benfica")),
+    zone("1ª Liga", ...["a", "b", "c", "d", "e", "f"].map(id => article(id, "1ª Liga"))),
+  ]);
+  const result = ligaEdition(base, matches);
+  assert.deepEqual(result.opening.slots.map(s => s.item?.id), ["fonseca", "a", "b", "c", "d"]);
+  assert.deepEqual(result.zones.map(z => z.slots.flatMap(s => s.item ? [s.item.id] : [])),
+    [["farioli"], ["varela"], ["e", "f"]]);
+});
+
+test("os resumos continuam ativos sem notícia ao lado, com notícia repetida ou de outra prova", () => {
+  const cover = article("fonseca", "Sporting");
+  const base = layout([cover], []);
+  for (const highlight of [null, cover, article("taca", "Sporting | Taça de Portugal", true)]) {
+    const result = ligaEdition({
+      ...base,
+      blocks: [{ kind: "video", blockId: "resumos", sortOrder: 0 }],
+      video: { ...base.video, active: true, highlight },
+    }, matches);
+    assert.equal(result.opening.slots[0].item?.id, cover.id);
+    assert.equal(result.blocks[0].kind, "video");
+    assert.equal(result.video.active, true);
+    assert.equal(result.video.highlight, null);
+  }
 });
 
 test("os destaques usam o antetítulo da Liga, sem repetir peças ou aceitar outras modalidades", () => {

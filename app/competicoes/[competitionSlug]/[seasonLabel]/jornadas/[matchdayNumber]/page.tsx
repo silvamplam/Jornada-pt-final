@@ -3557,9 +3557,9 @@ async function renderMatchday(
     },
   );
   const showPhysicalVideo = Boolean(physicalSnapshot?.video.active
-    && editorialVisibility.showRoundup && hasPublishedComplementaryStory);
+    && editorialVisibility.showRoundup && (ligaOnly || hasPublishedComplementaryStory));
   const sectionIndex = isManagedByEditorialDesk && physicalSnapshot
-    ? liveSectionIndex(physicalVisualBlocks, physicalZoneById, showPhysicalVideo && visibleRoundupItems.length > 0)
+    ? liveSectionIndex(physicalVisualBlocks, physicalZoneById, showPhysicalVideo, ligaOnly ? 1 : 4)
     : null;
 
   const thematicVisualBlocks = composePublicEditorialColumnRuns(
@@ -3780,6 +3780,7 @@ async function renderMatchday(
     <main
       className={hasPublicEdition ? `public-matchday-shell ${editionClass}` : "public-matchday-shell"}
       data-live-edition={isManagedByEditorialDesk || undefined}
+      data-liga-edition={ligaOnly || undefined}
       data-public-editorial-authority={publicEditorialAuthority}
     >
       <style>{publicMatchdayStyles}</style>

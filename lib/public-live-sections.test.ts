@@ -8,6 +8,17 @@ const slots = (n: number) => Array.from({length: 6}, (_, i) => ({ item: i < n ? 
 const entry = (publicTitle: string, n = 4) => ({publicTitle, slots: slots(n)});
 const video = {kind: "video"} as const;
 
+test("as zonas curtas da Liga mantêm a âncora sem alterar os atalhos da capa", () => {
+  const zones = new Map([
+    ["a", entry("Atualidade", 1)], ["b", entry("Benfica", 2)],
+    ["c", entry("Porto", 3)], ["d", entry("Sporting", 0)],
+  ]);
+  const blocks = [...[...zones.keys()].map(zone), video];
+  assert.deepEqual(liveSectionIndex(blocks, zones, true, 1).links.map(link => link.id),
+    ["zona-atualidade", "zona-benfica", "zona-porto", "zona-resumos"]);
+  assert.deepEqual(liveSectionIndex(blocks, zones, true).links.map(link => link.id), ["zona-resumos"]);
+});
+
 test("as escolhas da Mesa mantêm as posições e os nomes curtos têm uma ordem estável", () => {
   const values = ["Sporting", "1ª Liga", "Atualidade", "Futebol internacional", "Porto", "Na margem", "Benfica", "Modalidades"];
   const zones = new Map(values.map(name => [name, entry(name)]));

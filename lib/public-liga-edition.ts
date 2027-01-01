@@ -71,19 +71,30 @@ export function ligaEdition(layout: Layout, matches: readonly Match[]): Layout {
     if (!domestic(section) && section !== "atualidade") return [];
     return [{ zone, items: select(zone.slots, section) }];
   });
-  // Keep the right-hand portrait and the order chosen by the desk. Fill
-  // vacated places in reading order, moving each article only once.
-  for (const items of [faixa, ...sections.map(s => s.items)]) {
-    central.push(...items.splice(0, 4 - central.length));
-    if (!side && items.length && !openingMatchForLabel(items[0].label, matches)) side = items.shift();
+  // Fill the opening in reading order. Prefer keeping a pair in each
+  // section, and never take its last story merely to fill a vacancy.
+  function promote(items: Item[], reserve: number) {
+    const available = Math.max(0, items.length - reserve);
+    central.push(...items.splice(0, Math.min(available, 4 - central.length)));
+    if (!side && items.length > reserve && !openingMatchForLabel(items[0].label, matches)) side = items.shift();
+  }
+  promote(faixa, 0);
+  for (const reserve of [2, 1]) {
+    for (const { items } of sections) promote(items, reserve);
   }
   if (!central.length && side) { central.push(side); side = undefined; }
+  if (!central.length) {
+    // At the start of a round there may be only single-story sections.
+    const first = sections.find(s => s.items.length && plain(s.zone.publicTitle) !== "atualidade")
+      ?? sections.find(s => s.items.length);
+    if (first) central.push(...first.items.splice(0, 1));
+  }
   const slots = fill(layout.opening.slots.slice(0, 4), central);
   slots.push(...fill(layout.opening.slots.slice(4), side ? [side] : []));
   const zones = sections.flatMap<Zone>(({ zone, items }) => {
     if (!items.length) return [];
-    if (items.length < zone.slots.length && (items.length === 4 || items.length === 5)) {
-      const layoutId = items.length === 4 ? "four_news" : "five_news_balanced";
+    if (items.length < zone.slots.length && items.length <= 5) {
+      const layoutId = items.length <= 4 ? "four_news" : "five_news_balanced";
       const result = materializeEditorialVisualFamilySlots(layoutId, items.map((item, index) => ({
         position: index + 1, item: { ...item, sortOrder: index + 1 },
       })));
@@ -94,14 +105,17 @@ export function ligaEdition(layout: Layout, matches: readonly Match[]): Layout {
   const retained = new Set(zones.map(z => z.zoneId));
   const { destination } = layout.latest;
   const { highlight } = layout.video;
-  const keepVideo = layout.video.active && highlight && accept(highlight.label, highlight.ligaEligible) && unique(highlight);
+  // The desk assigns the story directly to this round's video block.
+  // A generic heading is valid there. Only the story can be filtered out.
+  const active = layout.video.active && layout.blocks.some(block => block.kind === "video");
+  const keepHighlight = active && highlight && !other.test(plain(highlight.label ?? "")) && unique(highlight);
   return {
     ...layout, opening: { slots }, settings: projectedHeadlineSettings(slots),
     faixa: { ...layout.faixa, slots: fill(layout.faixa.slots, faixa) },
     zones, blocks: layout.blocks.filter(b => b.kind !== "zone" || retained.has(b.zoneId)),
     latest: destination.kind === "zone" && !retained.has(destination.zoneId)
       ? { ...layout.latest, destination: { kind: "headline" } } : layout.latest,
-    video: keepVideo ? layout.video : { ...layout.video, active: false, highlight: null },
+    video: { ...layout.video, active, highlight: keepHighlight ? highlight : null },
   };
 }
 

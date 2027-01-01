@@ -28,6 +28,7 @@ export function liveSectionIndex(
   blocks: readonly Block[],
   zones: ReadonlyMap<string, Stories & { publicTitle: string }>,
   withSummaries: boolean,
+  minimumStories: 1 | 4 = 4,
 ) {
   const anchors = new Map<string, string>();
   const entries = new Map<string, LiveSectionLink>();
@@ -51,7 +52,7 @@ export function liveSectionIndex(
       }
     } else if (block.kind === "zone") {
       const zone = zones.get(block.zoneId);
-      if (zone && zone.slots.filter(slot => slot.item).length >= 4) {
+      if (zone && zone.slots.filter(slot => slot.item).length >= minimumStories) {
         add(block.zoneId, zone.publicTitle);
       }
     }
