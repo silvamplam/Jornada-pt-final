@@ -66,15 +66,46 @@ export function withAnnouncements<T extends CalendarMatch>(games:readonly T[], e
   return [...byId.values()].sort((a,b) => phase(a)-phase(b) || at(a)-at(b));
 }
 
+// Only for advance publicity on Hoje. The full fixture list, the country
+// menu, live results and the editorial order are independent of this list.
+const coverageClubs = new Map<string, ReadonlySet<string>>([
+  ["premier-league", new Set(["arsenal", "manchester-city", "chelsea", "manchester-united"])],
+]);
+const coverageOverrides = new Map<string, boolean>(); // match id -> include / omit
+const lisbonDay = new Intl.DateTimeFormat("sv-SE", {
+  timeZone:"Europe/Lisbon",year:"numeric",month:"2-digit",day:"2-digit",
+});
+
+function upcomingSelection<T extends CalendarMatch>(matches:readonly T[], local:RoundLink, nowMs:number) {
+  const today = Date.parse(lisbonDay.format(nowMs));
+  return matches.filter(match => {
+    if (match.announcement || match.status !== "scheduled") return false;
+    const at = Date.parse(match.kickoff_at ?? "");
+    if (!Number.isFinite(at) || at < nowMs - 10 * 60000) return false;
+    // Compare calendar dates, including the 23/25-hour Sundays.
+    const delta = Date.parse(lisbonDay.format(at)) - today;
+    if (delta < 0 || delta > 86400000) return false;
+    const slug = (match.otherRound ?? local).slug;
+    const clubs = coverageClubs.get(slug);
+    return coverageOverrides.get(match.id) ?? (slug === "liga-portugal" ||
+      clubs?.has(match.homeTeam?.slug ?? "") || clubs?.has(match.awayTeam?.slug ?? ""));
+  });
+}
+
 export function coverBoard<T extends CalendarMatch>(matches:readonly T[], local:RoundLink, nowMs:number) {
   const extra = matches.filter(m => m.announcement);
   const board = leagueBoard(extra.length ? matches.filter(m => !m.announcement) : matches,local,nowMs);
-  if (!extra.length) return board;
-  const cards = withAnnouncements(board.cards,extra);
-  const fixtures = [...board.fixtures,...extra.map(m => fixtureInfo(m,local))];
-  const {live} = coverSignal(fixtures,nowMs);
+  const selected = upcomingSelection(matches,local,nowMs);
+  const included = new Set(board.cards.map(m => m.id));
+  const additions = selected.filter(m => !included.has(m.id));
+  const upcoming = new Set(selected.map(m => m.id));
+  if (!extra.length && !additions.length) return {...board, upcoming};
+  const cards = withAnnouncements(board.cards,[...extra,...additions]);
+  // League picks already belong to fixtures, even before they enter the strip.
+  const fixtures = extra.length ? [...board.fixtures,...extra.map(m => fixtureInfo(m,local))] : board.fixtures;
+  const live = extra.length ? coverSignal(fixtures,nowMs).live : board.live;
   const before = cards.filter(m=>m.status === "finished").length;
-  return {fixtures, live, mixed:true, round:board.round, cards, before, after:cards.length-before-live.length};
+  return {fixtures, live, upcoming, mixed:true, round:board.round, cards, before, after:cards.length-before-live.length};
 }
 
 function leagueBoard<T extends CalendarMatch>(matches:readonly T[], local:RoundLink, nowMs:number) {

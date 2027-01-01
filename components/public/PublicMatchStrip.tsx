@@ -291,6 +291,7 @@ type StripOptions = {
 };
 
 function CompactMatchCard({
+  upcoming,
   league,
   match,
   chronicleHref,
@@ -303,6 +304,7 @@ function CompactMatchCard({
   match: CalendarMatch;
   chronicleHref?: string | null;
   league?:string;
+  upcoming?:boolean;
   coverageHref?: string;
   currentMatchday?: boolean;
   interruptedAt?: number;
@@ -313,7 +315,8 @@ function CompactMatchCard({
   const kind = presentation.kind;
   const playing = kind === "live" || kind === "halftime";
   const confirmed = playing ? lastScoreConfirmation(interruptedAt) : null;
-  const liveLink = playing && visualVariant === "clean" && coverageHref;
+  const preview = upcoming && kind === "scheduled" && match.otherRound;
+  const cardLink = visualVariant === "clean" && (playing || preview) && coverageHref;
   const showReports = kind === "finished" || !match.status;
   const splitFinal = currentMatchday && visualVariant === "clean" && kind === "finished" && Boolean(chronicleHref);
   // A página aberta pode ainda ter as ligações recebidas antes do apito.
@@ -503,6 +506,7 @@ function CompactMatchCard({
       id={"jogo-" + match.id}
       data-live-focus={kind === "live" || kind === "halftime" ? "true" : undefined}
       data-public-match-card
+      data-upcoming-focus={upcoming && kind === "scheduled" || undefined}
       data-other-competition={match.announcement?.competition}
       data-interrupted={confirmed ? "true" : undefined}
       data-split-final={splitFinal || undefined}
@@ -608,9 +612,11 @@ function CompactMatchCard({
           )}
         </span>
       ) : null}
-      {liveLink ? (
-        <a data-coverage-link className={styles.coverageLink} href={liveLink}
-          aria-label={`Acompanhar ${homeFullName} – ${awayFullName}`} />
+      {cardLink ? (
+        <a data-coverage-link className={styles.coverageLink} href={cardLink}
+          aria-label={preview
+            ? `Ver ${homeFullName} – ${awayFullName} na ${preview.number}.ª jornada da ${league}`
+            : `Acompanhar ${homeFullName} – ${awayFullName}`} />
       ) : null}
       {conferences ? (
         <MatchConference links={conferences} home={homeCompactName} away={awayCompactName}
@@ -691,8 +697,12 @@ function MatchStripPanel({
                 match={match}
                 now={now}
                 currentMatchday={currentMatchday || !!match.announcement}
+                upcoming={board?.mixed && board.upcoming.has(match.id)}
                 league={match.announcement?.competition ?? (board?.mixed && coverRound
-                  ? coverLeagues.get((match.otherRound ?? coverRound).slug) : undefined)}
+                  ? match.otherRound?.slug === coverRound.slug
+                    ? coverLeagues.get(coverRound.slug) + " · J" + match.otherRound.number
+                    : coverLeagues.get((match.otherRound ?? coverRound).slug)
+                  : undefined)}
                 coverageHref={coverageLinks?.[match.id] ?? (match.otherRound && match.otherRound.href+"#jogo-"+match.id)}
                 visualVariant={variant}
               />

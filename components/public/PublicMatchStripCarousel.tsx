@@ -181,7 +181,11 @@ export default function PublicMatchStripCarousel({
 
     const chosen = viewport.querySelector<HTMLElement>("[data-public-match-card]:target");
     const cards = chosen ? [chosen] : Array.from(viewport.querySelectorAll<HTMLElement>("[data-live-focus='true']"));
-    // With no live fixture, keep the first cross-competition announcement in view.
+    // After an explicit target and live games, show as many upcoming picks
+    // as fit, starting with the next kickoff. Leave all older results reachable.
+    if (!cards.length) {
+      cards.push(...Array.from(viewport.querySelectorAll<HTMLElement>("[data-upcoming-focus]")));
+    }
     if (!cards.length) {
       const first = viewport.querySelector<HTMLElement>("[data-other-competition]");
       if (first) cards.push(first);
