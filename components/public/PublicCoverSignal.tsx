@@ -1,8 +1,10 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { CoverFixture } from "@/lib/public-cover";
 import { coverHour, coverSignal } from "@/lib/public-cover-signal";
+import { agendaGames, agendaGroups, agendaLabel, type AgendaScope } from "@/lib/public-cover-agenda";
+import { getPublicMatchStripPresentation } from "@/lib/public-match-strip-presentation";
 import styles from "./PublicCoverSignal.module.css";
 
 function SignalIcon({ period }: { period: string }) {
@@ -31,63 +33,160 @@ function fixtureLabel(match: CoverFixture) {
   return [live ? "" : coverHour(match), match.home, score, match.away].filter(Boolean).join(" ");
 }
 
-function CountryLink({ games, more = false }: { games: CoverFixture[]; more?: boolean }) {
+function countLabel(count: number) {
+  return count + (count === 1 ? " jogo" : " jogos");
+}
+
+function Agenda({ games, shown, initial, title, nowMs, onClose }: {
+  games: CoverFixture[]; shown: string[]; initial: AgendaScope;
+  title: string; nowMs: number; onClose: () => void;
+}) {
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [opened, setOpened] = useState(false);
-  const countries = [...new Set(games.map(game => game.country))];
-  const title = more ? "Outros países" : countries[0];
-  const tip = more ? countries.join(" · ") : games.map(fixtureLabel).join(" / ");
-  if (!more && games.length === 1) {
-    return <a className={styles.link} href={games[0].href} title={tip} aria-label={title + " · " + tip}>{title}</a>;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [scope, setScope] = useState(initial);
+  const [byTime, setByTime] = useState(false);
+
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  useEffect(() => {
+    if (!games.length) dialog.current?.close();
+  }, [games.length]);
+  // The live snapshot can change the set of countries while the dialog is open.
+  const selected = agendaGames(games, scope, shown);
+  const all = scope === "all" || !selected.length;
+  const rows = selected.length ? selected : agendaGames(games, "all", shown);
+  const groups = agendaGroups(rows);
+  const several = groups.length > 1;
+  const sortable = several || groups[0]?.leagues.length > 1;
+  const timeline = byTime && sortable;
+  const competitions = rows.some(game => game.leagues?.length);
+  const labelOrder = !several ? "Por liga" : competitions ? "Por competição" : "Por país e liga";
+  const name = !rows.length ? "Sem jogos" : all ? title : !several ? groups[0].label
+    : competitions ? "Outras competições" : "Outros países";
+  const close = () => dialog.current?.close();
+  const sort = (time: boolean) => {
+    setByTime(time);
+    if (list.current) list.current.scrollTop = 0;
+  };
+  const now = new Date(nowMs);
+  function fixture(match: CoverFixture) {
+    const { center, status } = getPublicMatchStripPresentation(match, now);
+    const live = status.kind !== "schedule";
+    const hour = coverHour(match);
+    const clock = status.kind === "live" ? (status.minute == null ? "Direto" : status.minute + "′")
+      : status.kind === "label" ? "Int." : hour;
+    return (
+      <a key={match.id} href={match.href} onClick={close} className={styles.fixture}
+        data-time={timeline || undefined} data-live={live || undefined}>
+        <span>{match.home} {center.kind === "score" ? <b>{center.text}</b> : "–"} {match.away}</span>
+        {live ? <span className={styles.clock} aria-label={status.kind === "label" ? status.label : undefined}>{clock}</span>
+          : <time className={styles.clock} dateTime={hour}>{hour}</time>}
+        {timeline && <small>{!match.leagues?.length && <>{match.country}<span> · </span></>}<span>{match.league}</span></small>}
+      </a>
+    );
   }
   return (
-    <div className={styles.group}>
-      <button type="button" className={styles.link} data-more={more || undefined} aria-haspopup="dialog"
-        title={tip} aria-label={more ? "Mais " + countries.length + (countries.length === 1 ? " país" : " países") : title + " · " + games.length + " jogos"}
-        onClick={() => { setOpened(true); dialog.current?.showModal(); }}>
-        {more ? "+" + countries.length : title}
-      </button>
-      <dialog ref={dialog} className={styles.dialog} aria-labelledby={titleId} onClose={() => setOpened(false)}>
-        <button type="button" className={styles.close} onClick={() => dialog.current?.close()}>Fechar</button>
-        <strong id={titleId}>{title}</strong>
-        {opened && games.map(match => (
-          <a key={match.country+match.id} href={match.href} onClick={() => dialog.current?.close()}>
-            <small>{more && match.country + " · "}{match.league}</small>
-            {fixtureLabel(match)}
-          </a>
+    <dialog ref={dialog} className={styles.dialog} aria-labelledby={titleId} onClose={onClose}
+      onClick={event => {
+        if (event.target !== event.currentTarget) return;
+        const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) close();
+      }}>
+      <div className={styles.heading}>
+        <h2 tabIndex={-1} ref={heading} id={titleId}>{name}</h2>
+        <button type="button" className={styles.close} onClick={close} aria-label="Fechar">
+          <span>Fechar</span><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2 2l12 12M14 2 2 14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
+          </svg>
+        </button>
+      </div>
+      {sortable && <div className={styles.sort}>
+        <div role="group" aria-label="Organizar os jogos">
+          <button type="button" aria-pressed={!timeline} onClick={() => sort(false)}>
+            {labelOrder}
+          </button>
+          <button type="button" aria-pressed={timeline} onClick={() => sort(true)}>Por hora</button>
+        </div>
+        <span aria-live="polite">{countLabel(rows.length)}</span>
+      </div>}
+      <div ref={list} className={styles.list} role="region" aria-label="Jogos" tabIndex={0}>
+        {timeline ? rows.map(fixture) : groups.map(({ label, leagues, count }) => (
+          <section key={label} aria-label={label}>
+            {several && <h3>
+              <span>{label}{leagues.length === 1 && label !== leagues[0][0] && <small> · {leagues[0][0]}</small>}</span>
+              <span>{countLabel(count)}</span>
+            </h3>}
+            {leagues.map(([league, fixtures]) => (
+              <div key={league}>
+                {(!several || leagues.length > 1) && <h4>
+                  {league === name ? countLabel(fixtures.length) : <>{league}<span>{countLabel(fixtures.length)}</span></>}
+                </h4>}
+                {fixtures.map(fixture)}
+              </div>
+            ))}
+          </section>
         ))}
-      </dialog>
-    </div>
+      </div>
+      <div className={styles.foot}>
+        <span>Hora de Lisboa</span>
+        {!all && <button type="button" onClick={() => {
+          setScope("all");
+          if (list.current) list.current.scrollTop = 0;
+          heading.current?.focus({ preventScroll: true });
+        }}>Todos os jogos <span aria-hidden="true">→</span></button>}
+      </div>
+    </dialog>
   );
 }
 
 export default function PublicCoverSignal({ matches, nowMs, children, highlights = true }: {
   matches: readonly CoverFixture[]; nowMs: number; children: ReactNode; highlights?: boolean;
 }) {
-  const { period, games, caption, weekday, firstHour, severalHours, date } = coverSignal(matches, nowMs);
-  // Both countries can lead to the same card. The live counter counts the game just once.
-  const entries = games.flatMap(game => game.countries?.map(country => ({...game, country})) ?? [game]);
-  const countries = [...new Set(entries.map(match => match.country))];
-  const shown = countries.slice(0, period === "live" && countries.length === 3 ? 3 : 2);
-  const rest = entries.filter(game => !shown.includes(game.country));
+  const { period, games: signalGames, caption, weekday, firstHour, severalHours, date } = coverSignal(matches, nowMs);
+  const [scope, setScope] = useState<AgendaScope | null>(null);
+  // Scheduled fixtures are already sorted by the header's Lisbon day.
+  const games = period === "live" ? agendaGames(signalGames, "all", []) : signalGames;
+  const labels = [...new Set(games.map(agendaLabel))];
+  const competitions = new Set(games.filter(game => game.leagues?.length).map(agendaLabel));
+  const shown = labels.slice(0, period === "live" && labels.length === 3 && !competitions.size ? 3 : 2);
+  const rest = labels.slice(shown.length);
+  const moreText = rest.some(name => competitions.has(name))
+    ? (rest.length === 1 ? " competição" : " competições") : (rest.length === 1 ? " país" : " países");
+  const title = period === "today" ? "Jogos de hoje" : period === "live" ? "Em direto"
+    : caption === "Amanhã" ? "Jogos de amanhã" : "Jogos de " + caption;
+  const label = <>
+    <SignalIcon period={period} />
+    <span>{weekday && <span className={styles.weekday}>{weekday}, </span>}{caption}</span>
+    {firstHour && (
+      <span className={styles.slot}>
+        {severalHours && <span>a partir das </span>}
+        <time dateTime={firstHour}>{firstHour}</time>
+      </span>
+    )}
+  </>;
 
   return (
     <header className={styles.header} aria-label="Topo do Jornada.pt">
       <div className={styles.signal} data-period={period}>
-        <div className={styles.caption}>
-          <SignalIcon period={period} />
-          <span>{weekday && <span className={styles.weekday}>{weekday}, </span>}{caption}</span>
-          {firstHour && (
-            <span className={styles.slot}>
-              {severalHours && <span>a partir das </span>}
-              <time dateTime={firstHour}>{firstHour}</time>
-            </span>
-          )}
-        </div>
-        <div className={styles.countries}>
-          {shown.map(country => <CountryLink key={country} games={entries.filter(game => game.country === country)} />)}
-          {rest.length > 0 && <CountryLink more games={rest} />}
+        {games.length ? <button className={styles.caption} type="button" aria-haspopup="dialog"
+          aria-label={caption + (firstHour ? " · " + firstHour : "") + " · Todos os jogos"}
+          onClick={() => setScope("all")}>{label}</button> : <div className={styles.caption}>{label}</div>}
+        <div className={styles.countries} data-competitions={shown.some(name => competitions.has(name)) || undefined}>
+          {shown.map(name => {
+            const local = games.filter(game => agendaLabel(game) === name);
+            const tip = local.map(fixtureLabel).join(" / ");
+            if (local.length === 1) {
+              return <a key={name} className={styles.link} href={local[0].href} title={tip}
+                aria-label={name + " · " + tip}>{name}</a>;
+            }
+            return <button key={name} type="button" className={styles.link} aria-haspopup="dialog"
+              title={tip} aria-label={name + " · " + countLabel(local.length)}
+              onClick={() => setScope({ label: name })}>{name}</button>;
+          })}
+          {rest.length > 0 && <button type="button" className={styles.link} data-more aria-haspopup="dialog"
+            title={rest.join(" · ")} aria-label={"Mais " + rest.length + moreText}
+            onClick={() => setScope("more")}>+{rest.length}</button>}
           {period === "editorial" && (
             <a className={styles.link} href={highlights ? "#destaques-na-hora" : "#classificacao"}>
               {highlights ? "Destaques na hora" : "Classificação"}
@@ -97,6 +196,8 @@ export default function PublicCoverSignal({ matches, nowMs, children, highlights
       </div>
       {children}
       <time className={styles.date} dateTime={date.iso}><span>{date.title}</span>{date.detail}</time>
+      {scope && <Agenda games={games} shown={shown} initial={scope} title={title} nowMs={nowMs}
+        onClose={() => setScope(null)} />}
     </header>
   );
 }

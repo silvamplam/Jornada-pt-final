@@ -16,7 +16,7 @@ export type CalendarMatch = PublicMatchStripMatch & {
   otherRound?: RoundLink;
   announcement?: { competition:string; leagues:string[]; dayId:string|null };
 };
-export type CoverFixture = {
+export type CoverFixture = Pick<CalendarMatch, "minute" | "live_started_at" | "live_base_minute" | "is_clock_running"> & {
   leagues?: string[]; countries?: string[];
   id:string; slug:string; country:string; league:string; href:string; home:string; away:string;
   kickoff_at:string|null; status:string|null; home_score:number|null; away_score:number|null; scheduled_date:string|null;
@@ -35,16 +35,18 @@ const teamName = (t: CalendarMatch["homeTeam"]) => getPublicTeamName({
 }, "compact");
 
 export function fixtureInfo(match:CalendarMatch, local:RoundLink):CoverFixture {
+  const { minute, live_started_at, live_base_minute, is_clock_running } = match;
+  const clock = { minute, live_started_at, live_base_minute, is_clock_running };
   if (match.announcement) {
     const {competition, leagues} = match.announcement;
     const countries = [...new Set(leagues.flatMap(slug => publicCompetitionCountry(slug) ?? []))];
-    return { id:match.id, slug:leagues[0], country:countries[0], countries, leagues, league:competition,
+    return { ...clock, id:match.id, slug:leagues[0], country:countries[0], countries, leagues, league:competition,
       href:"#jogo-"+match.id, home:teamName(match.homeTeam), away:teamName(match.awayTeam),
       kickoff_at:match.kickoff_at ?? null, scheduled_date:match.scheduled_date, status:match.status ?? null,
       home_score:match.home_score ?? null, away_score:match.away_score ?? null };
   }
   const {slug,href} = match.otherRound ?? local;
-  return { id:match.id,slug,league:coverLeagues.get(slug) ?? slug,country:publicCompetitionCountry(slug) ?? "",
+  return { ...clock, id:match.id,slug,league:coverLeagues.get(slug) ?? slug,country:publicCompetitionCountry(slug) ?? "",
     href:href + "#jogo-" + match.id, home:teamName(match.homeTeam), away:teamName(match.awayTeam),
     kickoff_at:match.kickoff_at ?? null, scheduled_date:match.scheduled_date, status:match.status ?? null,
     home_score:match.home_score ?? null, away_score:match.away_score ?? null };
