@@ -53,7 +53,7 @@ export default async function CoveragePage({searchParams}:Props) {
           <dt>2ª Liga</dt><dd>Benfica B, Porto B, Sporting B e os três primeiros sem contar as equipas B.</dd>
           <dt>Premier League</dt><dd>Arsenal, Manchester City, Chelsea, Manchester United e os dois primeiros.</dd>
           <dt>La Liga</dt><dd>Barcelona, Real Madrid, Atlético de Madrid e os quatro primeiros.</dd>
-          <dt>Serie A</dt><dd>Juventus, Inter, Milan, Fiorentina e os três primeiros.</dd>
+          <dt>Serie A</dt><dd>Juventus, Inter, Milan, Fiorentina, Roma e os três primeiros.</dd>
           <dt>Bundesliga</dt><dd>Bayern, Dortmund e os dois primeiros.</dd>
           <dt>Ligue 1</dt><dd>PSG e o clube mais bem classificado entre os restantes.</dd>
         </dl>

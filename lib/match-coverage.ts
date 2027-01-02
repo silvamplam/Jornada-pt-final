@@ -11,7 +11,7 @@ const fixed = new Map([
   ["liga-portugal-2", ["benfica-b", "fc-porto-b", "sporting-cp-b"]],
   ["premier-league", ["arsenal", "chelsea", "manchester-city", "manchester-united"]],
   ["la-liga", ["fc-barcelona", "real-madrid", "atletico-de-madrid"]],
-  ["serie-a", ["juventus", "inter-de-milao", "ac-milan", "milan", "fiorentina"]],
+  ["serie-a", ["juventus", "inter-de-milao", "ac-milan", "milan", "fiorentina", "as-roma"]],
   ["bundesliga", ["bayern-munchen", "borussia-dortmund"]],
   ["ligue-1", ["paris-saint-germain"]],
 ]);

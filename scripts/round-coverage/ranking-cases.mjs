@@ -47,8 +47,8 @@ export async function rankingCases(db) {
         ["lourosa","penafiel","academica"]],
       ["la-liga", ["fc-barcelona","atletico-de-madrid","real-madrid"],
         ["fc-barcelona","real-madrid","atletico-de-madrid","real-betis","sevilla"], ["real-betis"]],
-      ["serie-a", ["juventus","ac-milan","inter-de-milao","fiorentina"],
-        ["lazio","inter-de-milao","ac-milan","roma","como"], ["lazio"]],
+      ["serie-a", ["juventus","ac-milan","inter-de-milao","fiorentina","as-roma"],
+        ["lazio","inter-de-milao","ac-milan","as-roma","como"], ["lazio"]],
       ["bundesliga", ["bayern-munchen","borussia-dortmund"],
         ["bayer-leverkusen","freiburg","borussia-dortmund","leipzig"], ["bayer-leverkusen","freiburg"]],
       ["ligue-1", ["paris-saint-germain"],
@@ -85,6 +85,18 @@ export async function rankingCases(db) {
         await query("update public.matches set coverage_override=false where id=$1", [neutral]);
         await check(neutral,true,"manual exclusion",false);
       }
+    }
+
+    // Roma in the top three does not grant a place to the fourth club.
+    {
+      const {game,check} = await league("serie-a","2027/28");
+      await game(1,"as-roma","como",-7,[4,0]);
+      await game(1,"lazio","lecce",-7,[3,0]);
+      await game(1,"napoli","pisa",-7,[2,0]);
+      await game(1,"torino","genoa",-7,[1,0]);
+      await check(await game(2,"as-roma","lecce"),true,"Roma at home");
+      await check(await game(2,"napoli","pisa"),true,"third place");
+      await check(await game(2,"torino","como"),false,"fourth place");
     }
 
     // Not the top six. Only the first three eligible sides make the cut, even

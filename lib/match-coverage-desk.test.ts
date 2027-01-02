@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { coverageSelected } from "./match-coverage";
 import {
   dayMatches, deskDate, gameCard, saveChoice,
 } from "../app/admin/editorial/redacao-automatica/mesa/jogos/desk";
@@ -21,6 +22,20 @@ test("a Mesa usa a data de Lisboa e mantém jogos sem hora editáveis", () => {
   assert.equal(game.time, "");
   assert.equal(game.locked, "");
   assert.equal(game.auto, true);
+});
+
+test("a Roma é fixa na Serie A, em casa e fora, salvo decisão da redação", () => {
+  const roma = { ...match.home, slug:"as-roma", name:"Roma" };
+  const rival = { ...match.away, slug:"como", name:"Como" };
+  for (const [home,away] of [[roma,rival],[rival,roma]]) {
+    const row = {...match,home,away,competition:{id:"ita",slug:"serie-a"}};
+    const card = gameCard(row, Date.parse("2027-01-02T12:00Z"));
+    assert.equal(card.auto, true);
+    assert.equal(card.rule, "Clube fixo");
+    assert.equal(coverageSelected("serie-a",home.slug,away.slug,false,true),false);
+    assert.equal(coverageSelected("serie-a",home.slug,away.slug,null,false),false);
+    assert.equal(coverageSelected("la-liga",home.slug,away.slug),false);
+  }
 });
 
 test("a decisão só altera o jogo visto e respeita a escolha de outro editor", async t => {
