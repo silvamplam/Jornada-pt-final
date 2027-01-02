@@ -15,6 +15,7 @@ const photoLead = ".public-cover-headline:has(> .public-editorial-main-image > i
 const paperPhoto = `${liveLatest} ${photoLead}`;
 const paperCopy = `${paperPhoto} > .public-cover-headline-copy`;
 const fusionLead = '[data-headline-format="fusion"]';
+const fusionHighlights = `${liveWithLabel}:has(> .public-matchday-main-column > .public-matchday-editorial${fusionLead})`;
 // Both formats share their geometry. Their palettes must never match the same
 // article, even if a later section on the page emits the opening styles again.
 const paperOnly = `${liveLatest} .public-matchday-editorial:not(${fusionLead}) > ${photoLead}`;
@@ -183,16 +184,16 @@ export const publicLiveOpeningStyles = `
   }
 
 
-  /* Filete. Give the heading its own row so a wrapped heading moves both
-     columns together. Reference measurements are at 125% zoom. */
+  /* Same 40px heading at 125% for both formats. Long editorial titles
+     can still wrap and move both columns together. */
   ${liveLatest} > ${sharedHeading} {
     display: flex;
     position: relative;
-    align-items: flex-start;
+    align-items: center;
     box-sizing: border-box;
-    min-height: 29px;
+    min-height: 32px;
     margin: 0;
-    padding: 0;
+    padding: 1.6px 0 0;
     border: 0;
     border-bottom: 1px solid #10263840;
     background: none;
@@ -211,21 +212,37 @@ export const publicLiveOpeningStyles = `
     border-bottom: 2px solid #113950;
   }
 
-  /* One wash behind the filete and both columns. The grid lines keep
-     the fade aligned as stories wrap without affecting their measurements. */
-  ${liveWithLabel} {
+  /* Only the displayed Fusão lead opts in. Paint behind the shared title
+     and both columns, leaving the photograph and text fully opaque. */
+  ${fusionHighlights} {
+    --highlights-end: var(--edition-bleed, 16px);
+    --highlights-start: var(--highlights-end);
     position: relative;
     isolation: isolate;
   }
 
-  ${liveWithLabel}::before {
+  ${fusionHighlights} > ${sharedHeading} {
+    margin-inline: calc(-1 * var(--highlights-start)) calc(-1 * var(--highlights-end));
+    padding: 0 16px;
+    border: 0;
+    background: rgb(5 35 64 / 85%);
+    color: #fff;
+    font: 700 18px/1.12 "Jornada Papel Texto", Arial, sans-serif;
+    letter-spacing: -.02em;
+  }
+
+  ${fusionHighlights} > ${sharedHeading}::after {
+    content: none;
+  }
+
+  ${fusionHighlights}::before {
     content: "";
     position: absolute;
     grid-area: heading-start / heading-start / context-end / context-end;
-    inset: 0 calc(-1 * var(--edition-bleed, 16px));
+    inset: 0 calc(-1 * var(--highlights-end)) 0 calc(-1 * var(--highlights-start));
     z-index: -1;
     pointer-events: none;
-    opacity: .03;
+    opacity: .12;
     background: linear-gradient(to bottom,
       rgb(20 30 42), rgb(20 30 42 / .94) 27%, rgb(20 30 42 / .65) 55%,
       rgb(20 30 42 / .20) 79%, rgb(20 30 42 / 0) 96%);
@@ -434,7 +451,7 @@ export const publicLiveOpeningStyles = `
     }
 
     ${liveWithLabel} {
-      --filete-gap: 14px;
+      --filete-gap: 16px;
       row-gap: 0;
     }
 
@@ -493,8 +510,8 @@ export const publicLiveOpeningStyles = `
       grid-template-rows: auto 1fr;
     }
 
-    ${liveWithLabel}::before {
-      inset-inline-start: calc(var(--opening-column-gap) / -2);
+    ${fusionHighlights} {
+      --highlights-start: calc(var(--opening-column-gap) / 2);
     }
 
   }
@@ -619,10 +636,6 @@ export const publicLiveOpeningStyles = `
       --margem-rule: linear-gradient(90deg, rgb(50 66 81 / 23%), rgb(50 66 81 / 8.5%));
       --margem-paper: .25;
       --margem-wash: calc(.42 * var(--margem-paper));
-    }
-
-    ${liveWithLabel} > ${sharedHeading} {
-      margin-block-start: 6px;
     }
 
     ${margemNews} {
@@ -876,12 +889,12 @@ export const publicLiveOpeningStyles = `
       row-gap: 0;
     }
 
-    ${liveWithLabel}::before {
+    ${fusionHighlights}::before {
       inset-block-start: 20px;
     }
 
     ${liveWithLabel} > ${sharedHeading} {
-      margin-block-start: 26px;
+      margin-block-start: 20px;
     }
 
     ${latestOpening} > .public-matchday-main-column {
@@ -953,9 +966,12 @@ export const publicLiveOpeningStyles = `
   }
 
   @media (max-width: 760px) {
-    ${liveWithLabel}::before {
+    ${fusionHighlights} {
+      --highlights-end: 12px;
+    }
+
+    ${fusionHighlights}::before {
       grid-area: 2 / 1 / auto / -1;
-      inset: -6px -12px 0;
     }
 
     ${liveWithLabel}:has(> ${sharedHeading} + [data-public-latest-news]:not([data-live-goals]):not([data-opening-picks]))::before {

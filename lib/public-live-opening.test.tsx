@@ -53,6 +53,15 @@ test("a zona de vídeos não volta a aplicar as cores do Papel à manchete em Fu
     const css = sections.first().find("style").text();
     assert.equal($('h2[data-headline-tone="benfica"]').length, 1);
     assert.equal($('[data-headline-format="fusion"]').length, Number(fusion));
+    // A club colour changes the headline, never the blue highlights bar.
+    const expected = Number(fusion);
+    for (const [paint, pseudo] of [["background: rgb(5 35 64 / 85%);", ""], ["opacity: .12;", "::before"]]) {
+      const rule = css.split("}").find(block => block.includes(paint));
+      assert.ok(rule, paint);
+      const selector = rule.split("{")[0].trim();
+      assert.ok(selector.endsWith(pseudo || ".public-opening-highlights-title"));
+      assert.equal($(selector.replace(/::before$/, "")).length, expected, selector);
+    }
     // Test the emitted selectors against the rendered article, independent of style order.
     for (const declaration of ["--paper-strength:", "color: #34485b;", "color: #24394b;"]) {
       const rule = css.split("}").find(block => block.includes(declaration));

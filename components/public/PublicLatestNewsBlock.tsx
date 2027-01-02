@@ -7,6 +7,7 @@ import { editorialImageFramingProps } from "@/lib/editorial-image-framing";
 
 import { useMatchStripSnapshot } from "./PublicMatchStripProvider";
 import type { GoalClip } from "@/lib/liga-goal-clips";
+import { isLatestLabel, openingHighlightsTitle } from "@/lib/public-opening-highlights";
 import { selectLatestGoals } from "@/lib/public-latest-goals";
 const GoalDialog=lazy(()=>import("./PublicMatchSummaryDialog"));
 
@@ -310,12 +311,12 @@ export default function PublicLatestNewsBlock({
 }: PublicLatestNewsBlockProps) {
   const rootRef = useRef<HTMLElement | null>(null);
   const configuredTitle = title?.trim() ?? "";
-  const defaultHeading = sharedOpeningHeading ? "Destaques na hora" : "Últimas";
-  const standardLabel = /^últimas(?: notícias| 12 horas)?$/iu.test(configuredTitle) ||
-    configuredTitle === defaultHeading;
+  const standardLabel = isLatestLabel(configuredTitle);
   const openingLatest = fitLiveOpening && (sharedOpeningHeading || curatedOpening || standardLabel);
   const sharedHeading = sharedOpeningHeading && openingLatest;
-  const visibleTitle = openingLatest && (standardLabel || !configuredTitle) ? defaultHeading : configuredTitle;
+  const visibleTitle = sharedHeading
+    ? openingHighlightsTitle(configuredTitle)
+    : openingLatest && (standardLabel || !configuredTitle) ? "Últimas" : configuredTitle;
   // The host has already removed the opening stories. Keep the first five
   // eligible rows together, including during hydration and font changes.
   const snapshot=useMatchStripSnapshot();

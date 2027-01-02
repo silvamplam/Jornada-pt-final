@@ -1,4 +1,5 @@
 "use client";
+import { openingHighlightsTitle } from "@/lib/public-opening-highlights";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { editorialImagePreviewUrl } from "@/lib/editorial-image-preview";
 import { issues, move, positions, rail, review, shownTitle, unitTitle, type Board, type Mark, type Move, type Plan } from "@/lib/redacao-automatica/mesa-mapa";
@@ -108,7 +109,7 @@ export default function MapDesk({initial}:{initial:Board}){
     </button>;
   }
   function textCalls(){
-    return <div className={s.calls}><div className={s.caption}>{c.presentation.latestZoneTitle||"Destaques na hora"}</div>
+    return <div className={s.calls}><div className={s.caption}>{openingHighlightsTitle(c.presentation.latestZoneTitle)}</div>
       {preview.five.map((p,index)=>{
         const choice:Choice|null=board.hasFive&&p.id?{kind:"pick",id:p.id,title:p.title}:null;
         const on=selected?.kind==="pick"&&selected.id===p.id;

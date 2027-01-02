@@ -1,5 +1,6 @@
 "use client";
 
+import { OPENING_HIGHLIGHTS_TITLE } from "@/lib/public-opening-highlights";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { CoverFixture } from "@/lib/public-cover";
 import { coverHour, coverSignal, lisbonDay } from "@/lib/public-cover-signal";
@@ -201,7 +202,7 @@ export default function PublicCoverSignal({ matches, nowMs, children, highlights
             onClick={() => setScope("more")}>+{rest.length}</button>}
           {period === "editorial" && (
             <a className={styles.link} href={highlights ? "#destaques-na-hora" : "#classificacao"}>
-              {highlights ? "Destaques na hora" : "Classificação"}
+              {highlights ? OPENING_HIGHLIGHTS_TITLE : "Classificação"}
             </a>
           )}
         </div>

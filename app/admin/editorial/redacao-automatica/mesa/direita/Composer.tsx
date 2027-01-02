@@ -1,5 +1,6 @@
 "use client";
 
+import { OPENING_HIGHLIGHTS_TITLE } from "@/lib/public-opening-highlights";
 import { useCallback, useEffect, useState } from "react";
 import LiveSideCopy from "@/components/public/LiveSideCopy";
 import PublicEditorialImage from "@/components/public/PublicEditorialImage";
@@ -149,7 +150,7 @@ export default function Composer({ desk }: { desk: Desk }) {
         <button type="button" aria-pressed={compare} onClick={() => setCompare(!compare)}>{compare ? "Voltar à edição" : "Ver original"}</button>
       </div>
       <div className={s.paper} data-side-preview="">
-        <div className={s.filete} aria-hidden="true" style={{ height: FILETE_BOTTOM / SIDE_REFERENCE_SCALE }}>Destaques na hora</div>
+        <div className={s.filete} aria-hidden="true" style={{ height: FILETE_BOTTOM / SIDE_REFERENCE_SCALE }}>{OPENING_HIGHLIGHTS_TITLE}</div>
         <div data-preview-base="" className={s.base} />
         <div style={{ paddingTop: `calc(${preview.top / SIDE_REFERENCE_SCALE}px - var(--side-lift, 0px))` }}>
           <div className={s.photo} data-preview-photo="" style={{ height: preview.height / SIDE_REFERENCE_SCALE }}>

@@ -141,13 +141,12 @@ test("a fusão só atinge a foto e deixa o placar na metade opaca da manchete", 
   assert.match(desktop, /\[data-top-columns="3"\] :global\(\.public-editorial-main-image\) > \.board > \.panel \{[^}]*left: auto;[^}]*right: 4\.1cqw;/);
 });
 
-test("Edição · filete partilhado, 14 px até à lista e retrato adaptável", () => {
+test("Edição · título partilhado, 16 px até à lista e retrato adaptável", () => {
   assert.match(publicLiveOpeningStyles, /grid-template-areas: "main heading heading" "main latest context"/);
   assert.match(publicLiveOpeningStyles, /grid-template-areas: "main main" "heading heading" "latest context"/);
-  assert.match(publicLiveOpeningStyles, /\.public-opening-highlights-title \{\s*margin-block-start: 6px;/);
-  assert.match(publicLiveOpeningStyles, /min-height: 29px;[^}]+border-bottom: 1px solid #10263840/);
+  assert.match(publicLiveOpeningStyles, /min-height: 32px;[^}]+border-bottom: 1px solid #10263840/);
   assert.match(publicLiveOpeningStyles, /\.public-opening-highlights-title::after \{[^}]*width: 36px;[^}]*border-bottom: 2px solid #113950/);
-  assert.match(publicLiveOpeningStyles, /--filete-gap: 14px/);
+  assert.match(publicLiveOpeningStyles, /--filete-gap: 16px/);
   assert.match(publicLiveOpeningStyles, /--side-min-gap: 6\.4px;[^}]+var\(--filete-gap\) \+ var\(--side-top-adjust, 0px\) - var\(--side-lift/);
   assert.match(publicLiveOpeningStyles, /--side-frame-height:[^;]+213px\)/);
   assert.match(publicLiveOpeningStyles, /grid-template-rows: var\(--side-frame-height\) auto/);
