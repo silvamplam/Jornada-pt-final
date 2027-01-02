@@ -1,5 +1,5 @@
 import { dailyReports, liveReports, type Fixture, type Report } from "./liga-match-automation";
-import { normalizeAgendaTvText } from "./matchday-agenda-tv-sync";
+import { premierClub as club } from "./premier-club";
 
 export type PremierFixture = Pick<Fixture, "id" | "season" | "round_no" | "home" | "away" |
   "kickoff_at" | "status" | "home_score" | "away_score" | "minute" | "live_base_minute" | "is_clock_running">
@@ -10,23 +10,6 @@ type Reports = Map<string,Report | null>;
 
 const api = "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/";
 const lisbon = new Intl.DateTimeFormat("sv-SE", {timeZone:"Europe/Lisbon",year:"numeric",month:"2-digit",day:"2-digit"});
-// Keep these spellings local to the English league. No partial matches: the
-// city alone cannot distinguish Manchester City from Manchester United.
-const aliases = new Map([
-  ["afc bournemouth","bournemouth"], ["brighton","brighton hove albion"],
-  ["brighton and hove albion","brighton hove albion"], ["c palace","crystal palace"],
-  ["coventry","coventry city"], ["hull","hull city"], ["ipswich","ipswich town"],
-  ["leeds","leeds united"], ["m city","manchester city"], ["man city","manchester city"],
-  ["m united","manchester united"], ["man utd","manchester united"],
-  ["manchester utd","manchester united"], ["man united","manchester united"],
-  ["newcastle","newcastle united"], ["n forest","nottingham forest"],
-  ["nott m forest","nottingham forest"], ["nottm forest","nottingham forest"],
-  ["tottenham","tottenham hotspur"], ["spurs","tottenham hotspur"],
-]);
-function club(name:string) {
-  const clean = normalizeAgendaTvText(name).replace(/ fc$/, "");
-  return aliases.get(clean) ?? clean;
-}
 function pair(home:string, away:string) {
   return club(home)+"|"+club(away);
 }

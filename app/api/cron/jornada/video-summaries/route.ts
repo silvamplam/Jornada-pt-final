@@ -1,6 +1,7 @@
 import { waitUntil } from "@vercel/functions";
 import { reconcileAfterLiga } from "@/lib/jornada-classification.server";
-import { NextResponse } from "next/server";
+import { syncCoverageTv } from "@/lib/coverage-tv.server";
+import { after, NextResponse } from "next/server";
 
 import { syncRelevantMatchVideoSummaries } from "@/lib/match-video-summary-sync.server";
 import { writeSupabaseAdminReturning } from "@/lib/supabase";
@@ -16,9 +17,7 @@ function objectValue(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-async function authorized(request: Request): Promise<boolean | null> {
-  const value = await request.json().catch(() => null) as unknown;
-  const payload = objectValue(value);
+async function authorized(payload: Record<string, unknown> | null): Promise<boolean | null> {
   const token = typeof payload?.token === "string" ? payload.token.trim() : "";
   if (!/^[0-9a-f]{64}$/.test(token)) return false;
 
@@ -34,7 +33,8 @@ async function authorized(request: Request): Promise<boolean | null> {
 }
 
 export async function POST(request: Request) {
-  const allowed = await authorized(request);
+  const payload = objectValue(await request.json().catch(() => null));
+  const allowed = await authorized(payload);
   if (allowed === null) {
     return NextResponse.json({ ok: false, code: "authorization_unavailable" }, { status: 503 });
   }
@@ -42,6 +42,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: "unauthorized" }, { status: 401 });
   }
 
+  const hours = payload?.television;
+  if (hours === 3 || hours === 24 || hours === 72) {
+    if (payload?.games === false) {
+      const updated = await syncCoverageTv(hours);
+      return NextResponse.json({ok:updated !== null, updated}, {status:updated === null ? 503 : 200});
+    }
+    // Let scores finish first when the two checks coincide.
+    after(async () => { await syncCoverageTv(hours); });
+  }
   const started = Date.now();
   const result = await syncRelevantMatchVideoSummaries();
   // Independent request, after all live score and editorial work. Never retry a write.

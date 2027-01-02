@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { syncCoverageTv } from "@/lib/coverage-tv.server";
 import { revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { allowed } from "../direita/desk";
@@ -24,7 +26,10 @@ export default async function CoveragePage({searchParams}:Props) {
     if (!rows) return {error:"Volta a abrir a lista de jogos."};
     try {
       const result = await saveChoice(rows, id, previous, next);
-      if ("saved" in result) revalidateTag("match-coverage");
+      if ("saved" in result) {
+        revalidateTag("match-coverage");
+        if (result.saved !== false) after(async () => { await syncCoverageTv(72, id); });
+      }
       return result;
     } catch {
       return {error:"Não foi possível confirmar a escolha. Atualiza a lista antes de tentar novamente."};
@@ -42,7 +47,7 @@ export default async function CoveragePage({searchParams}:Props) {
       <p className={s.intro}>Em automático, entram todos os jogos da 1ª Liga e os do Arsenal, Manchester City,
         Chelsea e Manchester United na Premier League. A escolha manual vale só para este encontro.</p>
       <p className={ui.hint}>A «Hoje» anuncia os jogos escolhidos com hora confirmada para hoje ou amanhã.
-        O direto automático está disponível na 1ª Liga e na Premier League. O pré-jogo e a crónica ficam na 1ª Liga.</p>
+        Nas 72 horas antes do jogo, a barra procura o canal português e mostra-o assim que estiver confirmado.</p>
       <div className={s.dates}>
         <nav aria-label="Dias da cobertura">
           <a href={"?dia="+today} aria-current={day===today ? "date":undefined}>Hoje</a>
@@ -55,7 +60,7 @@ export default async function CoveragePage({searchParams}:Props) {
       </div>
       {rows ? <Editor key={day} games={rows.map(row=>gameCard(row,now))} save={save} />
         : <p role="alert" className={ui.warning}>Não foi possível carregar os jogos. <a href={"?dia="+day}>Voltar a tentar</a></p>}
-      <p className={s.footer}>A barra da “Hoje” anuncia os jogos escolhidos para hoje e amanhã com hora confirmada.
+      <p className={s.footer}>O pré-jogo e a crónica ficam na 1ª Liga.
         As rotinas automáticas de jogo abrangem a 1ª Liga e a Premier League. Nas outras ligas, a redação faz o acompanhamento.
         “Só resultado” mantém o jogo no calendário da competição.</p>
     </section>
