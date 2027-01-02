@@ -60,7 +60,8 @@ export default async function CoveragePage({searchParams}:Props) {
         <p>Se um clube fixo já ocupa um dos lugares previstos, não se acrescenta outro.
           Cada encontro conta uma única vez.</p>
       </details>
-      <p className={ui.hint}>A «Hoje» anuncia os jogos escolhidos com hora confirmada para hoje ou amanhã.
+      <p className={ui.hint}>A barra da «Hoje» reúne os jogos escolhidos para o dia de Lisboa e mantém os diretos que atravessam a meia-noite.
+        Se não houver jogos, mostra a próxima data com cobertura.
         Nas 72 horas antes do jogo, a barra procura o canal português e mostra-o assim que estiver confirmado.</p>
       <div className={s.dates}>
         <nav aria-label="Dias da cobertura">

@@ -108,7 +108,7 @@ function miniCardSchedule(match: PublicMatchStripMatch) {
   const kickoffTime = formatKickoffTime(match.kickoff_at);
 
   if (kickoffTime) {
-    const civilDate = scheduledDate ?? kickoffCivilDate(match.kickoff_at);
+    const civilDate = kickoffCivilDate(match.kickoff_at) ?? scheduledDate;
     if (civilDate) {
       return {
         visual: `${compactCivilDate(civilDate)} \u00b7 ${kickoffTime}`,
@@ -363,8 +363,8 @@ function CompactMatchCard({
   const scheduledDateTimeMatch = presentation.kind === "scheduled"
     ? /^(.*) · (\d{2}:\d{2})$/.exec(schedule.visual)
     : null;
-  const scheduledCivilDate = parseCivilDate(match.scheduled_date)
-    ?? kickoffCivilDate(match.kickoff_at);
+  const scheduledCivilDate = kickoffCivilDate(match.kickoff_at)
+    ?? parseCivilDate(match.scheduled_date);
   const todayCivilDate = kickoffCivilDate(now.toISOString());
   const scheduleIsToday = Boolean(
     scheduledCivilDate
@@ -467,7 +467,7 @@ function CompactMatchCard({
         ? <time aria-label={schedule.accessible} dateTime={match.kickoff_at ?? undefined}>
             {dateBesideTime && <span className={styles.mixedDate}>{dateBesideTime}</span>}{scheduleTimeVisual}
           </time>
-        : cleanHeaderLead ?? (kind==="finished" ? "FINAL" : kind==="halftime" ? "INT." : kind==="live" ? "DIRETO" : presentation.statusLabel.toUpperCase())}</span>
+        : cleanHeaderLead ?? (kind==="finished" ? "FINAL" : kind==="halftime" ? "INT." : kind==="live" ? "DIRETO" : kind==="scheduled" ? "A DEFINIR" : presentation.statusLabel.toUpperCase())}</span>
     </span>
   ) : confirmed ? (
     <strong className={styles.interrupted} title={`Atualização interrompida. Resultado confirmado às ${confirmed}`}>
@@ -685,8 +685,9 @@ function MatchStripPanel({
   return (
     <section
       className={`${styles.panel} public-matchday-panel public-matchday-scoreboard-panel`}
-      style={board && (board.mixed || board.round !== coverRound)
-        ? { "--cover-cards": Math.max(board.mixed ? 1 : 4, currentMatches.length) } as CSSProperties
+      data-cover-day={board?.day}
+      style={board
+        ? { "--cover-cards": currentMatches.length } as CSSProperties
         : undefined}
       data-competition-theme={competitionTheme ?? undefined}
       data-carousel-layout={variant === "clean" ? carouselLayout : undefined}
@@ -704,8 +705,8 @@ function MatchStripPanel({
                 match={match}
                 now={now}
                 currentMatchday={currentMatchday || !!match.announcement}
-                upcoming={board?.mixed && board.upcoming.has(match.id)}
-                league={match.announcement?.competition ?? (board?.mixed && coverRound
+                upcoming={board?.upcoming.has(match.id)}
+                league={match.announcement?.competition ?? (board && coverRound
                   ? match.otherRound?.slug === coverRound.slug
                     ? coverLeagues.get(coverRound.slug) + " · J" + match.otherRound.number
                     : coverLeagues.get((match.otherRound ?? coverRound).slug)

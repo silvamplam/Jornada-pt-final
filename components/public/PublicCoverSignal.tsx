@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { CoverFixture } from "@/lib/public-cover";
-import { coverHour, coverSignal } from "@/lib/public-cover-signal";
+import { coverHour, coverSignal, lisbonDay } from "@/lib/public-cover-signal";
 import { agendaGames, agendaGroups, agendaLabel, type AgendaScope } from "@/lib/public-cover-agenda";
 import { getPublicMatchStripPresentation } from "@/lib/public-match-strip-presentation";
 import styles from "./PublicCoverSignal.module.css";
@@ -37,8 +37,8 @@ function countLabel(count: number) {
   return count + (count === 1 ? " jogo" : " jogos");
 }
 
-function Agenda({ games, shown, initial, title, nowMs, onClose }: {
-  games: CoverFixture[]; shown: string[]; initial: AgendaScope;
+export function CoverAgenda({ games, allGames=games, shown, initial, title, nowMs, onClose }: {
+  games: CoverFixture[]; allGames?: CoverFixture[]; shown: string[]; initial: AgendaScope;
   title: string; nowMs: number; onClose: () => void;
 }) {
   const titleId = useId();
@@ -50,12 +50,12 @@ function Agenda({ games, shown, initial, title, nowMs, onClose }: {
 
   useEffect(() => { dialog.current?.showModal(); }, []);
   useEffect(() => {
-    if (!games.length) dialog.current?.close();
-  }, [games.length]);
+    if (!allGames.length) dialog.current?.close();
+  }, [allGames.length]);
   // The live snapshot can change the set of countries while the dialog is open.
   const selected = agendaGames(games, scope, shown);
   const all = scope === "all" || !selected.length;
-  const rows = selected.length ? selected : agendaGames(games, "all", shown);
+  const rows = all ? agendaGames(allGames, "all", shown) : selected;
   const groups = agendaGroups(rows);
   const several = groups.length > 1;
   const sortable = several || groups[0]?.leagues.length > 1;
@@ -71,16 +71,18 @@ function Agenda({ games, shown, initial, title, nowMs, onClose }: {
   };
   const now = new Date(nowMs);
   function fixture(match: CoverFixture) {
-    const { center, status } = getPublicMatchStripPresentation(match, now);
-    const live = status.kind !== "schedule";
+    const { center, status, kind, finishedScore } = getPublicMatchStripPresentation(match, now);
+    const live = kind === "live" || kind === "halftime";
+    const score = finishedScore ? finishedScore.left+"–"+finishedScore.right
+      : center.kind === "score" ? center.text : "";
     const hour = coverHour(match);
     const clock = status.kind === "live" ? (status.minute == null ? "Direto" : status.minute + "′")
-      : status.kind === "label" ? "Int." : hour;
+      : kind === "halftime" ? "Int." : kind === "finished" ? "Final" : hour || "A definir";
     return (
       <a key={match.id} href={match.href} onClick={close} className={styles.fixture}
         data-time={timeline || undefined} data-live={live || undefined}>
-        <span>{match.home} {center.kind === "score" ? <b>{center.text}</b> : "–"} {match.away}</span>
-        {live ? <span className={styles.clock} aria-label={status.kind === "label" ? status.label : undefined}>{clock}</span>
+        <span>{match.home} {score ? <b>{score}</b> : "–"} {match.away}</span>
+        {live || kind === "finished" || !hour ? <span className={styles.clock} aria-label={status.kind === "label" ? status.label : undefined}>{clock}</span>
           : <time className={styles.clock} dateTime={hour}>{hour}</time>}
         {timeline && <small>{!match.leagues?.length && <>{match.country}<span> · </span></>}<span>{match.league}</span></small>}
       </a>
@@ -153,7 +155,17 @@ export default function PublicCoverSignal({ matches, nowMs, children, highlights
   const rest = labels.slice(shown.length);
   const moreText = rest.some(name => competitions.has(name))
     ? (rest.length === 1 ? " competição" : " competições") : (rest.length === 1 ? " país" : " países");
-  const title = period === "today" ? "Jogos de hoje" : period === "live" ? "Em direto"
+  // Country shortcuts refer to the current signal. “Todos os jogos” includes
+  // earlier results and later starts on the same day as that signal.
+  const allGames = scope && (period === "live" || period === "today")
+    ? matches.filter(game=>{
+        if (game.status === "live" || game.status === "halftime") return games.includes(game);
+        const t = Date.parse(game.kickoff_at ?? "");
+        if (!Number.isFinite(t)) return !game.kickoff_at && game.scheduled_date === date.iso && game.status === "scheduled";
+        return lisbonDay.format(t) === date.iso && (game.status === "finished" ? t <= nowMs
+          : (!game.status || game.status === "scheduled") && t >= nowMs-10*60000);
+      }) : games;
+  const title = period === "today" || period === "live" ? "Jogos de hoje"
     : caption === "Amanhã" ? "Jogos de amanhã" : "Jogos de " + caption;
   const label = <>
     <SignalIcon period={period} />
@@ -196,7 +208,7 @@ export default function PublicCoverSignal({ matches, nowMs, children, highlights
       </div>
       {children}
       <time className={styles.date} dateTime={date.iso}><span>{date.title}</span>{date.detail}</time>
-      {scope && <Agenda games={games} shown={shown} initial={scope} title={title} nowMs={nowMs}
+      {scope && <CoverAgenda games={games} allGames={allGames} shown={shown} initial={scope} title={title} nowMs={nowMs}
         onClose={() => setScope(null)} />}
     </header>
   );

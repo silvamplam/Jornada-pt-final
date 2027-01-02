@@ -364,6 +364,12 @@
   background: none;
 }
 
+/* Keep the score or time close to the teams on quiet days. */
+.edition .matchStrip [data-cover-day] [data-public-match-carousel] [data-matchday-strip] {
+  max-width: calc(260px * var(--cover-cards));
+  margin-inline: auto;
+}
+
 @container edition-games (min-width: 280px) { .edition [data-public-match-carousel] { --edition-games: 2; } }
 @container edition-games (min-width: 403px) { .edition [data-public-match-carousel] { --edition-games: 3; } }
 @container edition-games (min-width: 526px) { .edition [data-public-match-carousel] { --edition-games: 4; } }

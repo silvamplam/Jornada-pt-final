@@ -14,7 +14,7 @@
   font:700 13.6px/1.2 "Jornada Inter",Arial,sans-serif;
 }
 .cover .frame { --title-row:98px; --mast-inset:16px; }
-.nav a, .frame .round { text-decoration:none; color:inherit; }
+.nav a { text-decoration:none; color:inherit; }
 .frame a:focus-visible {outline:2px solid currentColor;outline-offset:-2px}
 .nav {
   --gap:clamp(13px,1.98cqw,24px);
@@ -63,31 +63,26 @@
 .leagues a:last-child {margin-right:10px}
 .sections {gap:clamp(13px,1.88cqw,23px);color:#c6d9ea;padding-left:28px;flex-shrink:0}
 .sections::before {left:0;height:18px;top:calc(50% - 9px)}
-.round,.groups {
+.groups {
   display:flex;align-items:center;background:#031c35;min-height:36px;
-  padding-inline:var(--mast-inset);font-size:12px;letter-spacing:-.02em;gap:14px;
+  padding-inline:var(--mast-inset);font-size:11.5px;letter-spacing:-.02em;
+  gap:clamp(16px,2.4cqw,30px);color:#b6cde2;white-space:nowrap;
 }
-.round span { color:#d5e6f4 }
-.round time {color:#b4cde4;font-weight:400;border-left:1px solid #d3e4fa36;padding-left:14px}
-.round strong:last-child {margin-left:auto;display:inline-flex;align-items:center;gap:9px}
-.round:hover strong:last-child {text-decoration:underline;text-underline-offset:3px}
-.round svg {width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.35}
-.groups {gap:0;color:#b6cde2;font-size:11.5px}
-.groups span {display:flex;align-items:center;justify-content:center;min-height:36px;gap:8px;white-space:nowrap}
+.groups > span {display:flex;align-items:center;min-height:36px;gap:7px}
 .groups b {font-weight:400}
-.groups .now {background:#0b373e;color:#effffb;box-shadow:inset 0 -2px #1e7657}
-.now b {color:#74e5b6}
-/* A scrolling rail has no fixed column under each count. */
-.groups[data-scroll] span {flex:1!important}
-.groups[data-scroll] .now {box-shadow:none;background:none;color:#80e7c2}
+.groups .now {color:#80e7c2;box-shadow:inset 0 -2px #76e5ba}
+.groups time {color:#fff;font-weight:700}
+.all {
+  margin-left:auto;display:flex;align-items:center;gap:.24em;min-height:36px;
+  background:none;color:#fff;border:0;padding:0;cursor:pointer;font:inherit;letter-spacing:inherit;
+}
+.all b {margin-left:5px;color:#c6d9ea}
+.all svg {fill:none;stroke:currentColor;stroke-width:1.55;margin-left:6px}
+.all:hover,.all:focus-visible {color:#a6e5ff}
+.all:focus-visible {outline:2px solid currentColor;outline-offset:2px}
 @container (max-width:1180px){
   .nav {font-size:12.5px;--gap:1.55cqw}
   .sections {padding-left:17px;gap:1.5cqw}
-}
-@container (max-width:1099px){
-  /* When the reader scrolls the strip, these labels summarise all games. */
-  .groups span{flex:1!important}
-  .groups .now{box-shadow:none;background:none;color:#80e7c2}
 }
 @container (max-width:1060px){
   .nav {font-size:12px;--gap:1.37cqw}
@@ -103,7 +98,7 @@
   .leagues {flex-basis:0}
 }
 @container (max-width:850px){
-  .cover header,.cover .nav,.cover .round,.cover .groups {--mast-inset:12px;--title-row:83px}
+  .cover header,.cover .nav,.cover .groups {--mast-inset:12px;--title-row:83px}
   .nav {font-size:12px;--gap:16px}
 }
 @container (max-width:770px){
@@ -112,25 +107,26 @@
   .nav {font-size:11.6px;--gap:13px}
 }
 @container (max-width:690px){
-  .cover header,.cover .nav,.cover .round,.cover .groups {--mast-inset:11px;--title-row:118px}
+  .cover header,.cover .nav,.cover .groups {--mast-inset:11px;--title-row:118px}
   .sections {justify-content:space-evenly;gap:8px}
   .sections a {font-size:clamp(10px,2.75cqw,12px)}
-  .round,.groups {font-size:11px;gap:9px}
-  .round time {padding-left:9px}
-  .groups span{flex:1!important;gap:4px}
+  .groups {font-size:11px;gap:9px}
+  .groups > span{gap:4px}
 }
 @container (max-width:525px){
   .cover header{--title-row:108px}
-  .round time {display:none}
-  .round strong:last-child {gap:5px}
-  .groups {gap:0;font-size:10.5px}
+  .groups {font-size:10.5px}
+  .all span {display:none}
+  .all b {margin-left:1px}
+  .all svg {margin-left:2px;width:10px}
 }
 @container (max-width:365px){
-  .cover header,.cover .nav,.cover .round,.cover .groups {--mast-inset:8px}
+  .cover header,.cover .nav,.cover .groups {--mast-inset:8px}
   .nav {font-size:11px}
   .sections a{font-size:10px}
   .sections {gap:5px}
-  .round,.groups {font-size:10px}
+  .groups {font-size:10px;gap:7px}
+  .all svg {display:none}
 }
 :global(main):has(.frame) :global(:is([id^="zona-"], [id^="jogo-"], #classificacao, #destaques-na-hora)) {
   scroll-margin-top:calc(var(--edition-link-offset, 86px) + 14px);

@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
-import { coverLeagues, competitionEdition, recentSelectedResult, type CalendarMatch } from "./public-cover";
+import { coverLeagues, competitionEdition, selected, type CalendarMatch } from "./public-cover";
+import { lisbonDay as civil } from "./public-cover-signal";
 import { preferredSeasonForCompetition } from "./public-competition-menu";
 import { fetchSupabaseAdminTable, getSupabaseServiceConfig, type SupabaseCompetition, type SupabaseSeason } from "./supabase";
 import type { PublicMatchStripTeam } from "@/components/public/PublicMatchStrip";
@@ -7,15 +8,13 @@ import type { PublicMatchStripTeam } from "@/components/public/PublicMatchStrip"
 type Row = Pick<CalendarMatch,"id"|"scheduled_date"|"kickoff_at"|"status"|"home_score"|"away_score"|"minute"|"live_revision"|"live_started_at"|"live_base_minute"|"is_clock_running"|"broadcastChannel"|"match_press_links"|"coverage_override"|"coverage_auto"|"premier_goals">
   & {season_id:string; round:{number:number}|null; homeTeam:PublicMatchStripTeam|null; awayTeam:PublicMatchStripTeam|null};
 type SeasonLink = {id:string;slug:string;base:string};
-const timeZone = "Europe/Lisbon";
-const civil = new Intl.DateTimeFormat("sv-SE",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"});
-
 // One small, shared timetable per project, day and set of public seasons.
 // The matchday reader and its normal score refresh always own the local games.
 export async function calendarWindow(seasons:SeasonLink[],day:string,read=fetchSupabaseAdminTable<Row>):Promise<CalendarMatch[]> {
   if (!seasons.length) return [];
   const start = Date.parse(day);
-  const from = new Date(start-2*86400000).toISOString();
+  // UTC+1 at most in Lisbon, plus six hours for a match spanning midnight.
+  const from = new Date(start-7*3600000).toISOString();
   const to = new Date(start+8*86400000).toISOString();
   const teams="name,public_name,short_name,code,slug,logo_url";
   const rows = await read(
@@ -39,7 +38,7 @@ export async function calendarWindow(seasons:SeasonLink[],day:string,read=fetchS
 }
 const cachedWindow=unstable_cache(
   async (_scope:string, seasons:SeasonLink[], day:string) => calendarWindow(seasons,day),
-  ["public-cover-window-v3"],{revalidate:300,tags:["match-coverage"]}
+  ["public-cover-window-v4"],{revalidate:300,tags:["match-coverage"]}
 );
 
 export async function coverCalendar(menu:{competitions():Promise<SupabaseCompetition[]>;seasons():Promise<SupabaseSeason[]>},
@@ -65,23 +64,33 @@ export async function coverCalendar(menu:{competitions():Promise<SupabaseCompeti
   }
 }
 
-// Do not send a week of foreign fixtures to the browser. Keep the rounds
-// that can play today and the first confirmed date that follows.
+// Keep the full civil day, including early results from completed rounds.
+// The next country programme may have no selected game. In that case also
+// retain the first date with coverage, without loading another timetable.
 export function nearbyCalendar(games:CalendarMatch[], selectedIds:ReadonlySet<string>, nowMs:number) {
   const today = civil.format(nowMs);
-  const rounds = new Set<string>();
-  let nextDate = "";
+  let next = "", covered = "";
   const visible = games.filter(game => {
     if (selectedIds.has(game.id) || !game.otherRound) return false;
     const time = Date.parse(game.kickoff_at ?? "");
     if (!Number.isFinite(time)) return false;
-    if (game.status === "finished") return true;
-    if (time < nowMs - 6*3600000) return false;
     const day = civil.format(time);
-    if (day > today && (!nextDate || day < nextDate)) nextDate = day;
-    if (day <= today) rounds.add(game.otherRound.href);
+    if (game.status === "finished") {
+      // Keep a recent overnight final available to the opening, not the strip.
+      return time <= nowMs && (day === today || (nowMs-time <= 4*3600000 &&
+        game.coverage_override !== false && selected(game,game.otherRound)));
+    }
+    if (game.status === "live" || game.status === "halftime")
+      return time <= nowMs && nowMs-time < 6*3600000;
+    if (game.status !== "scheduled" || day < today || time < nowMs - 10*60000) return false;
+    if (day > today && game.coverage_override !== false) {
+      if (!next || day < next) next = day;
+      if ((!covered || day < covered) && selected(game,game.otherRound)) covered = day;
+    }
     return true;
   });
-  return visible.filter(game => rounds.has(game.otherRound!.href) || recentSelectedResult(game,nowMs) ||
-    civil.format(Date.parse(game.kickoff_at!)) === nextDate);
+  return visible.filter(game => {
+    const day = civil.format(Date.parse(game.kickoff_at!));
+    return day <= today || day === next || day === covered;
+  });
 }

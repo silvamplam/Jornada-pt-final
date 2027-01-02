@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { LiveSectionLink } from "@/lib/public-live-sections";
-import { coverBoard, coverLeagues, coverSections, type RoundLink } from "@/lib/public-cover";
+import { coverBoard, fixtureInfo, coverSections, type RoundLink } from "@/lib/public-cover";
 import { useMatchStripSnapshot } from "./PublicMatchStripProvider";
-import PublicCoverSignal from "./PublicCoverSignal";
+import PublicCoverSignal, { CoverAgenda } from "./PublicCoverSignal";
+import { dayCaption } from "@/lib/public-cover-signal";
 import styles from "./PublicCoverNavigation.module.css";
 
 type Props = {
@@ -21,6 +22,7 @@ export default function PublicCoverNavigation({links,leagues,round,general,highl
   const bar = useRef<HTMLElement>(null);
   const tabs = useRef<HTMLDivElement>(null);
   const [section,setSection] = useState("");
+  const [agendaOpen,setAgendaOpen] = useState(false);
   useEffect(()=>{
     const rail=bar.current;
     const main=rail?.closest("main");
@@ -63,7 +65,7 @@ export default function PublicCoverNavigation({links,leagues,round,general,highl
     };
   },[links,general]);
   if(!snapshot)return null;
-  const {fixtures, live, mixed, round:focus, before, after}=coverBoard(snapshot.calendar,round,snapshot.nowMs);
+  const {fixtures,live,cards,today,day,before,after}=coverBoard(snapshot.calendar,round,snapshot.nowMs);
   const playing=new Set(live.flatMap(game=>game.leagues ?? [game.slug]));
   const sections=general ? coverSections.flatMap(label=>links.filter(link=>link.label===label)) : [];
   const count=live.length;
@@ -85,18 +87,22 @@ export default function PublicCoverNavigation({links,leagues,round,general,highl
     </div>}
   </nav>;
   if(!general)return <div className={styles.frame}>{nav}</div>;
+  const caption = dayCaption(day,today);
+  const title = day === today ? "Jogos de hoje" : caption === "Amanhã" ? "Jogos de amanhã" : "Jogos de "+caption;
   return <div className={styles.frame}>
     <PublicCoverSignal matches={fixtures} nowMs={snapshot.nowMs} highlights={highlights}>{children}</PublicCoverSignal>
     {nav}
-    {mixed ? <div className={styles.groups} data-scroll={before+count+after>9 || undefined} aria-label="Jogos de várias competições">
-      {before>0 && <span style={{flex:before}}>Terminados <b>{before}</b></span>}
-      {count>0 && <span className={styles.now} style={{flex:count}}>Em direto <b>{count}</b></span>}
-      {after>0 && <span style={{flex:after}}>A seguir <b>{after}</b></span>}
-    </div> : <a className={styles.round} href={focus.href}>
-      <strong>{coverLeagues.get(focus.slug) || focus.slug}</strong>
-      <span>{focus.number}.ª jornada</span>
-      {focus.dates && <time>{focus.dates}</time>}
-      <strong>Ver jornada <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8h13M8.5 2l6 6-6 6"/></svg></strong>
-    </a>}
+    {cards.length>0 && <div className={styles.groups} role="group" aria-label={title}>
+      {before>0 && <span>Terminados <b>{before}</b></span>}
+      {count>0 && <span className={styles.now}>Em direto <b>{count}</b></span>}
+      {after>0 && <span>{day === today ? "A seguir" : <time dateTime={day}>{caption}</time>} <b>{after}</b></span>}
+      <button type="button" className={styles.all} aria-haspopup="dialog"
+        aria-label={"Todos os jogos · "+title} onClick={()=>setAgendaOpen(true)}>
+        Todos <span>os jogos</span> <b>{cards.length}</b>
+        <svg aria-hidden="true" viewBox="0 0 12 8" width="12" height="8"><path d="M1 1.5 6 6.5 11 1.5"/></svg>
+      </button>
+    </div>}
+    {agendaOpen && <CoverAgenda games={cards.map(m=>fixtureInfo(m,round))} shown={[]} initial="all"
+      title={title} nowMs={snapshot.nowMs} onClose={()=>setAgendaOpen(false)} />}
   </div>;
 }

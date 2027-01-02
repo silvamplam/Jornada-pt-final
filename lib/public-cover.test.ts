@@ -21,32 +21,27 @@ test("O seletor mantém a edição na época, nas jornadas e nos atalhos para um
   assert.equal(competitionEdition(abroad.href),abroad.href);
 });
 
-test("Sem diretos a capa mantém a jornada portuguesa. Com uma só liga em direto mostra a jornada dessa liga", () => {
-  const matches = [game("p","scheduled",60),game("e","scheduled",2,true),game("f","finished",-5,true)];
-  assert.deepEqual(coverBoard(matches,local,now).cards.map(m=>m.id),["p"]);
-  matches[1] = game("e","live",-1,true);
+test("O início de um direto muda a fase, sem substituir o dia por uma jornada inteira", () => {
+  const match=english("e",2,"arsenal","chelsea");
+  const matches = [game("p","scheduled",60),match,{...english("f",-5,"manchester-city","leeds"),status:"finished"}];
+  assert.deepEqual(coverBoard(matches,local,now).cards.map(m=>m.id),["f","e"]);
+  Object.assign(match,{status:"live",kickoff_at:game("e","live",-1).kickoff_at});
   const board = coverBoard(matches,local,now);
-  assert.equal(board.round.slug,"premier-league");
-  assert.equal(board.mixed,false);
-  assert.deepEqual(board.cards.map(m=>m.id),["e","f"]);
+  assert.deepEqual(board.cards.map(m=>m.id),["f","e"]);
   assert.equal(board.live[0].href,abroad.href+"#jogo-e");
-  matches[1].status="finished";
-  assert.equal(coverBoard(matches,local,now).round.slug,"liga-portugal");
+  Object.assign(match,{status:"finished"});
+  assert.equal(coverBoard(matches,local,now).before,2);
 });
 
-test("Na barra mista ficam os últimos resultados, todos os diretos e os próximos jogos sem repetições", () => {
+test("A lista do dia mantém todos os jogos e privilegia os diretos no carrossel", () => {
   const matches=[game("p","live",-1),game("e","halftime",-1,true),
-    ...[1,2,3,4,5].flatMap(h=>[game("f"+h,"finished",-h-1),game("s"+h,"scheduled",h,true)])];
+    ...[1,2,3,4,5].flatMap(h=>[game("f"+h,"finished",-h-1),english("s"+h,h,"arsenal","chelsea")])];
   const board=coverBoard(matches,local,now);
-  assert.ok(board.mixed);
-  assert.deepEqual([board.before,board.live.length,board.after],[3,2,3]);
-  assert.deepEqual(board.cards.map(m=>m.id),["f3","f2","f1","p","e","s1","s2","s3"]);
+  assert.deepEqual([board.before,board.live.length,board.after],[5,2,5]);
+  assert.deepEqual(board.cards.map(m=>m.id),["f5","f4","f3","f2","f1","p","e","s1","s2","s3","s4","s5"]);
   const crowded=coverBoard([...matches,...Array.from({length:8},(_,i)=>game("live"+i,"live",-1))],local,now);
-  assert.equal(crowded.cards.length,10);
-  assert.equal(crowded.after+crowded.before,0);
-  const extended=coverBoard([...crowded.cards,game("local","scheduled",1),english("pick",2,"arsenal","chelsea")],local,now);
-  assert.deepEqual([extended.live.length,extended.before,extended.after],[10,0,2]);
-  assert.deepEqual(extended.cards.slice(-2).map(m=>m.id),["local","pick"]);
+  assert.equal(crowded.cards.length,20);
+  assert.equal(crowded.after+crowded.before,10);
 });
 
 test("A agenda partilhada dispensa leituras sem épocas e filtra linhas incompletas e jogos repetidos", async () => {
@@ -81,7 +76,7 @@ function english(id:string, hours:number, home:string, away:string) {
   return {...game(id,"scheduled",hours,true),homeTeam:{slug:home},awayTeam:{slug:away}};
 }
 
-test("Hoje anuncia a cobertura de amanhã sem trocar de jornada, mesmo com jogo antecipado", () => {
+test("Um dia vazio mostra apenas a primeira data com cobertura, incluindo jogos antecipados", () => {
   const advanced = {...game("sporting","scheduled",26.5),otherRound:{...local,number:17,href:base+"/jornadas/17?edicao=liga"}};
   const cards = [game("portugal","finished",-24), game("domingo","scheduled",45),
     english("united",18.5,"brighton-hove-albion","manchester-united"),
@@ -89,13 +84,13 @@ test("Hoje anuncia a cobertura de amanhã sem trocar de jornada, mesmo com jogo 
     english("city",46.5,"manchester-city","tottenham-hotspur"),english("chelsea",44,"chelsea","newcastle-united"),
     advanced];
   const board = coverBoard(cards,local,now);
-  assert.equal(board.round,local);
-  assert.deepEqual(board.cards.map(m=>m.id),["portugal","united","arsenal","sporting","domingo"]);
-  assert.deepEqual([board.mixed,board.before,board.live.length,board.after],[true,1,0,4]);
+  assert.equal(board.day,"2027-01-02");
+  assert.deepEqual(board.cards.map(m=>m.id),["united","arsenal","sporting"]);
+  assert.deepEqual([board.before,board.live.length,board.after],[0,0,3]);
   assert.equal(board.fixtures.length,cards.length);
   assert.deepEqual([...board.upcoming],["united","arsenal","sporting"]);
   const tomorrow=coverBoard(cards,local,now+6*3600000);
-  assert.deepEqual(tomorrow.cards.map(m=>m.id),["portugal","united","arsenal","sporting","chelsea","domingo","city"]);
+  assert.deepEqual(tomorrow.cards.map(m=>m.id),["united","arsenal","sporting"]);
 });
 
 test("Sem data confirmada, depois do início sem atualização ou com adiamento não há anúncio externo",()=>{
@@ -109,7 +104,7 @@ test("Sem data confirmada, depois do início sem atualização ou com adiamento 
 
 test("O horário de verão respeita a meia-noite de Lisboa",()=>{
   const gameA={...english("a",1,"arsenal","chelsea"),kickoff_at:"2027-03-28T23:15Z"};
-  assert.equal(coverBoard([gameA],local,Date.parse("2027-03-27T23:45Z")).cards.length,0);
+  assert.equal(coverBoard([gameA],local,Date.parse("2027-03-27T23:45Z")).day,"2027-03-29");
   assert.equal(coverBoard([gameA],local,Date.parse("2027-03-28T00:00Z")).cards.length,1);
 });
 
@@ -133,7 +128,7 @@ test("Uma escolha na Mesa substitui a regra só nesse encontro, sem alterar a jo
   ];
   const board = coverBoard(games,local,now);
   assert.deepEqual(board.cards.map(m=>m.id),["pick","italia","next"]);
-  assert.deepEqual([...board.upcoming],["pick","next","italia"]);
+  assert.deepEqual([...board.upcoming],["pick","italia","next"]);
   assert.equal(games.length,5);
   assert.equal(followFixture(games[1],now),false);
   assert.equal(followFixture(games[3],now),false);
@@ -178,5 +173,29 @@ test("O último final inglês continua na Hoje mesmo depois de recarregar a pág
   const remaining = english("rest",25,"ipswich-town","hull-city");
   const boardAt = (at:number) => coverBoard(nearbyCalendar([final,remaining],new Set(),at),local,at);
   assert.deepEqual(boardAt(now).cards.map(m=>m.id),["pick"]);
-  assert.deepEqual(boardAt(now+2*3600000+1).cards,[]);
+  assert.deepEqual(boardAt(now+2*3600000+1).cards.map(m=>m.id),["pick"]);
+  assert.deepEqual(boardAt(now+6*3600000).cards,[]);
+});
+
+test("Uma data só com jogos de calendário não esconde o próximo dia selecionado",()=>{
+  const agenda=nearbyCalendar([
+    english("próximo",46,"chelsea","leeds"),english("mais tarde",72,"chelsea","leeds"),
+    english("sem cobertura",20,"leeds","fulham"),
+    {...english("veto",16,"arsenal","chelsea"),coverage_override:false},
+  ],new Set(),now);
+  const board=coverBoard(agenda,local,now);
+  assert.deepEqual(board.cards.map(m=>m.id),["próximo"]);
+  assert.deepEqual(board.fixtures.map(m=>m.id),["próximo","sem cobertura"]);
+  assert.equal(board.day,"2027-01-03");
+});
+
+test("O calendário partilhado retém finais da manhã e a barra ignora diretos futuros ou caducados",()=>{
+  const day=nearbyCalendar([
+    {...english("almoço",-6,"chelsea","leeds"),status:"finished"},
+    {...english("ontem",-22,"arsenal","chelsea"),status:"finished"},
+    {...english("caducado",-7,"arsenal","chelsea"),status:"live"},
+    {...english("futuro",2,"arsenal","chelsea"),status:"live"},
+  ],new Set(),now);
+  assert.deepEqual(day.map(m=>m.id),["almoço"]);
+  assert.deepEqual(coverBoard(day,local,now).cards,day);
 });
