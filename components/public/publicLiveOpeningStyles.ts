@@ -184,19 +184,24 @@ export const publicLiveOpeningStyles = `
   }
 
 
-  /* Same 40px heading at 125% for both formats. Long editorial titles
-     can still wrap and move both columns together. */
+  /* The band extends into the gutter. Its text stays on the news column. */
+  ${liveWithLabel} {
+    --highlights-end: var(--edition-bleed, 16px);
+    --highlights-start: var(--highlights-end);
+  }
+
   ${liveLatest} > ${sharedHeading} {
     display: flex;
     position: relative;
     align-items: center;
     box-sizing: border-box;
     min-height: 32px;
-    margin: 0;
-    padding: 1.6px 0 0;
+    margin-block: 0;
+    margin-inline: calc(-1 * var(--highlights-start)) calc(-1 * var(--highlights-end));
+    padding-block: 0;
+    padding-inline: var(--highlights-start) var(--highlights-end);
     border: 0;
-    border-bottom: 1px solid #10263840;
-    background: none;
+    background: rgb(5 35 64 / 8%);
     color: #102a40;
     font: 700 calc(21px / 1.25)/1.15 "Jornada Papel Titulo", Georgia, serif;
     letter-spacing: -.043em;
@@ -204,35 +209,15 @@ export const publicLiveOpeningStyles = `
     overflow-wrap: anywhere;
   }
 
-  ${liveLatest} > ${sharedHeading}::after {
-    content: "";
-    position: absolute;
-    inset: auto auto -1px 0;
-    width: 36px;
-    border-bottom: 2px solid #113950;
-  }
-
-  /* Only the displayed Fusão lead opts in. Paint behind the shared title
-     and both columns, leaving the photograph and text fully opaque. */
+  /* Only Fusão adds a wash behind the band and both columns. */
   ${fusionHighlights} {
-    --highlights-end: var(--edition-bleed, 16px);
-    --highlights-start: var(--highlights-end);
     position: relative;
     isolation: isolate;
   }
 
   ${fusionHighlights} > ${sharedHeading} {
-    margin-inline: calc(-1 * var(--highlights-start)) calc(-1 * var(--highlights-end));
-    padding: 0 16px;
-    border: 0;
     background: rgb(5 35 64 / 85%);
     color: #fff;
-    font: 700 18px/1.12 "Jornada Papel Texto", Arial, sans-serif;
-    letter-spacing: -.02em;
-  }
-
-  ${fusionHighlights} > ${sharedHeading}::after {
-    content: none;
   }
 
   ${fusionHighlights}::before {
@@ -508,9 +493,6 @@ export const publicLiveOpeningStyles = `
     ${liveWithLabel} {
       grid-template-areas: "main heading heading" "main latest context";
       grid-template-rows: auto 1fr;
-    }
-
-    ${fusionHighlights} {
       --highlights-start: calc(var(--opening-column-gap) / 2);
     }
 
@@ -966,7 +948,7 @@ export const publicLiveOpeningStyles = `
   }
 
   @media (max-width: 760px) {
-    ${fusionHighlights} {
+    ${liveWithLabel} {
       --highlights-end: 12px;
     }
 
@@ -979,6 +961,8 @@ export const publicLiveOpeningStyles = `
     }
 
     ${liveWithLabel} > ${sharedHeading} {
+      min-height: 38px;
+      font-size: 18px;
       margin-block-end: -16px;
     }
 

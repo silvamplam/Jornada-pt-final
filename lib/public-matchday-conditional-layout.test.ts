@@ -141,11 +141,25 @@ test("a fusão só atinge a foto e deixa o placar na metade opaca da manchete", 
   assert.match(desktop, /\[data-top-columns="3"\] :global\(\.public-editorial-main-image\) > \.board > \.panel \{[^}]*left: auto;[^}]*right: 4\.1cqw;/);
 });
 
+test("Papel e Fusão partilham a serifa e o alinhamento da barra de destaques", () => {
+  const headings = [...publicLiveOpeningStyles.matchAll(/([^{\n]+ > \.public-opening-highlights-title) \{([^}]*)\}/g)];
+  const base = headings.find(([, , body]) => body.includes("background: rgb(5 35 64 / 8%);"));
+  const fusion = headings.find(([, , body]) => body.includes("background: rgb(5 35 64 / 85%);"));
+  assert.ok(base && fusion);
+  assert.doesNotMatch(base[1], /data-headline-format/);
+  assert.match(base[2], /min-height: 32px;/);
+  assert.match(base[2], /font: 700 [^;]*"Jornada Papel Titulo", Georgia, serif;/);
+  assert.match(base[2], /color: #102a40;/);
+  assert.match(base[2], /padding-inline: var\(--highlights-start\) var\(--highlights-end\);/);
+  assert.doesNotMatch(publicLiveOpeningStyles, /\.public-opening-highlights-title::after/);
+  assert.match(fusion[1], /data-headline-format="fusion"/);
+  assert.match(fusion[2], /color: #fff;/);
+  assert.doesNotMatch(fusion[2], /font(?:-family)?:|padding(?:-inline)?:/);
+});
+
 test("Edição · título partilhado, 16 px até à lista e retrato adaptável", () => {
   assert.match(publicLiveOpeningStyles, /grid-template-areas: "main heading heading" "main latest context"/);
   assert.match(publicLiveOpeningStyles, /grid-template-areas: "main main" "heading heading" "latest context"/);
-  assert.match(publicLiveOpeningStyles, /min-height: 32px;[^}]+border-bottom: 1px solid #10263840/);
-  assert.match(publicLiveOpeningStyles, /\.public-opening-highlights-title::after \{[^}]*width: 36px;[^}]*border-bottom: 2px solid #113950/);
   assert.match(publicLiveOpeningStyles, /--filete-gap: 16px/);
   assert.match(publicLiveOpeningStyles, /--side-min-gap: 6\.4px;[^}]+var\(--filete-gap\) \+ var\(--side-top-adjust, 0px\) - var\(--side-lift/);
   assert.match(publicLiveOpeningStyles, /--side-frame-height:[^;]+213px\)/);
