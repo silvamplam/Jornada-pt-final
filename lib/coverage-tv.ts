@@ -12,6 +12,12 @@ export type TvFixture = {
   channel_id:string|null; current_channel:string|null;
 };
 export type TvBatch = { fixtures:TvFixture[]; channels:Channel[] };
+const matchId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+export function validTvSelection(ids:unknown): ids is string[] {
+  return Array.isArray(ids) && ids.length > 0 && ids.length <= 150 &&
+    ids.every(id => typeof id === "string" && matchId.test(id));
+}
+
 const timeZone = "Europe/Lisbon";
 const civil = new Intl.DateTimeFormat("sv-SE", {timeZone, year:"numeric", month:"2-digit", day:"2-digit"});
 const clock = new Intl.DateTimeFormat("pt-PT", {timeZone, hour:"2-digit", minute:"2-digit", hourCycle:"h23"});

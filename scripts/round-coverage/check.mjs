@@ -7,6 +7,7 @@ import { run } from "./adapters.mjs";
 
 import { migrateLive, liveCases } from "./live.mjs";
 import { migrateRoma } from "./roma.mjs";
+import { immediateTv } from "./immediate-tv.mjs";
 
 const db = new PGlite();
 const load = name => readFileSync(new URL(name,import.meta.url), "utf8");
@@ -28,7 +29,9 @@ try {
   await db.exec("begin;\n"+load(migrations+"20270102092000_league_round_coverage.sql")+"\ncommit;");
   await migrateLive(db,load(migrations+"20270102094000_selected_league_live.sql"),
     between(premier, "create or replace function public.advance_match_live_revision", "-- Bound all"));
-  await migrateRoma(db,load(migrations+"20270102110552_serie_a_roma_coverage.sql"));
+  const roma = load(migrations+"20270102110552_serie_a_roma_coverage.sql");
+  await immediateTv(db,load(migrations+"20270102115846_immediate_club_coverage_tv.sql"),roma);
+  await migrateRoma(db,roma);
   await rankingCases(db);
   await run(db);
   await liveCases(db);

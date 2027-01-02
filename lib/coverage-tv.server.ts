@@ -5,10 +5,13 @@ import { writeSupabaseAdminReturning } from "./supabase";
 
 // Only an authenticated desk action or the existing private runner can enter here.
 // A TV failure must never turn a successful editorial decision into a failed save.
-export async function syncCoverageTv(hours:3|24|72, matchId:string|null = null) {
+export async function syncCoverageTv(hours:3|24|72, target:string|string[]|null = null) {
   try {
-    const [batch] = await writeSupabaseAdminReturning<TvBatch>("rpc/coverage_tv_batch_v1", {
-      method:"POST", body:JSON.stringify({p_hours:hours, p_match:matchId}), signal:AbortSignal.timeout(4500),
+    const selection = Array.isArray(target);
+    const rpc = selection ? "rpc/coverage_tv_selection_v1" : "rpc/coverage_tv_batch_v1";
+    const params = selection ? {p_ids:target} : {p_hours:hours, p_match:target};
+    const [batch] = await writeSupabaseAdminReturning<TvBatch>(rpc, {
+      method:"POST", body:JSON.stringify(params), signal:AbortSignal.timeout(4500),
     });
     if (!batch?.fixtures.length) return 0;
     const items = await planCoverageTv(batch);

@@ -1,5 +1,6 @@
 import { waitUntil } from "@vercel/functions";
 import { reconcileAfterLiga } from "@/lib/jornada-classification.server";
+import { validTvSelection } from "@/lib/coverage-tv";
 import { syncCoverageTv } from "@/lib/coverage-tv.server";
 import { after, NextResponse } from "next/server";
 
@@ -43,9 +44,14 @@ export async function POST(request: Request) {
   }
 
   const hours = payload?.television;
+  const targets = payload?.televisionMatches;
+  // A malformed club notification must never become a full refresh or live run.
+  if (targets !== undefined && (hours !== 72 || payload?.games !== false || !validTvSelection(targets))) {
+    return NextResponse.json({ok:false, code:"invalid_tv_selection"}, {status:400});
+  }
   if (hours === 3 || hours === 24 || hours === 72) {
     if (payload?.games === false) {
-      const updated = await syncCoverageTv(hours);
+      const updated = await syncCoverageTv(hours,targets);
       return NextResponse.json({ok:updated !== null, updated}, {status:updated === null ? 503 : 200});
     }
     // Let scores finish first when the two checks coincide.

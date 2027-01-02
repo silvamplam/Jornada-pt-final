@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { planCoverageTv, tvUpdates, type TvFixture } from "./coverage-tv";
+import { planCoverageTv, tvUpdates, validTvSelection, type TvFixture } from "./coverage-tv";
 import type { TvListing } from "./coverage-tv-source";
 import { resolveBroadcastChannelLogoPresentation } from "./public-broadcast-channel-logo";
 
@@ -12,6 +12,15 @@ const f:TvFixture = {
   channel_id:null, current_channel:null,
 };
 const listing:TvListing = {league:f.league, time:"15:00", home:"Arsenal", away:"Ipswich", channels:["DAZN 1"]};
+test("a pesquisa imediata aceita apenas lotes de jogos identificados", () => {
+  const id = "baedccba-f121-4819-bac2-0e61e30db418";
+  assert.ok(validTvSelection([id]));
+  assert.ok(validTvSelection(Array(150).fill(id)));
+  for (const invalid of [null, id, [], [id,null], ["*"], ["%"], Array(151).fill(id)]) {
+    assert.equal(validTvSelection(invalid), false);
+  }
+});
+
 const check = (fixture:TvFixture, rows:TvListing[], date=day) =>
   tvUpdates({fixtures:[fixture], channels}, new Map([[date,rows]]));
 
