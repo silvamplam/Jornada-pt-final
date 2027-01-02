@@ -211,7 +211,7 @@ test("a crónica e o resultado final seguem na mesma gravação antes de haver v
   assert.equal(search[0].coverage?.linked,true);
   assert.equal(search[0].archive?.[0].version,"stamp");
   assert.match(search[0].archive?.[0].closeTitle??"",/José Silva/);
-  assert.deepEqual(writes,["rpc/liga_desk_fixtures_v4","rpc/liga_event_v1"]);
+  assert.deepEqual(writes,["rpc/liga_desk_fixtures_v5","rpc/liga_event_v1"]);
   assert.equal(result.chronicles,1);
   assert.equal(result.summaries,0);
 });
@@ -288,7 +288,7 @@ test("a publicação dos dois onzes dispara a procura no mesmo ciclo com a vers�
       assert.equal(fixtures[0].archive?.[0].version,"atual");
       return { looking:1,changed:0,review:0,failed:0 };
     });
-    assert.deepEqual(order,["rpc/liga_desk_fixtures_v4","rpc/liga_lineups_v2",...(published ? ["fotos"]:[])]);
+    assert.deepEqual(order,["rpc/liga_desk_fixtures_v5","rpc/liga_lineups_v2",...(published ? ["fotos"]:[])]);
     assert.equal(result.failedCount,0);
     assert.equal(result.clocks,0);
   }
@@ -317,7 +317,7 @@ test("a busca pela primeira ação vê a saída e a nova versão da manchete sem
     throw new Error("unavailable");
   });
   assert.equal(result.clocks,1);
-  assert.deepEqual(order,["rpc/liga_desk_fixtures_v4","rpc/liga_score_copy_v1","fotos"]);
+  assert.deepEqual(order,["rpc/liga_desk_fixtures_v5","rpc/liga_score_copy_v1","fotos"]);
   assert.equal(after[0].status,"live");
   assert.equal(after[0].archive?.[0].version,"saída");
   assert.equal(after[0].archive?.[0].label,"DIRETO | Famalicão-Porto");

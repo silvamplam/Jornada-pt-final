@@ -55,7 +55,7 @@ export default function Editor({ games, save }:Props) {
             </div>
             <div className={s.indicator}>
               <strong data-active={active}>{active ? "A acompanhar" : "Só resultado"}</strong>
-              <span>{game.choice===null ? "Regra da liga" : "Escolha da redação"}</span>
+              <span>{game.choice===null ? game.rule : "Escolha da redação"}</span>
             </div>
             {game.locked ? <span className={s.locked}>{game.locked}</span> :
               <div role="group" aria-label={"Cobertura de "+title} className={s.choices}>

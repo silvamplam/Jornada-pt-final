@@ -37,6 +37,32 @@ test("seleções, exclusões e simultâneos não herdam o canal de outro jogo", 
   assert.equal(resolveBroadcastChannelLogoPresentation("DAZN 1","https://local.invalid/1.svg").kind,"image");
 });
 
+test("a TV usa a seleção da jornada nas sete ligas sem confundir a regra com uma escolha manual", () => {
+  const cases = [
+    ["liga-portugal", "Braga", "Estoril"],
+    ["liga-portugal-2", "Penafiel", "Farense"],
+    ["premier-league", "Brighton", "Ipswich"],
+    ["la-liga", "Betis", "Getafe"],
+    ["serie-a", "Lazio", "Roma"],
+    ["bundesliga", "Friburgo", "Mainz"],
+    ["ligue-1", "Marselha", "Brest"],
+  ];
+  for (const [league,home,away] of cases) {
+    const game = {...f,league,home_slug:home.toLowerCase(),away_slug:away.toLowerCase(),
+      home_names:[home],away_names:[away],coverage_auto:true};
+    const rows = [{...listing,league,home,away}];
+    const updates = check(game,rows);
+    assert.equal(updates.length,1,league);
+    assert.equal(updates[0].coverage_override,null);
+    assert.deepEqual(check({...game,coverage_override:false},rows),[]);
+    if (league !== "liga-portugal") assert.deepEqual(check({...game,coverage_auto:false},rows),[]);
+    assert.equal(check({...game,coverage_auto:false,coverage_override:true},rows).length,1);
+  }
+  const dortmund = {...f,league:"bundesliga",home_slug:"borussia-dortmund",away_slug:"mainz",
+    home_names:["Borussia Dortmund"],away_names:["Mainz"]};
+  assert.equal(check(dortmund,[{...listing,league:dortmund.league,home:"Dortmund",away:"Mainz"}]).length,1);
+});
+
 test("preserva o canal exato, recusa divergências e só completa a mesma operadora", () => {
   for (const names of [["DAZN"], ["SportTV"], ["DAZN 1","DAZN 2"], ["DAZN 1","DAZN 9"],["DAZN 9"]]) {
     assert.deepEqual(check(f,[{...listing,channels:names}]),[]);

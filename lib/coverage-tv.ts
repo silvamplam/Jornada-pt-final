@@ -7,7 +7,7 @@ import { parseTvDay, type TvListing } from "./coverage-tv-source";
 
 type Channel = { id:string; name:string };
 export type TvFixture = {
-  id:string; league:string; kickoff_at:string; coverage_override:boolean|null;
+  id:string; league:string; kickoff_at:string; coverage_override:boolean|null; coverage_auto?:boolean|null;
   home_slug:string; away_slug:string; home_names:string[]; away_names:string[];
   channel_id:string|null; current_channel:string|null;
 };
@@ -35,7 +35,7 @@ function team(league:string, value:string) {
 
 export function wantsTv(f:TvFixture) {
   return Number.isFinite(Date.parse(f.kickoff_at)) &&
-    coverageSelected(f.league, f.home_slug, f.away_slug, f.coverage_override) &&
+    coverageSelected(f.league, f.home_slug, f.away_slug, f.coverage_override, f.coverage_auto) &&
     (!f.channel_id || !!f.current_channel && isGenericAgendaTvChannel(f.current_channel));
 }
 

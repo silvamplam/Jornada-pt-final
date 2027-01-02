@@ -9,7 +9,7 @@ const fixture = {
   home_score:null, away_score:null, live_started_at:null, live_base_minute:null, is_clock_running:false,
 };
 const at = (age:number) => new Date(Date.parse(fixture.kickoff_at)+age*60000);
-const batch = "rpc/liga_desk_fixtures_v4";
+const batch = "rpc/liga_desk_fixtures_v5";
 const step = "rpc/premier_step_v1";
 const scorer = {name:"André Silva", minute:23, side:"home"};
 function pages(team=fixture.home, state="STATUS_FIRST_HALF", clock="30'", named=true) {
@@ -38,7 +38,7 @@ function database(rows:object[], reply:object[]=[{live_revision:8}]) {
   return {paths,posted,write};
 }
 
-test("O lote v4 respeita as escolhas da Mesa antes de consultar as fontes",async()=>{
+test("O lote v5 respeita as escolhas da Mesa antes de consultar as fontes",async()=>{
   const other = {...fixture, home:"Hull", home_slug:"hull-city"};
   const db = database([other, {...fixture,coverage_override:false},
     {...fixture,competition_slug:"liga-portugal",coverage_override:false},
@@ -53,6 +53,23 @@ test("O lote v4 respeita as escolhas da Mesa antes de consultar as fontes",async
   await runLigaAutomation(selected.write,pages("Hull City"),at(30));
   assert.deepEqual(selected.paths,[batch,step]);
   assert.equal(selected.posted[0].p_home_slug,"hull-city");
+});
+
+test("A entrada do Brighton nos dois primeiros lugares ativa o direto salvo exclusão na Mesa",async()=>{
+  const game = {...fixture,id:"bha-ip",home:"Brighton",home_slug:"brighton-hove-albion",coverage_auto:true};
+  const db = database([game]);
+  const result = await runLigaAutomation(db.write,pages("Brighton"),at(30));
+  assert.equal(result.confirmed,1);
+  assert.equal(result.domesticCount,0);
+  assert.deepEqual(db.paths,[batch,step]);
+  assert.equal(db.posted[0].p_id,game.id);
+  const excluded = database([{...game,coverage_override:false}, {...game,id:"next",coverage_auto:false},
+    {...game,id:"other",competition_slug:"bundesliga"}]);
+  let reads = 0;
+  const skipped = await runLigaAutomation(excluded.write,async()=>{reads++; return "";},at(30));
+  assert.equal(skipped.consideredCount,0);
+  assert.equal(reads,0);
+  assert.deepEqual(excluded.paths,[batch]);
 });
 
 test("O leitor da Liga aceita as fontes inglesas sem lhes atribuir o catálogo português",async t=>{

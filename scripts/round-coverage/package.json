@@ -1,0 +1,6 @@
+{
+  "name": "round-coverage",
+  "private": true,
+  "scripts": { "test": "node check.mjs" },
+  "devDependencies": { "@electric-sql/pglite": "0.6.4" }
+}

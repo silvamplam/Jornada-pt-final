@@ -51,11 +51,12 @@ test("Na barra mista ficam os últimos resultados, todos os diretos e os próxim
 
 test("A agenda partilhada dispensa leituras sem épocas e filtra linhas incompletas e jogos repetidos", async () => {
   const ref = {id:"season",base:"/competicoes/premier-league/2026-27",slug:"premier-league"};
-  const row = {...game("e","live",-1,true),season_id:"season",round:{number:19},homeTeam:{name:"A"},awayTeam:{name:"B"}};
+  const row = {...game("e","live",-1,true),coverage_auto:true,season_id:"season",round:{number:19},homeTeam:{name:"A"},awayTeam:{name:"B"}};
   let calls=0;
   const read=async (path:string) => {
     calls++;
     assert.match(path,/live_started_at,live_base_minute,is_clock_running/);
+    assert.match(path,/coverage_override,coverage_auto,/);
     assert.match(path,/limit=100$/);
     return [row,{...row,round:null},{...row,season_id:"disabled"}];
   };
@@ -63,6 +64,7 @@ test("A agenda partilhada dispensa leituras sem épocas e filtra linhas incomple
   const games=await calendarWindow([ref],"2027-01-01",read);
   assert.equal(calls,1);
   assert.equal(games.length,1);
+  assert.equal(games[0].coverage_auto,true);
   assert.equal(games[0].otherRound?.href,abroad.href);
   assert.equal(nearbyCalendar(games,new Set(["e"]),now).length,0);
   assert.deepEqual(nearbyCalendar([game("e","scheduled",12,true),game("f","scheduled",44,true)],new Set(),now).map(m=>m.id),["e"]);
@@ -127,7 +129,7 @@ test("Uma escolha na Mesa substitui a regra só nesse encontro, sem alterar a jo
     {...english("out",3,"arsenal","chelsea"),coverage_override:false},
     english("next",4,"arsenal","fulham"),
     {...game("pt","scheduled",1),coverage_override:false},
-    {...english("italia",2,"milan","roma"),otherRound:{...abroad,slug:"serie-a",href:"/italia"},coverage_override:true},
+    {...english("italia",2,"torino","roma"),otherRound:{...abroad,slug:"serie-a",href:"/italia"},coverage_override:true},
   ];
   const board = coverBoard(games,local,now);
   assert.deepEqual(board.cards.map(m=>m.id),["pick","italia","next"]);
@@ -137,6 +139,27 @@ test("Uma escolha na Mesa substitui a regra só nesse encontro, sem alterar a jo
   assert.equal(followFixture(games[3],now),false);
   const resumed = games.map(m=>({...m,coverage_override:null}));
   assert.deepEqual(coverBoard(resumed,local,now).cards.map(m=>m.id),["pt","out","next"]);
+});
+
+test("A classificação e os clubes fixos alargam a barra sem restringir o calendário dos países", () => {
+  const leader = {...english("leader",1,"brighton","fulham"),coverage_auto:true};
+  const league = {...abroad,slug:"serie-a",href:"/italia"};
+  const fixed = {...english("fixed",2,"milan","juventus"),otherRound:league};
+  const calendarOnly = {...english("rest",3,"torino","roma"),otherRound:league,coverage_auto:false};
+  const excluded = {...leader,id:"excluded",coverage_override:false};
+  const board = coverBoard([leader,fixed,calendarOnly,excluded,{...leader}],local,now);
+  assert.deepEqual(board.fixtures.map(m=>m.id),["leader","fixed","rest"]);
+  assert.deepEqual(board.cards.map(m=>m.id),["leader","fixed"]);
+  assert.deepEqual([...board.upcoming],["leader","fixed"]);
+  assert.equal(followFixture(leader,now),true);
+  assert.equal(followFixture(calendarOnly,now),false);
+  assert.equal(followFixture(excluded,now),false);
+  const playing = {...leader,status:"live",kickoff_at:new Date(now-15*60000).toISOString()};
+  const live = coverBoard([playing,{...playing},calendarOnly],local,now);
+  assert.deepEqual(live.live.map(m=>m.id),["leader"]);
+  assert.deepEqual(live.cards.map(m=>m.id),["leader"]);
+  const final = {...leader,status:"finished",kickoff_at:new Date(now-2*3600000).toISOString()};
+  assert.deepEqual(coverBoard(nearbyCalendar([final],new Set(),now),local,now).cards,[final]);
 });
 
 test("Um direto inglês não anuncia jogos sem cobertura da mesma jornada", () => {

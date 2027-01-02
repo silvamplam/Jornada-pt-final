@@ -346,10 +346,10 @@ export async function runLigaAutomation(rawWrite: Write, read: Read = readLigaPa
   next:((start:Date)=>Promise<Date|null>)|undefined=read===readLigaPage?halfStep:undefined) {
   const started = Date.now();
   const { write, paused } = monitorLiga(rawWrite);
-  const batch = await write<DeskFixture>("rpc/liga_desk_fixtures_v4", { method: "POST", body: "{}" });
+  const batch = await write<DeskFixture>("rpc/liga_desk_fixtures_v5", { method: "POST", body: "{}" });
   const fixtures = batch.filter(m => (m.competition_slug === "liga-portugal" ||
     (m.competition_slug === "premier-league" && m.home_slug && m.away_slug && m.home_slug !== m.away_slug)) &&
-    coverageSelected(m.competition_slug,m.home_slug,m.away_slug,m.coverage_override)).map(m => ({ ...m }));
+    coverageSelected(m.competition_slug,m.home_slug,m.away_slug,m.coverage_override,m.coverage_auto)).map(m => ({ ...m }));
   const navigation=new Map<string,Promise<string>>();
   const shared:Read=(url,stable)=>{
     if (!stable) return read(url);

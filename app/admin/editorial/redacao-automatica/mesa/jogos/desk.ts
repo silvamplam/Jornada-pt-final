@@ -1,4 +1,4 @@
-import { coverageSelected } from "@/lib/match-coverage";
+import { coverageSelected, fixedCoverage } from "@/lib/match-coverage";
 import { coverLeagues } from "@/lib/public-cover";
 import { fetchSupabaseAdminTable, writeSupabaseAdminReturning } from "@/lib/supabase";
 
@@ -16,19 +16,19 @@ export function deskDate(date:unknown, now=Date.now()) {
 type Team = { id:string; name:string; public_name:string|null; slug:string };
 type Row = {
   id:string; scheduled_date:string; kickoff_at:string|null; status:string;
-  coverage_override:boolean|null; competition:{id:string;slug:string}; round:{id:string;number:number};
+  coverage_override:boolean|null; coverage_auto?:boolean|null; competition:{id:string;slug:string}; round:{id:string;number:number};
   home: Team; away: Team;
 };
 
 export type Pick = boolean|null;
 export type Game = {
   id:string; league:string; round:number; home:string; away:string; time:string;
-  auto:boolean; choice:Pick; locked:string;
+  auto:boolean; rule:string; choice:Pick; locked:string;
 };
 export type SaveResult = { saved: Pick } | { error:string };
 
 const team = "(id,name,public_name,slug)";
-const select = "id,scheduled_date,kickoff_at,status,coverage_override," +
+const select = "id,scheduled_date,kickoff_at,status,coverage_override,coverage_auto," +
   "competition:competitions!competition_id!inner(id,slug),round:matchdays!matchday_id!inner(id,number)," +
   "home:teams!home_team_id" + team + ",away:teams!away_team_id" + team;
 
@@ -54,11 +54,15 @@ function lock(row: Row, now:number) {
 
 export function gameCard(row:Row, now:number):Game {
   const { competition, home, away } = row;
+  const auto = coverageSelected(competition.slug, home.slug, away.slug, null, row.coverage_auto);
+  const rule = competition.slug === "liga-portugal" ? "Toda a liga"
+    : fixedCoverage(competition.slug,home.slug,away.slug) ? "Clube fixo"
+    : auto ? "Classificação" : "Regra da liga";
   return {
     id:row.id, league:coverLeagues.get(competition.slug)!, round:row.round.number,
     home:home.public_name || home.name, away:away.public_name || away.name,
     time:row.kickoff_at ? hour.format(Date.parse(row.kickoff_at)) : "",
-    auto:coverageSelected(competition.slug,home.slug,away.slug), choice:row.coverage_override,
+    auto, rule, choice:row.coverage_override,
     locked:lock(row,now),
   };
 }

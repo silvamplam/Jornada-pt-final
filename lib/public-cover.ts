@@ -58,20 +58,25 @@ export function isRoundGame(match: CalendarMatch) {
   return !match.otherRound && !match.announcement;
 }
 
+// Prefer the local fixture if the same match also arrives in a shared calendar.
+export function uniqueFixtures<T extends {id:string}>(games:readonly T[]) {
+  const byId = new Map<string,T>();
+  for (const game of games) if (!byId.has(game.id)) byId.set(game.id,game);
+  return [...byId.values()];
+}
+
 // Keep the entire domestic round scrollable. Fit a separate competition into
 // the same timeline; do not number it as a round of the host league.
 export function withAnnouncements<T extends CalendarMatch>(games:readonly T[], extra:readonly T[]) {
   if (!extra.length) return games;
-  const byId = new Map<string,T>();
-  for (const game of [...games,...extra]) if (!byId.has(game.id)) byId.set(game.id,game);
   const phase = (m:T) => m.status === "finished" ? 0 : m.status === "live" || m.status === "halftime" ? 1 : 2;
   const at = (m:T) => Date.parse(m.kickoff_at ?? m.scheduled_date ?? "") || Infinity;
-  return [...byId.values()].sort((a,b) => phase(a)-phase(b) || at(a)-at(b));
+  return uniqueFixtures([...games,...extra]).sort((a,b) => phase(a)-phase(b) || at(a)-at(b));
 }
 
 function selected(match:CalendarMatch, local:RoundLink) {
   return coverageSelected((match.otherRound ?? local).slug, match.homeTeam?.slug,
-    match.awayTeam?.slug, match.coverage_override);
+    match.awayTeam?.slug, match.coverage_override, match.coverage_auto);
 }
 // Keep the last final visible even when the remaining games of this
 // round are on a later date. Expire it on the same clock as the opening.
@@ -99,7 +104,7 @@ function upcomingSelection<T extends CalendarMatch>(matches:readonly T[], local:
 
 export function coverBoard<T extends CalendarMatch>(matches:readonly T[], local:RoundLink, nowMs:number) {
   // An opt-out affects Hoje, never the league's own calendar or classification.
-  matches = matches.filter(m => m.coverage_override !== false);
+  matches = uniqueFixtures(matches).filter(m => m.coverage_override !== false);
   const extra = matches.filter(m => m.announcement);
   const board = leagueBoard(extra.length ? matches.filter(m => !m.announcement) : matches,local,nowMs);
   const picks = upcomingSelection(matches,local,nowMs);

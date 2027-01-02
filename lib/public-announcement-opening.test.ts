@@ -34,7 +34,7 @@ const english: CalendarMatch = {
   home_score: 0, away_score: 1, premier_goals: [{name:"Saka", minute:13, side:"away"}],
 };
 
-test("A mesma escolha vale na Hoje e na liga, sem promoção automática das outras ligas", () => {
+test("A mesma escolha vale na Hoje e na liga, sem promoção de jogos fora dos critérios", () => {
   const pl = "premier-league";
   const guest = {...english, otherRound:{...here,slug:pl}};
   const out = {...english, id:"skipped", coverage_override:false};
@@ -50,6 +50,26 @@ test("A mesma escolha vale na Hoje e na liga, sem promoção automática das out
   assert.deepEqual(call,{id:"eng",league:"Premier League",href:links.eng,onPhoto:true});
   assert.deepEqual(announcementCalls([english],[english],links,placed,[],undefined,pl),[call]);
   assert.deepEqual(announcementCalls([out],[out],links,[],[],undefined,pl),[]);
+});
+
+test("A abertura segue as escolhas da jornada nas seis ligas e preserva a composição da 1ª Liga", () => {
+  const ranked = {...english,homeTeam:{slug:"home"},awayTeam:{slug:"away"},coverage_auto:true};
+  for (const slug of ["liga-portugal-2","premier-league","la-liga","serie-a","bundesliga","ligue-1"]) {
+    const guest = {...ranked,otherRound:{...here,slug}};
+    const out = {...ranked,id:"out",coverage_override:false};
+    const ignored = {...ranked,id:"other",coverage_auto:false};
+    const picked = {...ignored,id:"picked",coverage_override:true};
+    assert.deepEqual(openingLeagueGames([guest,{...guest},domestic],here.slug,now),[guest]);
+    assert.deepEqual(openingLeagueGames([ranked,out,ignored,picked],slug,now),[ranked,picked]);
+  }
+  const fixed = {...english,homeTeam:{slug:"milan"},awayTeam:{slug:"juventus"}};
+  assert.deepEqual(openingLeagueGames([fixed],"serie-a",now),[fixed]);
+  assert.deepEqual(openingLeagueGames([ranked],here.slug,now),[]);
+  const manual = {...ranked,coverage_override:true};
+  assert.deepEqual(openingLeagueGames([manual],here.slug,now),[manual]);
+  const placed = [{item:{linkUrl:href,imageUrl:"foto"}}];
+  const calls = announcementCalls([fixed,{...fixed}],[fixed,{...fixed}],{[fixed.id]:href},placed,[],undefined,"serie-a");
+  assert.deepEqual(calls,[{id:fixed.id,league:"Serie A",href,onPhoto:true}]);
 });
 
 test("Da barra à abertura só após o apito e até quatro horas após o início para o final", () => {

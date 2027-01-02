@@ -1,4 +1,4 @@
-import { coverLeagues, type CalendarMatch } from "./public-cover";
+import { coverLeagues, uniqueFixtures, type CalendarMatch } from "./public-cover";
 import { coverageSelected } from "./match-coverage";
 import { openingMatchForLabel, type OpeningFixture } from "./public-opening-score";
 
@@ -30,12 +30,12 @@ export function showLeagueCall(match: CalendarMatch, nowMs: number) {
 export function openingLeagueGames(
   games: readonly CalendarMatch[], localSlug: string, nowMs: number,
 ) {
-  return games.filter(game => {
+  return uniqueFixtures(games).filter(game => {
     const slug = game.otherRound?.slug ?? localSlug;
     if (game.announcement || !coverLeagues.has(slug)) return false;
     // The usual 1ª Liga opening is already composed by the desk.
-    if (slug !== "premier-league" && game.coverage_override !== true) return false;
-    if (!coverageSelected(slug, game.homeTeam?.slug, game.awayTeam?.slug, game.coverage_override)) return false;
+    if (slug === "liga-portugal" && game.coverage_override !== true) return false;
+    if (!coverageSelected(slug, game.homeTeam?.slug, game.awayTeam?.slug, game.coverage_override, game.coverage_auto)) return false;
     if (game.status !== "scheduled") return showLeagueCall(game, nowMs);
     const startsIn = Date.parse(game.kickoff_at ?? "") - nowMs;
     return startsIn >= -10 * 60000 && startsIn <= 48 * hour;
@@ -77,9 +77,10 @@ export function announcementCalls(
   opening: readonly Slot[], source: readonly Slot[], leagueClubs?: ReadonlySet<string>,
   localSlug?: string,
 ): AnnouncementCall[] {
-  return games.filter(game => game.coverage_override !== false).map(({id, announcement, otherRound}) => {
+  const fixtures = uniqueFixtures(pool);
+  return uniqueFixtures(games).filter(game => game.coverage_override !== false).map(({id, announcement, otherRound}) => {
     const find = (slots:readonly Slot[]) => slots.flatMap(({item}) =>
-      item && fixtureForStory(item, pool, links)?.id === id ? [item] : []);
+      item && fixtureForStory(item, fixtures, links)?.id === id ? [item] : []);
     const placed = find(opening);
     // League calls are a score line, never a second copy of the story.
     const league = !announcement && coverLeagues.get(otherRound?.slug ?? localSlug ?? "");
@@ -94,7 +95,7 @@ export function announcementCalls(
     const title = placed.length || !href || href !== url ? undefined : item?.title?.trim() || undefined;
     return {
       id, href, title, onPhoto: placed.some(s => s.imageUrl),
-      lineups: fixtureForStory(item,pool,links)?.lineups,
+      lineups: fixtureForStory(item,fixtures,links)?.lineups,
       imageUrl: title && item?.imageUrl ? item.imageUrl : undefined,
       subtitle: title && item?.subtitle ? item.subtitle : undefined,
     };

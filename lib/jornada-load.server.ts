@@ -39,7 +39,7 @@ export async function shouldDefer() {
 export function monitorLiga(write: Write) {
   const measured: Write = async <T>(path: string, init: RequestInit) => {
     const start = Date.now();
-    const kind = path === "rpc/liga_desk_fixtures_v4" ? "games" :
+    const kind = path === "rpc/liga_desk_fixtures_v5" ? "games" :
       path === "rpc/liga_write_body_v1" ? "commentary" : "update";
     try {
       const result = await write<T>(path, init);

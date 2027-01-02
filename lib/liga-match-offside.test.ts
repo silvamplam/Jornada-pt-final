@@ -161,7 +161,7 @@ test("o fecho publica uma vez, conserva o fora de jogo e tem uma alternativa sem
         '<div class="game-report"><div class="game-report__time">57\x27</div><div class="game-report__content">'+clip+'</div></div>';
       return "";
     },end);
-    assert.deepEqual(paths,["rpc/liga_desk_fixtures_v4","rpc/liga_event_v1"]);
+    assert.deepEqual(paths,["rpc/liga_desk_fixtures_v5","rpc/liga_event_v1"]);
     assert.equal(receipt.chronicles,1);
     assert.equal(articles[0].p_label,"Sporting 2-1 Estoril");
     assert.equal(articles[0].p_title,"Luis Guilherme completa a reviravolta do Sporting");

@@ -67,3 +67,13 @@
   .dates form, .dates label, .tools label { gap:5px; }
   .dates form button { padding-inline:8px; }
 }
+
+.rules { font-size:14px; line-height:1.55; color:#36516a; }
+.rules summary { font-weight:700; color:var(--ink); cursor:pointer; }
+.rules dl { display:grid; grid-template-columns:auto 1fr; gap:5px 16px; }
+.rules dt { font-weight:700; }
+.rules dd { margin:0; }
+@media(max-width:550px) {
+  .rules dl { display:block; }
+  .rules dd { margin-bottom:10px; }
+}

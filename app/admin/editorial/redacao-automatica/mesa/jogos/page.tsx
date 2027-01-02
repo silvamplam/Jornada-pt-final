@@ -44,8 +44,22 @@ export default async function CoveragePage({searchParams}:Props) {
     <section className={ui.notice}>
       <div className={ui.kicker}>Planeamento da cobertura</div>
       <h1>Jogos a acompanhar</h1>
-      <p className={s.intro}>Em automático, entram todos os jogos da 1ª Liga e os do Arsenal, Manchester City,
-        Chelsea e Manchester United na Premier League. A escolha manual vale só para este encontro.</p>
+      <p className={s.intro}>A seleção automática fica definida no início de cada jornada. As escolhas da redação
+        têm prioridade e valem apenas para o jogo escolhido, mesmo que mude de data.</p>
+      <details className={s.rules}>
+        <summary>Critérios das sete ligas</summary>
+        <dl>
+          <dt>1ª Liga</dt><dd>Todos os jogos.</dd>
+          <dt>2ª Liga</dt><dd>Benfica B, Porto B, Sporting B e os três primeiros sem contar as equipas B.</dd>
+          <dt>Premier League</dt><dd>Arsenal, Manchester City, Chelsea, Manchester United e os dois primeiros.</dd>
+          <dt>La Liga</dt><dd>Barcelona, Real Madrid, Atlético de Madrid e os quatro primeiros.</dd>
+          <dt>Serie A</dt><dd>Juventus, Inter, Milan, Fiorentina e os três primeiros.</dd>
+          <dt>Bundesliga</dt><dd>Bayern, Dortmund e os dois primeiros.</dd>
+          <dt>Ligue 1</dt><dd>PSG e o clube mais bem classificado entre os restantes.</dd>
+        </dl>
+        <p>Se um clube fixo já ocupa um dos lugares previstos, não se acrescenta outro.
+          Cada encontro conta uma única vez.</p>
+      </details>
       <p className={ui.hint}>A «Hoje» anuncia os jogos escolhidos com hora confirmada para hoje ou amanhã.
         Nas 72 horas antes do jogo, a barra procura o canal português e mostra-o assim que estiver confirmado.</p>
       <div className={s.dates}>

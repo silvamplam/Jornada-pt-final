@@ -35,6 +35,7 @@ test("a decisão só altera o jogo visto e respeita a escolha de outro editor", 
     assert.equal(q.get("scheduled_date"), "eq."+match.scheduled_date);
     calls++;
     if (calls === 1) {
+      assert.ok(q.get("select")?.split(",").includes("coverage_auto"));
       assert.match(q.get("competition.slug")!, /premier-league/);
       return Response.json([match, {...match,competition:{slug:"other"}}]);
     }
@@ -63,4 +64,20 @@ test("a decisão só altera o jogo visto e respeita a escolha de outro editor", 
   assert.ok("error" in await saveChoice(rows,match.id,null,false));
   assert.deepEqual(await saveChoice([{...match,coverage_override:false}],match.id,false,null),{saved:null});
   assert.equal(calls,4);
+});
+
+test("a Mesa distingue fixos, classificação e escolha manual sem perder a regra original", () => {
+  const away = {...match.away, slug:"fulham"};
+  const ranked = {...match, away, coverage_auto:true};
+  const now = Date.parse("2027-01-02T10:00Z");
+  assert.equal(gameCard(match,now).rule,"Clube fixo");
+  const auto = gameCard(ranked,now);
+  assert.equal(auto.rule,"Classificação");
+  assert.equal(auto.auto,true);
+  const manual = gameCard({...ranked,coverage_override:false},now);
+  assert.equal(manual.choice,false);
+  assert.equal(manual.auto,true);
+  const force = gameCard({...ranked,coverage_auto:false,coverage_override:true},now);
+  assert.equal(force.auto,false);
+  assert.equal(force.choice,true);
 });
