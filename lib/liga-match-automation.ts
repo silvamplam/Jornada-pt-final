@@ -52,7 +52,7 @@ function unique<T>(map: Map<string, T | null>, id: string, value: T) {
 
 // The round view contains other competitions, a table and the following round.
 // Only use the selected match list and an explicit live state, never the kick-off time.
-export function liveReports(html: string, round: number, season: string) {
+export function liveReports(html: string, round: number, season: string, pairKey = key) {
   const reports = new Map<string, Report | null>();
   const $ = load(html);
   if (!$("title").text().includes(season)
@@ -68,7 +68,7 @@ export function liveReports(html: string, round: number, season: string) {
     const result = score(ongoing ? cell.find(".live_ml").text() : cell.children("a").text());
     if (!result) return;
     const base = { ...result, date: path[2] };
-    const pair = key(teams[0], teams[1]);
+    const pair = pairKey(teams[0], teams[1]);
     if (!ongoing && path[1] === "jogo") {
       unique<Report>(reports, pair, { ...base, phase: "finished", minute: 90, added: false });
       return;
@@ -258,7 +258,7 @@ type Event = {
 
 // The public daily scoreboard includes the actual match period. A scheduled,
 // delayed, suspended or cancelled game must never start a clock.
-export function dailyReports(raw: string, season: string, league: "por.1" | "eng.1" = "por.1") {
+export function dailyReports(raw: string, season: string, league: "por.1" | "eng.1" | "esp.1" | "ita.1" | "ger.1" | "fra.1" = "por.1", pairKey = key) {
   const reports = new Map<string, Report | null>();
   const data = JSON.parse(raw) as { leagues?: { slug: string }[]; events?: Event[] };
   if (data.leagues?.length !== 1 || data.leagues[0].slug !== league || !Array.isArray(data.events)) return reports;
@@ -269,7 +269,7 @@ export function dailyReports(raw: string, season: string, league: "por.1" | "eng
     const h = teams.find(t => t.homeAway === "home");
     const a = teams.find(t => t.homeAway === "away");
     if (!h?.team?.displayName || !a?.team?.displayName || !/^\d{1,2}$/.test(h.score) || !/^\d{1,2}$/.test(a.score)) continue;
-    const pair = key(h.team.displayName, a.team.displayName);
+    const pair = pairKey(h.team.displayName, a.team.displayName);
     const base = { date: lisbonDate.format(new Date(game.date)), home: Number(h.score), away: Number(a.score) };
     const fixture = game.competitions?.[0];
     const feed = game.id && /^\d{4,14}$/.test(game.id) && fixture?.id===game.id
@@ -281,7 +281,7 @@ export function dailyReports(raw: string, season: string, league: "por.1" | "eng
     if (state?.name === "STATUS_FULL_TIME" && state.completed) {
       const goals = feed ? feed.goals : confirmedGoals(fixture?.details, h.team.id, a.team.id, base.home, base.away);
       unique<Report>(reports, pair, { ...base, phase: "finished", minute: 90, added: false,
-        ...(goals ? { goals } : {}), ...(feed && (goals || league === "eng.1") ? {finalFeed:feed} : {}) });
+        ...(goals ? { goals } : {}), ...(feed && (goals || league !== "por.1") ? {finalFeed:feed} : {}) });
     } else if (state?.name === "STATUS_HALFTIME" || state?.name === "STATUS_HALF_TIME") {
       unique<Report>(reports, pair, { ...base, ...(feed ? {feed} : {}), phase: "halftime", minute: 45, added: false });
     } else if (state?.name === "STATUS_FIRST_HALF" || state?.name === "STATUS_SECOND_HALF"

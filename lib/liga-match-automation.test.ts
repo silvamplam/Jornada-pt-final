@@ -158,7 +158,7 @@ test("duas verificações no mesmo lote, sem duplicar a leitura da mesa, a foto 
   assert.equal(rounds,2);
   assert.equal(next,1);
   assert.equal(calls.length,2);
-  assert.equal(calls[0],"rpc/liga_desk_fixtures_v5");
+  assert.equal(calls[0],"rpc/liga_desk_fixtures_v6");
   assert.match(calls[1],/live_revision=eq/);
   assert.equal(output.clocks,1);
 });

@@ -9,8 +9,8 @@ const fixture = {
   home_score:null, away_score:null, live_started_at:null, live_base_minute:null, is_clock_running:false,
 };
 const at = (age:number) => new Date(Date.parse(fixture.kickoff_at)+age*60000);
-const batch = "rpc/liga_desk_fixtures_v5";
-const step = "rpc/premier_step_v1";
+const batch = "rpc/liga_desk_fixtures_v6";
+const step = "rpc/league_live_step_v1";
 const scorer = {name:"André Silva", minute:23, side:"home"};
 function pages(team=fixture.home, state="STATUS_FIRST_HALF", clock="30'", named=true) {
   const league = {slug:"eng.1"};
@@ -38,11 +38,11 @@ function database(rows:object[], reply:object[]=[{live_revision:8}]) {
   return {paths,posted,write};
 }
 
-test("O lote v5 respeita as escolhas da Mesa antes de consultar as fontes",async()=>{
+test("O lote v6 respeita as escolhas da Mesa antes de consultar as fontes",async()=>{
   const other = {...fixture, home:"Hull", home_slug:"hull-city"};
   const db = database([other, {...fixture,coverage_override:false},
     {...fixture,competition_slug:"liga-portugal",coverage_override:false},
-    {...fixture,competition_slug:"serie-a",coverage_override:true},
+    {...fixture,competition_slug:"liga-3",coverage_override:true},
     {...fixture,home_slug:null,coverage_override:true}, {...fixture,competition_slug:null}]);
   let reads = 0;
   const skipped = await runLigaAutomation(db.write,async()=>{reads++; return "";},at(30));
@@ -64,7 +64,7 @@ test("A entrada do Brighton nos dois primeiros lugares ativa o direto salvo excl
   assert.deepEqual(db.paths,[batch,step]);
   assert.equal(db.posted[0].p_id,game.id);
   const excluded = database([{...game,coverage_override:false}, {...game,id:"next",coverage_auto:false},
-    {...game,id:"other",competition_slug:"bundesliga"}]);
+    {...game,id:"other",competition_slug:"liga-3"}]);
   let reads = 0;
   const skipped = await runLigaAutomation(excluded.write,async()=>{reads++; return "";},at(30));
   assert.equal(skipped.consideredCount,0);
@@ -92,7 +92,7 @@ test("O leitor da Liga aceita as fontes inglesas sem lhes atribuir o catálogo p
   assert.equal(result.clocks,1);
   assert.deepEqual(db.paths,[batch,step]);
   assert.deepEqual(db.posted,[{
-    p_id:fixture.id,p_kickoff:fixture.kickoff_at,p_version:7,p_home_slug:"arsenal",p_away_slug:"ipswich-town",
+    p_id:fixture.id,p_league:"premier-league",p_kickoff:fixture.kickoff_at,p_version:7,p_home_slug:"arsenal",p_away_slug:"ipswich-town",
     p_phase:"live",p_minute:30,p_home:1,p_away:0,p_goals:[scorer],
   }]);
 });

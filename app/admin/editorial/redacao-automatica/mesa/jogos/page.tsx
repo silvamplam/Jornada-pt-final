@@ -74,8 +74,8 @@ export default async function CoveragePage({searchParams}:Props) {
       </div>
       {rows ? <Editor key={day} games={rows.map(row=>gameCard(row,now))} save={save} />
         : <p role="alert" className={ui.warning}>Não foi possível carregar os jogos. <a href={"?dia="+day}>Voltar a tentar</a></p>}
-      <p className={s.footer}>O pré-jogo e a crónica ficam na 1ª Liga.
-        As rotinas automáticas de jogo abrangem a 1ª Liga e a Premier League. Nas outras ligas, a redação faz o acompanhamento.
+      <p className={s.footer}>
+        Os jogos selecionados nas sete ligas têm acompanhamento automático em direto. O pré-jogo e as crónicas automáticas continuam reservados à 1ª Liga.
         “Só resultado” mantém o jogo no calendário da competição.</p>
     </section>
   </main>;

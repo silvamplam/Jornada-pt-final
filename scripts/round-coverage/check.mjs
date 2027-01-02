@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import { rankingCases } from "./ranking-cases.mjs";
 import { run } from "./adapters.mjs";
 
+import { migrateLive, liveCases } from "./live.mjs";
+
 const db = new PGlite();
 const load = name => readFileSync(new URL(name,import.meta.url), "utf8");
 const migrations = "../../supabase/migrations/";
@@ -23,8 +25,11 @@ try {
   await db.exec(between(premier, "create function public.premier_due", "-- Preserve the existing"));
   await db.exec(between(tv, "create function public.coverage_tv_due", "-- Reuse the authenticated"));
   await db.exec("begin;\n"+load(migrations+"20270102092000_league_round_coverage.sql")+"\ncommit;");
+  await migrateLive(db,load(migrations+"20270102094000_selected_league_live.sql"),
+    between(premier, "create or replace function public.advance_match_live_revision", "-- Bound all"));
   await rankingCases(db);
   await run(db);
+  await liveCases(db);
 } finally {
   await db.close();
 }

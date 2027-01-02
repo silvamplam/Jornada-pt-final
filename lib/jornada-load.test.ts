@@ -27,7 +27,7 @@ test("dois atrasos seguidos adiam acessórios. O marcador continua e uma escrita
     return [];
   });
   const post = { method: "POST" };
-  await api.write("rpc/liga_desk_fixtures_v5", post);
+  await api.write("rpc/liga_desk_fixtures_v6", post);
   assert.equal(api.paused(), false);
   await api.write("rpc/liga_write_body_v1", post);
   assert.equal(api.paused(), true);
